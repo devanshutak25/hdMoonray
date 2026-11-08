@@ -129,6 +129,11 @@ loads DLLs from `D:\hdMoonray\install`, `build` and `tools`, so it isn't redistr
    - Check the GUI viewport (it reads through the same `RenderBuffer::Map()` fix as final renders).
    - The world background renders at 0.036; Blender's default world is 0.051. Check how Blender writes
      `color_XXXXXX.exr` and how EnvLight reads it.
+   - **Textures must be tiled, mipmapped `.tx`** (`maketx`): `TextureSampler` turns off OIIO automip and
+     untiled/unmipped access, so PNG/JPG fail with "Unable to read texture file". Candidate fix: convert in hdMoonray
+     `Material.cc` (OIIO `make_texture` into a cache dir) or turn automip on. Blender images that are generated and
+     never saved don't export at all (the `UsdUVTexture` arrives with an unresolved path). `tests/blender_cornell.py`
+     renders a Cornell box with a `.tx` texture, matching Cycles.
    - Material previews are off (`bl_use_preview = False`). MaterialX is off (`bl_use_materialx = False`), so
      materials arrive as UsdPreviewSurface.
    - `HDMOONRAY_RDLA_OUTPUT` dumps write Windows paths with unescaped backslashes, so the `.rdla` doesn't re-read.
