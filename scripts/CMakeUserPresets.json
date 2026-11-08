@@ -1,0 +1,44 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "win-core",
+      "displayName": "Windows core (MoonRay CPU, no USD/Arras/Qt)",
+      "generator": "Ninja",
+      "binaryDir": "D:/hdMoonray/build/core",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_INSTALL_PREFIX": "D:/hdMoonray/install/core",
+        "CMAKE_TOOLCHAIN_FILE": "D:/hdMoonray/tools/vcpkg/scripts/buildsystems/vcpkg.cmake",
+        "VCPKG_MANIFEST_MODE": "OFF",
+        "VCPKG_INSTALLED_DIR": "D:/hdMoonray/build/vcpkg_installed",
+        "VCPKG_TARGET_TRIPLET": "x64-windows",
+        "CMAKE_PREFIX_PATH": "D:/hdMoonray/tools/oidn",
+        "TBB_ROOT": "D:/hdMoonray/build/vcpkg_installed/x64-windows",
+        "CMAKE_MSVC_DEBUG_INFORMATION_FORMAT": "Embedded",
+        "CMAKE_EXE_LINKER_FLAGS": "/DEBUG:FULL /OPT:REF /OPT:NOICF",
+        "CMAKE_SHARED_LINKER_FLAGS": "/DEBUG:FULL /OPT:REF /OPT:NOICF",
+        "CMAKE_MODULE_LINKER_FLAGS": "/DEBUG:FULL /OPT:REF /OPT:NOICF",
+        "BUILD_QT_APPS": "OFF",
+        "MOONRAY_USE_OPTIX": "OFF",
+        "MOONRAY_USE_CUDA": "OFF",
+        "ABI_VERSION": "0",
+        "OMR_BUILD_ARRAS": "OFF",
+        "OMR_BUILD_RATS": "OFF",
+        "OMR_BUILD_HYDRA": "OFF",
+        "OMR_BUILD_MOONRAY_ARRAS": "OFF",
+        "OMR_BUILD_DCC_PLUGINS": "OFF",
+        "OMR_BUILD_MOONSHINE_USD": "OFF",
+        "OMR_BUILD_RENDER_PROFILE_VIEWER": "OFF",
+        "SCENERDL2_BUILD_TESTING": "OFF",
+        "SCENERDL2_BUILD_PYTHON": "OFF",
+        "MOONRAY_BUILD_TESTING": "OFF",
+        "MCRTDENOISE_BUILD_TESTING": "OFF",
+        "MOONSHINE_BUILD_TESTING": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "win-core", "configurePreset": "win-core", "targets": [ "install" ] }
+  ]
+}

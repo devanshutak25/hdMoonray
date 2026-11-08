@@ -1,10 +1,10 @@
 # MoonRay DCC plugins for Windows
 
-Goal: render with OpenMoonRay from Blender, Houdini, Maya and Nuke on Windows.
+Goal: render with OpenMoonRay from Blender, Houdini and Maya on Windows (Nuke deferred).
 
 ## Architecture
 
-OpenMoonRay already ships **hdMoonray**, a Hydra render delegate. All four DCCs can host Hydra delegates, so each
+OpenMoonRay already ships **hdMoonray**, a Hydra render delegate. Every target DCC can host Hydra delegates, so each
 "plugin" is the same delegate compiled against that DCC's own USD build, plus a thin DCC-specific integration
 (menus, render settings, packaging).
 
@@ -16,17 +16,16 @@ hdMoonray (Hydra delegate)  <- built once per DCC, against that DCC's USD
   Houdini 22 (USD 26.05)  Solaris render delegate + soho params + moonray_dcc_plugins HDAs (all upstream)
   Blender 5.2 (usd_ms)    Python add-on subclassing bpy.types.HydraRenderEngine
   Maya 2026 (USD 25.05)   MayaUSD export -> hdMoonray render; IPR later via maya-hydra
-  Nuke                    New 3D System viewer / GeoRender, delegate found via PXR_PLUGINPATH_NAME
 ```
 
-Upstream MoonRay supports Linux/macOS only. The Windows port starts from the community Moonraker port
-(github.com/mnraker, `windows` branches), replayed onto current upstream.
+Upstream MoonRay supports Linux/macOS only. The Windows port started from the community Moonraker port
+(github.com/mnraker, `windows` branches), replayed onto current upstream and finished here.
 
 ## Phases
 
-0. Portable toolchain in `tools/` (CMake 4.3.6, Ninja 1.13.2, ISPC 1.26.0, vcpkg, OIDN 2.3.3). **Done.**
-1. Core port. Replay Moonraker patches (done, branch `win` in each submodule), build with vcpkg, and render
-   an `.rdla` test scene with `moonray.exe`.
+0. Portable toolchain in `tools/` (CMake 4.3.6, Ninja 1.13.2, ISPC 1.26.0, vcpkg, OIDN 2.3.3, winflexbison). **Done.**
+1. Core port: MoonRay builds with MSVC 2022 and renders all `testdata/*.rdla` scenes (scalar and vector modes,
+   32 threads). **Done 2026-11-09.**
 2. hdMoonray on Windows, in-process renderer (`hd_moonray_debug` / RndrRenderer). The default `hd_moonray`
    delegate renders out of process through Arras, and Arras is not ported to Windows yet.
 3. Houdini 22: Houdini package JSON, `UsdRenderers.json`, soho parameters, upstream HDAs.
@@ -37,23 +36,48 @@ Upstream MoonRay supports Linux/macOS only. The Windows port starts from the com
 
 Deferred: GPU/XPU (OptiX), Arras distributed rendering, Qt apps (moonray_gui), tests.
 
-## Known risks
+## Build and run
+
+```powershell
+pwsh -File D:\hdMoonray\scripts\setup_tools.ps1           # once: portable toolchain
+. D:\hdMoonray\scripts\env.ps1                              # per shell: toolchain + MSVC env
+vcpkg install --triplet x64-windows --overlay-triplets=D:\hdMoonray\triplets `
+  --x-install-root=D:\hdMoonray\build\vcpkg_installed       # from D:\hdMoonray, deps (~40 min)
+pwsh -File D:\hdMoonray\scripts\fix_symlinks.ps1          # after every fresh checkout: git symlinks -> junctions
+copy D:\hdMoonray\scripts\CMakeUserPresets.json D:\hdMoonray\src\openmoonray\
+cmake --preset win-core; cmake --build --preset win-core     # from src\openmoonray
+. D:\hdMoonray\scripts\moonray_env.ps1                     # runtime PATH + RDL2_DSO_PATH
+moonray.exe -in scene.rdla -out out.exr
+```
+
+## Windows-specific behavior and risks
 
 - DLL name clashes inside DCC processes. Blender ships `openimageio.dll`, `openvdb.dll` and `tbb12.dll`; Maya ships
   `openvdb.dll` and `tbb12.dll`. If versions differ from ours, link those deps statically into MoonRay
-  (custom vcpkg triplet) and keep only oneTBB shared, which stays backward compatible.
-- grid_util's SysV shared memory, semaphores and NUMA are stubbed on Windows (`PosixCompatWin.h`, single-node
-  NumaUtil). The shared-memory framebuffer and affinity tables are disabled; everything else in grid_util works.
+  (custom vcpkg triplet). oneTBB is pinned to 2021.11 so our code runs on every DCC's `tbb12.dll`.
 - All deps and MoonRay must use the VS 2022 toolset (v143, `triplets/x64-windows.cmake`). VS 18 is also
   installed and vcpkg picks it by default.
+- grid_util's SysV shared memory, semaphores and NUMA are stubbed (`PosixCompatWin.h`, single-node NumaUtil).
+  The shared-memory framebuffer and affinity tables are disabled; everything else in grid_util works.
+- rt<->pbr and pbr<->rndr link cycles are broken with load-time hooks (`GeometryManager::setDicingFrustumFn`,
+  `pbr::setIsRenderCanceledFn`) instead of `/FORCE:UNRESOLVED`.
+- ISPC/C++ shared layouts carry Windows-only padding (`Ray.hh`, `RayState.hh`) because MSVC never reuses base
+  class tail padding. The layout validation at startup checks this.
+- MSVC mangles `class` and `struct` differently: forward declarations must match definitions
+  (`scripts/fix_fwd_decl_kind.py` lists candidates, but it ignores namespaces, so review before applying).
 - The static ISPC libs (`shading_eval_ispc`, `shading_ispc`) are copied privately into each consumer DLL on
   Windows. That's safe only while those ISPC files have no mutable globals.
 - Windows `long` is 32-bit: serialized `size_t` values round-trip through 32 bits (scene_rdl2 ValueContainer).
+- Cosmetic: the "Loading Scene File(s)" message prefixes absolute Windows paths with the cwd.
+
+## Upstream bugs found (not Windows-specific)
+
+- `fb_util::PixelBuffer::init` lost its `AlignedDeleter` to a comma operator. Linux survives by luck.
+- `class`/`struct` forward-declaration mismatches (`Ray`, `Tile`, `Viewport`).
 
 ## Layout
 
-- `src/openmoonray`  upstream superproject. Submodules are on branch `win` (upstream + Windows patches).
-- `scripts/`         `setup_tools.ps1`, `env.ps1` (dot-source per shell), `pick.sh` (patch replay helper)
-- `vcpkg.json`       third-party deps (pinned baseline). Installed to `build/vcpkg_installed`.
-- `build/`, `install/`  build trees and install output
-- `src/openmoonray/CMakeUserPresets.json`  `win-core` preset
+- `src/openmoonray`  upstream superproject, branch `win`. Submodules are on branch `win` (upstream + Windows patches).
+- `scripts/`         toolchain/env scripts, `fix_symlinks.ps1`, `pick.sh` (patch replay), `CMakeUserPresets.json`
+- `vcpkg.json`, `triplets/`  third-party deps (pinned baseline, v143, release-only)
+- `build/`, `install/`  build trees and install output (ignored)
