@@ -26,9 +26,13 @@ Upstream MoonRay supports Linux/macOS only. The Windows port started from the co
 0. Portable toolchain in `tools/` (CMake 4.3.6, Ninja 1.13.2, ISPC 1.26.0, vcpkg, OIDN 2.3.3, winflexbison). **Done.**
 1. Core port: MoonRay builds with MSVC 2022 and renders all `testdata/*.rdla` scenes (scalar and vector modes,
    32 threads). **Done 2026-11-09.**
-2. hdMoonray on Windows, in-process renderer (`hd_moonray_debug` / RndrRenderer). The default `hd_moonray`
-   delegate renders out of process through Arras, and Arras is not ported to Windows yet.
-3. Houdini 22: Houdini package JSON, `UsdRenderers.json`, soho parameters, upstream HDAs.
+2. hdMoonray on Windows: the in-process renderer (RndrRenderer), registered as `HdMoonrayRendererPlugin` /
+   "Moonray" because the Arras-based delegate isn't ported. Built per DCC by `dcc/` (`cmake --preset <dcc>`).
+   **Done for Houdini 22 (USD 26.05) 2026-11-09.**
+3. Houdini 22: package `install/houdini/packages/moonray.json` (template in `dcc/houdini_package/`), upstream
+   `UsdRenderers.json`, soho parameters and 126 shader HDAs (staged by `scripts/stage_houdini.py`). Verified
+   headless: Solaris lists "Moonray", USD Render ROP -> husk -> MoonRay renders, clean exit. **Viewport/IPR in
+   the Houdini GUI still needs a manual check.**
 4. Blender 5.2: HydraRenderEngine add-on. Needs Blender's precompiled lib bundle for USD headers/import libs.
 5. Maya 2026: build against MayaUSD's USD 25.05. Headers come from OpenUSD v25.05 source.
 6. Nuke: **deferred by user (2026-11-09).** Third-party delegates need Nuke's New 3D System (Nuke 16+; GeoRender
