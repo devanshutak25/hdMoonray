@@ -113,8 +113,13 @@ cmd /c mklink /J "$env:APPDATA\Blender Foundation\Blender\5.2\extensions\user_de
   D:\hdMoonray\install\blender\addon\moonray_hydra
 ```
 
-Start Blender and turn on "MoonRay" under Preferences > Add-ons. Then pick "MoonRay" as the render engine. The
-Render tab has a Sampling panel (pixel samples, max depth). Film > Transparent hides the world background. Because
+Start Blender and turn on "MoonRay" under Preferences > Add-ons. Then pick "MoonRay" as the render engine.
+
+- Render tab: Sampling (uniform or adaptive, light/BSDF samples), Light Paths (max bounces, clamping) and Film
+  (transparent background). Each maps to a MoonRay SceneVariables attribute of the same name.
+- Material and World tabs reuse EEVEE's node-based panels.
+- Light properties use the add-on's own panel.
+- Done 2026-11-09: the extension is linked into the user's Blender and enabled in their saved preferences. Because
 it's a junction, `ninja install` in `build\hd-blender` updates the extension in place. Like the Houdini package, it
 loads DLLs from `D:\hdMoonray\install`, `build` and `tools`, so it isn't redistributable yet.
 
