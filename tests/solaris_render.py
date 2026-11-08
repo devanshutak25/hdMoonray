@@ -1,0 +1,46 @@
+import os
+import hou
+
+names = list(hou.lop.availableRendererNames())
+labels = list(hou.lop.availableRendererLabels())
+print("renderers:", list(zip(names, labels)))
+assert "HdMoonrayRendererPlugin" in names, "MoonRay delegate not visible to Solaris"
+
+vop = [t for t in hou.vopNodeTypeCategory().nodeTypes() if "MOONRAY" in t.upper()]
+print("moonray VOP types:", len(vop), sorted(vop)[:3])
+
+stage = hou.node("/stage")
+sphere = stage.createNode("sphere")
+grid = stage.createNode("cube")
+grid.parmTuple("s").set((10, 0.01, 10))
+grid.parm("ty").set(-1)
+merge = stage.createNode("merge")
+merge.setInput(0, sphere)
+merge.setInput(1, grid)
+cam = stage.createNode("camera")
+cam.setInput(0, merge)
+cam.parm("tz").set(6)
+light = stage.createNode("domelight::3.0")
+light.setInput(0, cam)
+sun = stage.createNode("distantlight::2.0")
+sun.setInput(0, light)
+sun.parm("rx").set(-45)
+sun.parm("xn__inputsintensity_i0a").set(3)
+settings = stage.createNode("rendersettings")
+settings.setInput(0, sun)
+for name, value in (("camera", "/cameras/" + cam.name()), ("resolutionx", 480), ("resolutiony", 360)):
+    p = settings.parm(name)
+    try:
+        p.set(value) if p else None
+    except hou.Error as e:
+        print("skip", name, e)
+print("settings parms:", [p.name() for p in settings.parms() if "res" in p.name() or "camera" in p.name()][:8])
+
+out = os.environ["MOONRAY_TEST_OUT"]
+rop = stage.createNode("usdrender_rop")
+rop.setInput(0, settings)
+rop.parm("renderer").set("HdMoonrayRendererPlugin")
+rop.parm("outputimage").set(out)
+rop.parm("husk_all_aovs").set(0) if rop.parm("husk_all_aovs") else None
+rop.render(verbose=True, output_progress=True)
+print("rendered:", out, os.path.exists(out))
