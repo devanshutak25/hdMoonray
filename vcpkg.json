@@ -23,7 +23,7 @@
     { "name": "log4cplus", "features": [ "unicode" ] },
     { "name": "lua", "features": [ "tools" ], "$comment": "luac compiles rdlalib at build time" },
     "openexr",
-    "openimageio",
+    { "name": "openimageio", "features": [ "tools" ], "$comment": "oiiotool for checking renders" },
     "openssl",
     "opensubdiv",
     "openvdb",

@@ -1,0 +1,33 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "dcc-base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "D:/hdMoonray/build/hd-${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_INSTALL_PREFIX": "D:/hdMoonray/install/${presetName}",
+        "CMAKE_TOOLCHAIN_FILE": "D:/hdMoonray/tools/vcpkg/scripts/buildsystems/vcpkg.cmake",
+        "VCPKG_MANIFEST_MODE": "OFF",
+        "VCPKG_INSTALLED_DIR": "D:/hdMoonray/build/vcpkg_installed",
+        "VCPKG_TARGET_TRIPLET": "x64-windows",
+        "CMAKE_PREFIX_PATH": "D:/hdMoonray/install/core;D:/hdMoonray/tools/oidn",
+        "TBB_ROOT": "D:/hdMoonray/build/vcpkg_installed/x64-windows",
+        "CMAKE_MSVC_DEBUG_INFORMATION_FORMAT": "Embedded",
+        "CMAKE_SHARED_LINKER_FLAGS": "/DEBUG:FULL /OPT:REF /OPT:NOICF",
+        "CMAKE_MODULE_LINKER_FLAGS": "/DEBUG:FULL /OPT:REF /OPT:NOICF",
+        "CMAKE_EXE_LINKER_FLAGS": "/DEBUG:FULL /OPT:REF /OPT:NOICF"
+      }
+    },
+    { "name": "houdini", "inherits": "dcc-base", "cacheVariables": { "DCC": "houdini" } },
+    { "name": "blender", "inherits": "dcc-base", "cacheVariables": { "DCC": "blender" } },
+    { "name": "maya",    "inherits": "dcc-base", "cacheVariables": { "DCC": "maya" } }
+  ],
+  "buildPresets": [
+    { "name": "houdini", "configurePreset": "houdini", "targets": [ "install" ] },
+    { "name": "blender", "configurePreset": "blender", "targets": [ "install" ] },
+    { "name": "maya",    "configurePreset": "maya",    "targets": [ "install" ] }
+  ]
+}
