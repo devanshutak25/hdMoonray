@@ -33,7 +33,11 @@ Upstream MoonRay supports Linux/macOS only. The Windows port started from the co
    `UsdRenderers.json`, soho parameters and 126 shader HDAs (staged by `scripts/stage_houdini.py`). Verified
    headless: Solaris lists "Moonray", USD Render ROP -> husk -> MoonRay renders, clean exit. **Viewport/IPR in
    the Houdini GUI still needs a manual check.**
-4. Blender 5.2: HydraRenderEngine add-on. Needs Blender's precompiled lib bundle for USD headers/import libs.
+4. Blender 5.2: `moonray_hydra` extension (`dcc/blender/`, a bpy `HydraRenderEngine`) plus hdMoonray built against
+   Blender's USD 26.03 (`pxrBlender_v26_03`), with headers and `usd_ms.lib` from Blender's lib bundle (tag v5.2.3).
+   OIIO, OCIO, OpenVDB and Embree are renamed `*_omr` so Blender's own copies can't take their place. Verified
+   headless: final render of the factory scene, clean exit. **Done 2026-11-09; GUI viewport still needs a manual
+   check.**
 5. Maya 2026: build against MayaUSD's USD 25.05. Headers come from OpenUSD v25.05 source.
 6. Nuke: **deferred by user (2026-11-09).** Third-party delegates need Nuke's New 3D System (Nuke 16+; GeoRender
    in 17.1). Only Nuke 15.0v1 is installed.
@@ -45,7 +49,7 @@ Deferred: GPU/XPU (OptiX), Arras distributed rendering, Qt apps (moonray_gui), t
 ```powershell
 pwsh -File D:\hdMoonray\scripts\setup_tools.ps1           # once: portable toolchain
 . D:\hdMoonray\scripts\env.ps1                              # per shell: toolchain + MSVC env
-vcpkg install --triplet x64-windows --overlay-triplets=D:\hdMoonray\triplets `
+vcpkg install --triplet x64-windows --overlay-triplets=D:\hdMoonray\triplets --overlay-ports=D:\hdMoonray\ports `
   --x-install-root=D:\hdMoonray\build\vcpkg_installed       # from D:\hdMoonray, deps (~40 min)
 pwsh -File D:\hdMoonray\scripts\fix_symlinks.ps1          # after every fresh checkout: git symlinks -> junctions
 copy D:\hdMoonray\scripts\CMakeUserPresets.json D:\hdMoonray\src\openmoonray\
@@ -56,9 +60,10 @@ moonray.exe -in scene.rdla -out out.exr
 
 ## Windows-specific behavior and risks
 
-- DLL name clashes inside DCC processes. Blender ships `openimageio.dll`, `openvdb.dll` and `tbb12.dll`; Maya ships
-  `openvdb.dll` and `tbb12.dll`. If versions differ from ours, link those deps statically into MoonRay
-  (custom vcpkg triplet). oneTBB is pinned to 2021.11 so our code runs on every DCC's `tbb12.dll`.
+- DLL name clashes inside DCC processes. A loaded DLL with the same name wins process-wide. OIIO, OCIO, OpenVDB and
+  Embree are built as `*_omr` DLLs through overlay ports (`ports/`) rather than per-port triplet settings, because
+  any triplet change rebuilds every port. oneTBB is pinned to 2021.11 so our code runs on every DCC's `tbb12.dll`;
+  OIDN and tbbmalloc are shared, as they're backward compatible.
 - All deps and MoonRay must use the VS 2022 toolset (v143, `triplets/x64-windows.cmake`). VS 18 is also
   installed and vcpkg picks it by default.
 - grid_util's SysV shared memory, semaphores and NUMA are stubbed (`PosixCompatWin.h`, single-node NumaUtil).

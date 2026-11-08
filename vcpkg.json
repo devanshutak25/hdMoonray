@@ -16,7 +16,7 @@
     "boost-type-traits",
     "cppunit",
     "curl",
-    "embree",
+    { "name": "embree", "features": [ "ray-mask" ], "$comment": "MoonRay sets per-geometry visibility masks (upstream builds Embree with EMBREE_RAY_MASK=ON)" },
     "imath",
     "jsoncpp",
     "libjpeg-turbo",

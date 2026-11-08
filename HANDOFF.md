@@ -15,7 +15,8 @@ delegate (hdMoonray), built against that app's own USD, plus thin app integratio
 | MoonRay core (scene_rdl2, moonray, moonshine, mcrt_denoise) | Builds with MSVC 2022, renders all `testdata/*.rdla`, clean exit |
 | hdMoonray for Houdini 22 (USD 26.05) | Built and installed in `install/houdini`. Headless verified: Solaris lists "Moonray", USD Render ROP -> husk -> MoonRay works, clean exit |
 | Houdini GUI viewport / IPR | **Not verified.** Needs a manual test in the Houdini GUI (see "Try it") |
-| Blender 5.2 | Not started. Next up |
+| hdMoonray for Blender 5.2 (USD 26.03) | Built and installed in `install/blender`. Headless verified: the factory cube renders through the `moonray_hydra` extension (bpy `HydraRenderEngine`), correct light levels, clean exit |
+| Blender GUI viewport | **Not verified.** Needs a manual test (see "Try it in Blender") |
 | Maya 2026 | Not started |
 | Nuke | Deferred by user |
 
@@ -28,12 +29,19 @@ delegate (hdMoonray), built against that app's own USD, plus thin app integratio
   materialx_shaders, arras4_core, arras_render, arras4_node, mcrt_computation, mcrt_dataio, mcrt_messages.
   All commits are local; nothing has been pushed.
 - `tools/` holds the portable toolchain: CMake 4.3.6, Ninja 1.13.2, ISPC 1.26.0, vcpkg, OIDN 2.3.3 and winflexbison.
+  `tools/blender_libs` is a sparse checkout of Blender's lib bundle (tag `v5.2.3`: `usd`, `python`, `tbb`,
+  `opensubdiv`, `embree/include`), for USD headers and `usd_ms.lib`. The clone command is in `dcc/blender.cmake`.
+- `ports/` holds vcpkg overlay ports (OIIO, OCIO, OpenVDB, Embree) that rename their DLLs with `_omr`. See
+  `ports/README.md` and the DLL-clash gotcha below.
 - `build/vcpkg_installed` holds the third-party deps. `build/core` is the MoonRay core build tree and
   `build/hd-<dcc>` the per-DCC delegate builds.
 - `install/core` holds MoonRay: `bin/` (DLLs, `moonray.exe`), `rdl2dso/` (shader plugins, `*.so` names on purpose),
   `coredata/` and `lib/cmake/` (package configs).
 - `install/houdini` holds the Houdini plugin: `bin/hydramoonray.dll`, `plugin/` (delegate DLLs + `pxr/`
   plugInfo files + `houdini/` with HDAs, soho params, `UsdRenderers.json`) and `packages/moonray.json`.
+- `install/blender` holds the same delegate built against Blender's USD. It also holds `addon/moonray_hydra`, the Blender
+  extension. Its sources are `dcc/blender/`. CMake writes `paths.json` next to the extension's `__init__.py` with
+  this build's absolute DLL, plugin and shader paths.
 
 ## Rebuild from this state
 
@@ -43,11 +51,16 @@ Run the steps in order, in PowerShell:
 . D:\hdMoonray\scripts\env.ps1                       # toolchain + VS 2022 (v143) environment, every new shell
 # MoonRay core (incremental):
 cd D:\hdMoonray\build\core; ninja -j 30 install
-# Houdini delegate (incremental):
+# Houdini / Blender delegates (incremental):
 cd D:\hdMoonray\build\hd-houdini; ninja -j 30 install
+cd D:\hdMoonray\build\hd-blender; ninja -j 30 install      # also installs the extension + paths.json
 # If CMake files changed: reconfigure first
 cd D:\hdMoonray\src\openmoonray; cmake --preset win-core     # uses CMakeUserPresets.json (copy in scripts/)
-cd D:\hdMoonray\dcc; cmake --preset houdini
+cd D:\hdMoonray\dcc; cmake --preset houdini; cmake --preset blender
+# vcpkg deps (from D:\hdMoonray). Always pass both overlays:
+vcpkg install --triplet x64-windows --overlay-triplets=D:\hdMoonray\triplets --overlay-ports=D:\hdMoonray\ports `
+  --x-install-root=D:\hdMoonray\build\vcpkg_installed
+# After vcpkg renames a library, drop stale cached paths: cmake --preset win-core -U OpenVDB_LIBRARIES
 # After any change to the moonray_dcc_plugins content:
 python D:\hdMoonray\scripts\stage_houdini.py
 ```
@@ -74,7 +87,16 @@ $oiio='D:\hdMoonray\build\vcpkg_installed\x64-windows\tools\openimageio\oiiotool
 & $oiio out.exr --ch R,G,B --colorconvert linear sRGB -o out.png;  & $oiio --stats out.exr
 ```
 
-Exit code 0 is clean. 0xC0000409 means a MoonRay `Fatal:` assertion or abort; read the log tail.
+```powershell
+# Blender, headless: registers the extension from install\blender\addon, renders the factory cube (.exr or .png):
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup `
+  --python D:\hdMoonray\tests\blender_render.py -- D:\hdMoonray\install\blender\addon D:\hdMoonray\build\blender_cube.exr
+# Expect MOONRAY_TEST_OK; max about 0.51 on the lit faces, background about 0.036.
+# Debug: $env:HDMOONRAY_RDLA_OUTPUT='D:/hdMoonray/build/blender_scene.rdla'; $env:HDMOONRAY_INFO='1'
+```
+
+Exit code 0 is clean. 0xC0000409 means a MoonRay `Fatal:` assertion or abort; read the log tail. Blender writes its
+logs as UTF-16 when redirected from PowerShell.
 
 ## Try it in Houdini (for the user)
 
@@ -82,20 +104,35 @@ Copy `D:\hdMoonray\install\houdini\packages\moonray.json` to `%USERPROFILE%\Docu
 start Houdini and pick "Moonray" in the Solaris viewport renderer menu. The package points at `D:\hdMoonray\build`
 and `tools` for runtime DLLs, so it isn't redistributable yet.
 
+## Try it in Blender (for the user)
+
+Link the installed extension into Blender's user extension repo, then enable it:
+
+```powershell
+cmd /c mklink /J "$env:APPDATA\Blender Foundation\Blender\5.2\extensions\user_default\moonray_hydra" `
+  D:\hdMoonray\install\blender\addon\moonray_hydra
+```
+
+Start Blender and turn on "MoonRay" under Preferences > Add-ons. Then pick "MoonRay" as the render engine. The
+Render tab has a Sampling panel (pixel samples, max depth). Film > Transparent hides the world background. Because
+it's a junction, `ninja install` in `build\hd-blender` updates the extension in place. Like the Houdini package, it
+loads DLLs from `D:\hdMoonray\install`, `build` and `tools`, so it isn't redistributable yet.
+
 ## Next steps
 
-1. **Blender 5.2.** Blender bundles a monolithic `usd_ms.dll` and ships no USD headers or import libs. Get the
-   matching precompiled lib bundle (projects.blender.org/blender/lib-windows_x64, for the Blender 5.2 release
-   branch) and write `dcc/blender.cmake`, modeled on `dcc/houdini.cmake`. The add-on subclasses
-   `bpy.types.HydraRenderEngine` with `bl_delegate_id = "HdMoonrayRendererPlugin"` and registers the plugin path.
-   - Watch for DLL name clashes. Blender ships `openimageio.dll`, `openvdb.dll` and `tbb12.dll` (2022.3), and
-     whichever copy loads first wins process-wide. Compare versions with ours (OIIO 3.0.9, OpenVDB 12.0.1). If they
-     differ, link those deps statically into MoonRay (custom vcpkg triplet with per-port linkage) or build against
-     Blender's libs.
+1. **Blender polish.**
+   - Check the GUI viewport (it reads through the same `RenderBuffer::Map()` fix as final renders).
+   - The world background renders at 0.036; Blender's default world is 0.051. Check how Blender writes
+     `color_XXXXXX.exr` and how EnvLight reads it.
+   - Material previews are off (`bl_use_preview = False`). MaterialX is off (`bl_use_materialx = False`), so
+     materials arrive as UsdPreviewSurface.
+   - `HDMOONRAY_RDLA_OUTPUT` dumps write Windows paths with unescaped backslashes, so the `.rdla` doesn't re-read.
+   - Render stats print nonsense user/prep times on Windows (cosmetic).
 2. **Maya 2026.** Maya is installed at `D:\Program Files\Maya2026`. MayaUSD is at
    `C:\Program Files\Autodesk\MayaUSD\Maya2026\0.34.5\mayausd`, with binaries only under `USD_0.25.5`. Headers have
    to come from OpenUSD v25.05 source, with `pxr.h` generated to match (namespace `pxrInternal_v0_25_5__pxrReserved__`,
-   Python on). Maya ships `openvdb.dll` and `tbb12.dll` (2021.12; ours is pinned to 2021.11 for this reason).
+   Python on). Maya ships `openvdb.dll` (ours is now `openvdb_omr.dll`) and `tbb12.dll` (2021.12; ours is pinned
+   to 2021.11 for this reason). Run the symbol-level clash check against Maya's `bin` before debugging crashes.
    mayaHydra is not installed, so start with final-frame rendering (MayaUSD export, then the delegate).
 3. **Houdini polish.**
    - The dome light is not visible to the camera.
@@ -109,10 +146,35 @@ and `tools` for runtime DLLs, so it isn't redistributable yet.
 
 ## Gotchas learned the hard way
 
+- **DLL name clashes inside a DCC.** When a DLL with the same name is already loaded (or listed in Blender's
+  `blender.shared` manifest), Windows uses it for every later import of that name, whatever the PATH says. Blender
+  5.2 ships OIIO 3.1, OpenVDB 13, OCIO 2.5.0 and an Embree that culls curve/sphere backfaces. Our copies are renamed
+  `*_omr` through `ports/`. OCIO 2.5.0 vs our 2.5.1 linked fine but corrupted the heap: a free-list pointer read as
+  `urn:ampa`, from OIIO loading the built-in ACES config. Check new hosts with `scripts\dll_clash_check.py
+  <host DLL dirs>`, not just version numbers. TBB, OIDN and tbbmalloc are shared and backward compatible. The OIDN
+  core/device "missing symbols" are internal to the OIDN family and harmless while the host's whole family loads.
+- **Embree must have ray masks.** Upstream MoonRay builds Embree with `EMBREE_RAY_MASK=ON` and
+  `EMBREE_IGNORE_INVALID_RAYS=ON`. vcpkg's default features leave ray masks off, which silently ignores MoonRay's
+  visibility masks (`rtcSetGeometryMask`). Both flags are now set (`vcpkg.json` feature + `ports/embree`).
+- **Blender specifics.**
+  - Blender's `read_aov` calls `HdRenderBuffer::Map()` and never `Resolve()`, so `RenderBuffer::Map()` resolves
+    first.
+  - Python ints arrive as C `long`, a separate type from `int` and `int64_t` on Windows; `ValueConverter` converts it.
+  - Lights come with `normalize = true`. MoonRay's legacy `apply_scene_scale` made them about 3183x too bright
+    (1/(scene_scale² π)). The delegate now sets it false, which is USD semantics; `moonray:apply_scene_scale` still
+    overrides.
+  - A constant world color arrives as a 1x1 EXR dome texture. `ImageDistribution` used to skip every 1x1 level and
+    then throw "Cannot seek into image file"; a 1x1 base level is now kept.
+  - Blender's scene index returns empty `lightLink`/`shadowLink` values; `Light.cc` uses `GetWithDefault`.
+  - Blender runs `tbbmalloc_proxy`, so all CRT heap traffic goes through tbbmalloc. Heap corruption shows up as an
+    access violation in `tbbmalloc.dll` at thread exit (`ucrtbase!destroy_ptd`), far from the cause.
+
 - **Use the toolset v143 only.** VS 18 Build Tools are also installed, and vcpkg picks them by default.
   `triplets/x64-windows.cmake` pins v143. Pass `--overlay-triplets=D:\hdMoonray\triplets` to every
   `vcpkg install`, or the deps get rebuilt with VS 18 and break the link (`__std_rotate`) and the DCC runtimes.
 - **TBB is pinned to 2021.11** because `tbb12.dll` is only backward compatible and Maya ships 2021.12.
+- **Overlay ports must stay byte-exact.** Export them with `git -c core.autocrlf=false archive`; CRLF patch files
+  fail with "corrupt patch". `ports/.gitattributes` (`* -text`) keeps them exact in this repo.
 - **Git symlinks become junctions.** They check out as text files (`core.symlinks=false`, and creating symlinks
   needs admin). `scripts/fix_symlinks.ps1` turns them into junctions, sets skip-worktree and adds
   `info/exclude` entries. Run it after any fresh checkout. **Never `git add -A` in a repo with junctions** without

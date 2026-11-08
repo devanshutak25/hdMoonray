@@ -32,3 +32,11 @@ set(HDMOONRAY_BUILD_CMD OFF CACHE BOOL "" FORCE)
 set(HDMOONRAY_FIND_VULKAN OFF CACHE BOOL "" FORCE)
 
 add_subdirectory("${OMR_SRC}/moonray/hydra/hdMoonray" hdMoonray)
+
+if(DCC STREQUAL "blender")
+    # Blender extension folder, plus this build's absolute runtime paths for it to load MoonRay from.
+    get_filename_component(MOONRAY_CORE "${Moonray_DIR}/../../.." ABSOLUTE)
+    configure_file(blender/paths.json.in "${CMAKE_BINARY_DIR}/paths.json" @ONLY)
+    install(DIRECTORY blender/moonray_hydra DESTINATION addon)
+    install(FILES "${CMAKE_BINARY_DIR}/paths.json" DESTINATION addon/moonray_hydra)
+endif()
