@@ -1,0 +1,38 @@
+{
+  "name": "hdmoonray-windows",
+  "version-string": "0.1",
+  "description": "Third-party deps for OpenMoonRay core on Windows (CPU). USD is NOT here: hdMoonray builds per DCC against that DCC's USD.",
+  "builtin-baseline": "aa2d37682e3318d93aef87efa7b0e88e81cd3d59",
+  "dependencies": [
+    "boost-algorithm",
+    "boost-dynamic-bitset",
+    "boost-filesystem",
+    "boost-format",
+    "boost-lexical-cast",
+    "boost-program-options",
+    "boost-regex",
+    "boost-stacktrace",
+    "boost-thread",
+    "boost-type-traits",
+    "cppunit",
+    "curl",
+    "embree",
+    "imath",
+    "jsoncpp",
+    "libjpeg-turbo",
+    { "name": "log4cplus", "features": [ "unicode" ] },
+    { "name": "lua", "features": [ "tools" ], "$comment": "luac compiles rdlalib at build time" },
+    "openexr",
+    "openimageio",
+    "openssl",
+    "opensubdiv",
+    "openvdb",
+    "random123",
+    "tbb",
+    "zlib"
+  ],
+  "overrides": [
+    { "name": "lua", "version": "5.4.8", "$comment": "lua 5.5 changed lua_newstate; scene_rdl2 targets 5.4" },
+    { "name": "tbb", "version": "2021.11.0", "$comment": "tbb12.dll is only backward compatible; must be <= oldest DCC copy (Maya 2026 ships 2021.12)" }
+  ]
+}

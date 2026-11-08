@@ -1,0 +1,6 @@
+# Upstream checkout (own git repo), build trees, installs and downloaded toolchain
+/src/
+/build/
+/install/
+/tools/
+/vcpkg_installed/
