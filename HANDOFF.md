@@ -15,7 +15,7 @@ delegate (hdMoonray), built against that app's own USD, plus thin app integratio
 | MoonRay core (scene_rdl2, moonray, moonshine, mcrt_denoise) | Builds with MSVC 2022, renders all `testdata/*.rdla`, clean exit |
 | hdMoonray for Houdini 22 (USD 26.05) | Built and installed in `install/houdini`. Headless verified: Solaris lists "Moonray", USD Render ROP -> husk -> MoonRay works, clean exit |
 | Houdini GUI viewport / IPR | **Not verified.** Needs a manual test in the Houdini GUI (see "Try it") |
-| hdMoonray for Blender 5.2 (USD 26.03) | Built and installed in `install/blender`. Headless verified: the factory cube renders through the `moonray_hydra` extension (bpy `HydraRenderEngine`), correct light levels, clean exit |
+| hdMoonray for Blender 5.2 (USD 26.03) | Built and installed in `install/blender`, extension enabled in the user's Blender. Headless verified against Cycles: every light type, HDRI, MaterialX surfaces/BSDF graphs/textures, all MoonRay render settings, Cycles-style passes and custom AOVs (`tests/blender_*.py`) |
 | Blender GUI viewport | **Not verified.** Needs a manual test (see "Try it in Blender") |
 | Maya 2026 | Not started |
 | Nuke | Deferred by user |
@@ -115,8 +115,12 @@ cmd /c mklink /J "$env:APPDATA\Blender Foundation\Blender\5.2\extensions\user_de
 
 Start Blender and turn on "MoonRay" under Preferences > Add-ons. Then pick "MoonRay" as the render engine.
 
-- Render tab: Sampling (uniform or adaptive, light/BSDF samples), Light Paths (max bounces, clamping) and Film
-  (transparent background). Each maps to a MoonRay SceneVariables attribute of the same name.
+- Render tab: every MoonRay render setting, grouped as MoonRay groups them (Sampling, Light Paths, Volumes,
+  Fireflies Removal, Filtering, Global Toggles, Caching, Motion and Scale), plus Film and Performance (execution
+  mode). The panels are generated from `scene_variables.json`: rerun `scripts\gen_blender_settings.py` when MoonRay's
+  SceneVariables change.
+- View Layer tab: Cycles-style passes (data, diffuse/glossy/transmission direct/indirect/color, emission,
+  environment) and a list of custom AOVs (light path expression, material AOV, primvar or state variable).
 - Material and World tabs reuse EEVEE's node-based panels.
 - Light properties use the add-on's own panel.
 - Done 2026-11-09: the extension is linked into the user's Blender and enabled in their saved preferences. Because
@@ -129,13 +133,14 @@ loads DLLs from `D:\hdMoonray\install`, `build` and `tools`, so it isn't redistr
    - Check the GUI viewport (it reads through the same `RenderBuffer::Map()` fix as final renders).
    - The world background renders at 0.036; Blender's default world is 0.051. Check how Blender writes
      `color_XXXXXX.exr` and how EnvLight reads it.
-   - **Textures must be tiled, mipmapped `.tx`** (`maketx`): `TextureSampler` turns off OIIO automip and
-     untiled/unmipped access, so PNG/JPG fail with "Unable to read texture file". Candidate fix: convert in hdMoonray
-     `Material.cc` (OIIO `make_texture` into a cache dir) or turn automip on. Blender images that are generated and
-     never saved don't export at all (the `UsdUVTexture` arrives with an unresolved path). `tests/blender_cornell.py`
-     renders a Cornell box with a `.tx` texture, matching Cycles.
-   - Material previews are off (`bl_use_preview = False`). MaterialX is off (`bl_use_materialx = False`), so
-     materials arrive as UsdPreviewSurface.
+   - MaterialX gaps (see `tests/blender_materials.py`):
+     - Bump/height has no effect: `ND_heighttonormal` is an upstream stub (no convolution in MoonRay maps).
+     - `add_bsdf` and `layer_bsdf` are approximated as 50/50 mixes. Sheen looks denser than Cycles (DwaBase fuzz).
+     - Blender's exporter skips Voronoi and the gradient/color-ramp chain. It exports Noise as a raw signed fractal,
+       so it looks harsher than Cycles.
+     - Generated images that were never saved don't export.
+   - Material previews are off (`bl_use_preview = False`).
+   - Cryptomatte and light-group passes aren't mapped.
    - `HDMOONRAY_RDLA_OUTPUT` dumps write Windows paths with unescaped backslashes, so the `.rdla` doesn't re-read.
    - Render stats print nonsense user/prep times on Windows (cosmetic).
 2. **Maya 2026.** Maya is installed at `D:\Program Files\Maya2026`. MayaUSD is at
@@ -178,6 +183,30 @@ loads DLLs from `D:\hdMoonray\install`, `build` and `tools`, so it isn't redistr
   - Blender's scene index returns empty `lightLink`/`shadowLink` values; `Light.cc` uses `GetWithDefault`.
   - Blender runs `tbbmalloc_proxy`, so all CRT heap traffic goes through tbbmalloc. Heap corruption shows up as an
     access violation in `tbbmalloc.dll` at thread exit (`ucrtbase!destroy_ptd`), far from the cause.
+  - Blender builds prim paths from AOV names, so expressions (`lpe:C<RD>L`) crash it. The extension sends
+    `mr_<pass>` aliases plus `moonray:aov:<alias>` render settings, which `RenderDelegate::resolveAovName` maps back.
+    Every pass must be registered with exactly its AOV's channel count, because Blender `memcpy`s the buffer.
+  - Spots arrive as a sphere light with `inputs:shaping:cone:*` (USD attribute names, not Hydra parameter names).
+  - Blender asks the delegate for material render contexts. hdMoonray reports `moonray`, `mtlx`, so materials come as
+    MaterialX (`bl_use_materialx = True`).
+- **MaterialX in hdMoonray (`Material.cc`, `translateMaterialX`).**
+  - Pattern nodes run on MoonRay's `materialx_shaders` (597 `ND_*` DSOs, `BUILD_MATERIALX_SHADERS=ON`).
+  - Surfaces have no MoonRay implementation, so they are rewritten before node creation. `open_pbr_surface` and
+    `standard_surface` become `DwaBaseMaterial`. pbrlib BSDF nodes become `DwaBaseMaterial`; `mix_bsdf` becomes
+    `DwaMixMaterial`.
+  - `ND_surface` collapses onto its BSDF's material. hdMoonray uses **the last node created** as the material, so the
+    root is moved last and helper nodes go first.
+  - Normals go through `RgbToNormalMap` into `input_normal`. `normalmap` nodes use the render-space frame.
+  - `ND_image` files tagged `srgb_texture` become linearized half-float `.tx` files.
+- **Textures are converted automatically.** `ValueConverter::textureForMoonray` turns any image that isn't
+  tiled+mipmapped into a cached `.tx` (`MOONRAY_TX_CACHE`, default `%TEMP%\moonray_tx`). MoonRay's `TextureSampler`
+  rejects anything else ("Unable to read texture file"). Lights keep plain images (ImageDistribution reads them).
+- **`materialx_shaders` upstream bugs fixed here:**
+  - Missing `UNIQUE_ID_*` for pair variants: undefined ids are 0 and matched the wrong `#elif` branch.
+  - JSON typos (range/remap `color4`, `exp_vector4`, `constant_boolean`).
+  - `ND_texcoord_vector2` returned `-v`.
+  - The `heighttonormal` stub returned render-space N.
+  - Linux's lazy `.so` linking had hidden all of them; Windows DLL links fail on unresolved symbols.
 
 - **Use the toolset v143 only.** VS 18 Build Tools are also installed, and vcpkg picks them by default.
   `triplets/x64-windows.cmake` pins v143. Pass `--overlay-triplets=D:\hdMoonray\triplets` to every

@@ -36,8 +36,10 @@ Upstream MoonRay supports Linux/macOS only. The Windows port started from the co
 4. Blender 5.2: `moonray_hydra` extension (`dcc/blender/`, a bpy `HydraRenderEngine`) plus hdMoonray built against
    Blender's USD 26.03 (`pxrBlender_v26_03`), with headers and `usd_ms.lib` from Blender's lib bundle (tag v5.2.3).
    OIIO, OCIO, OpenVDB and Embree are renamed `*_omr` so Blender's own copies can't take their place. Verified
-   headless: final render of the factory scene, clean exit. **Done 2026-11-09; GUI viewport still needs a manual
-   check.**
+   headless against Cycles: all light types, HDRI, MaterialX (open_pbr/standard_surface and pbrlib BSDF
+   graphs mapped onto MoonRay materials, 597 pattern nodes from `materialx_shaders`), automatic `.tx` textures,
+   every render setting (generated from MoonRay metadata), passes and custom AOVs. **Done 2026-11-09; GUI
+   viewport still needs a manual check.**
 5. Maya 2026: build against MayaUSD's USD 25.05. Headers come from OpenUSD v25.05 source.
 6. Nuke: **deferred by user (2026-11-09).** Third-party delegates need Nuke's New 3D System (Nuke 16+; GeoRender
    in 17.1). Only Nuke 15.0v1 is installed.
