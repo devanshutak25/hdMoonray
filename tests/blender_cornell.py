@@ -2,7 +2,6 @@
 #   blender.exe -b --factory-startup --python D:\hdMoonray\tests\blender_cornell.py -- <addon_parent_dir> <out.png>
 # Also saves <out>.blend next to the image.
 import math
-import subprocess
 import sys
 from pathlib import Path
 
@@ -53,17 +52,13 @@ plane("Back", (0, 1, 1), (math.pi / 2, 0, 0), white)
 plane("Left", (-1, 0, 1), (0, math.pi / 2, 0), red)
 plane("Right", (1, 0, 1), (0, -math.pi / 2, 0), green)
 
-# Tall block with an image texture (tests UV + image texture export). The color grid is written to a real file
-# next to the output, so the .blend opens with the texture anywhere.
+# Tall block with a plain PNG texture (tests UV, image export and the delegate's automatic .tx conversion).
+# The color grid is written to a real file next to the output.
 grid = bpy.data.images.new("ColorGridGen", 512, 512)
 grid.generated_type = 'COLOR_GRID'
 grid_path = Path(out).with_name('color_grid.png')
 grid.save_render(str(grid_path))
-# MoonRay only reads tiled, mipmapped textures (TextureSampler disables automip), so convert to .tx with maketx.
-maketx = Path(__file__).resolve().parents[1] / 'build/vcpkg_installed/x64-windows/tools/openimageio/maketx.exe'
-tx_path = grid_path.with_suffix('.tx')
-subprocess.run([str(maketx), str(grid_path), '-o', str(tx_path)], check=True)
-checker = bpy.data.images.load(str(tx_path))
+checker = bpy.data.images.load(str(grid_path))
 tex_mat = material("Checker", roughness=0.6)
 nodes, links = tex_mat.node_tree.nodes, tex_mat.node_tree.links
 tex = nodes.new('ShaderNodeTexImage')

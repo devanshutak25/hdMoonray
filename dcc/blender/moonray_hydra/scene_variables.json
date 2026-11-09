@@ -1,0 +1,483 @@
+[
+ {
+  "group": "Sampling",
+  "attrs": [
+   {
+    "name": "sampling_mode",
+    "type": "Int",
+    "default": 0,
+    "label": "sampling mode",
+    "comment": "Controls which sampling scheme to use: uniform or adaptive.",
+    "enum": [
+     [
+      "uniform",
+      0
+     ],
+     [
+      "adaptive",
+      2
+     ]
+    ]
+   },
+   {
+    "name": "min_adaptive_samples",
+    "type": "Int",
+    "default": 16,
+    "label": "min adaptive samples",
+    "comment": "This is the minimum number of samples taken per pixel before enabling adaptive sampling. A larger number of samples may prevent the adaptive sampler from prematurely identifying an area as converged but may incur a longer running time."
+   },
+   {
+    "name": "max_adaptive_samples",
+    "type": "Int",
+    "default": 4096,
+    "label": "max adaptive samples",
+    "comment": "When adaptive sampling is turned on, this represents the max number of samples we can throw at a pixel. It's best to err on the high side since adaptive sampling will cull out samples where they're not needed based on the target adaptive error, in which case we should rarely hit the max samples value."
+   },
+   {
+    "name": "target_adaptive_error",
+    "type": "Float",
+    "default": 10.0,
+    "label": "target adaptive error",
+    "comment": "When adaptive sampling is turned on, this represents the desired quality of the output images. Lower values will give higher quality but take longer to render. Higher values will give lower quality but render quicker."
+   },
+   {
+    "name": "light_sampling_mode",
+    "type": "Int",
+    "default": 0,
+    "label": "light sampling mode",
+    "comment": "Controls which light sampling scheme to use:  uniform or adaptive",
+    "enum": [
+     [
+      "uniform",
+      0
+     ],
+     [
+      "adaptive",
+      1
+     ]
+    ]
+   },
+   {
+    "name": "light_sampling_quality",
+    "type": "Float",
+    "default": 0.5,
+    "label": "light sampling quality",
+    "comment": "When the light sampling mode is 'adaptive', this attribute controls how many lights are sampled per light sample, where 0.0 is low quality (1 light sampled per light sample) and 1.0 is high quality (all lights sampled per light sample). Any value in between will cause adaptive light sampling to kick into effect, meaning that it will choose a higher or lower number of lights depending on what that particular point needs. A number closer to 0.0 will cause it to sample a lower number of lights on average, and vice versa. "
+   },
+   {
+    "name": "pixel_samples",
+    "type": "Int",
+    "default": 8,
+    "label": "pixel samples",
+    "comment": "The square root of the number of primary samples taken for each pixel in uniform sampling mode. For example, a value of 4 will result in 4*4 = 16 uniform pixel samples."
+   },
+   {
+    "name": "light_samples",
+    "type": "Int",
+    "default": 2,
+    "label": "light samples",
+    "comment": "The square root of the number of samples taken for each light on the primary intersection."
+   },
+   {
+    "name": "bsdf_samples",
+    "type": "Int",
+    "default": 2,
+    "label": "bsdf samples",
+    "comment": "The square root of the number of samples taken for BSDF lobe evaluations on the primary intersection. The number of samples taken per material depends on the BSDF sampler strategy and the number of lobes that comprise the material."
+   },
+   {
+    "name": "bssrdf_samples",
+    "type": "Int",
+    "default": 2,
+    "label": "bssrdf samples",
+    "comment": "The square root of the number of samples taken to evaluate BSSRDF (subsurface scattering) contributions on the primary intersection."
+   },
+   {
+    "name": "disable_optimized_hair_sampling",
+    "type": "Bool",
+    "default": false,
+    "label": "disable optimized hair sampling",
+    "comment": "Forces all hair materials to sample each hair BSDF lobe independently. This will enable the LPE label syntax for 'hair R', 'hair TT', 'hair TRT' and 'hair TRRT ' but will result in slower rendering"
+   },
+   {
+    "name": "presence_quality",
+    "type": "Float",
+    "default": 0.75,
+    "label": "presence quality",
+    "comment": "The presence quality defines the threshold for path throughput after which presence sampling becomes stochastic. This is similar to russian roulette.  A value of 1.0 means never use stochastic sampling (highest quality).  A value of 0.0 means always use stochastic sampling (faster, but may be noisy).  Values between 0.0 and 1.0 will generally be a good trade-off in speed vs. quality when multiple layers of presence are involved."
+   },
+   {
+    "name": "lock_frame_noise",
+    "type": "Bool",
+    "default": false,
+    "label": "lock frame noise",
+    "comment": "By default, the random number generators are seeded by considering the frame number. However, if lock_frame_noise is true, the same seed values are used for each frame, which is typically undesirable."
+   }
+  ]
+ },
+ {
+  "group": "Light Paths",
+  "attrs": [
+   {
+    "name": "max_depth",
+    "type": "Int",
+    "default": 5,
+    "label": "max depth",
+    "comment": "The maximum ray depth (number of \"bounces\") for diffuse|glossy|mirror event types. This can be thought of as the global depth limit. Reducing this can improve performance at the cost of biasing the rendered image."
+   },
+   {
+    "name": "max_diffuse_depth",
+    "type": "Int",
+    "default": 2,
+    "label": "max diffuse depth",
+    "comment": "The maximum ray depth (number of \"bounces\") for diffuse event types. Reducing this can improve performance at the cost of biasing the rendered image. Note that this limit is also governed by the global \"max depth\" attribute."
+   },
+   {
+    "name": "max_glossy_depth",
+    "type": "Int",
+    "default": 2,
+    "label": "max glossy depth",
+    "comment": "The maximum ray depth (number of \"bounces\") for glossy event types. Reducing this can improve performance at the cost of biasing the rendered image. Note that this limit is also governed by the global \"max depth\" attribute."
+   },
+   {
+    "name": "max_mirror_depth",
+    "type": "Int",
+    "default": 3,
+    "label": "max mirror depth",
+    "comment": "The maximum ray depth (number of \"bounces\") for mirror event types. Reducing this can improve performance at the cost of biasing the rendered image. Note that this limit is also governed by the global \"max depth\" attribute."
+   },
+   {
+    "name": "max_presence_depth",
+    "type": "Int",
+    "default": 16,
+    "label": "max presence depth",
+    "comment": "The maximum ray depth (number of \"bounces\") for presence event types. The material's \"presence\" attribute is ignored after this depth has been reached and the surface is treated as fully present. Reducing this can improve performance at the cost of biasing the rendered image."
+   },
+   {
+    "name": "max_hair_depth",
+    "type": "Int",
+    "default": 5,
+    "label": "max hair depth",
+    "comment": "The maximum ray depth (number of \"bounces\") for hair material types. This limit may need to be increased to allow for more hair-to-hair interactions, especially for blonde/white hair or fur. Reducing this can improve performance at the cost of biasing the rendered image. "
+   },
+   {
+    "name": "max_subsurface_per_path",
+    "type": "Int",
+    "default": 1,
+    "label": "max subsurface per path",
+    "comment": "The maximum ray depth (number of \"bounces\") to allow subsurface scattering. For ray depths beyond this limit Lambertian diffuse is used to approximate subsurface scattering."
+   },
+   {
+    "name": "russian_roulette_threshold",
+    "type": "Float",
+    "default": 0.03750000149011612,
+    "label": "russian roulette threshold",
+    "comment": "The Russian roulette threshold specifies the point at which point Russian roulette is evaluated for direct light sampling and BSDF continuation. The unit is luminance of the radiance."
+   },
+   {
+    "name": "transparency_threshold",
+    "type": "Float",
+    "default": 1.0,
+    "label": "transparency threshold",
+    "comment": "The transparency threshold defines the point at which the accumulated opacity can be considered opaque, skipping the generation of new transparency rays."
+   },
+   {
+    "name": "presence_threshold",
+    "type": "Float",
+    "default": 0.9990000128746033,
+    "label": "presence threshold",
+    "comment": "The presence threshold defines the point at which the accumulated presence can be considered opaque, skipping the generation of presence continuation rays."
+   }
+  ]
+ },
+ {
+  "group": "Volumes",
+  "attrs": [
+   {
+    "name": "max_volume_depth",
+    "type": "Int",
+    "default": 1,
+    "label": "max volume depth",
+    "comment": "The maximum ray depth (number of \"bounces\") for volume event types. Volumes are ignored after this depth has been reached. Reducing this can improve performance at the cost of biasing the rendered image. "
+   },
+   {
+    "name": "volume_quality",
+    "type": "Float",
+    "default": 0.5,
+    "label": "volume quality",
+    "comment": "Controls the overall quality of volume rendering. The higher number gives better volume shape detail and more accurate scattering integration result."
+   },
+   {
+    "name": "volume_shadow_quality",
+    "type": "Float",
+    "default": 1.0,
+    "label": "volume shadow quality",
+    "comment": "Controls the quality of volume shadow (transmittance). The higher number gives more accurate volume shadow."
+   },
+   {
+    "name": "volume_illumination_samples",
+    "type": "Int",
+    "default": 4,
+    "label": "volume illumination samples",
+    "comment": "Sample number along the ray when computing volume scattering radiance towards the eye. Set to 0 to turn off volume lighting completely."
+   },
+   {
+    "name": "volume_opacity_threshold",
+    "type": "Float",
+    "default": 0.9950000047683716,
+    "label": "volume opacity threshold",
+    "comment": "As a ray travels through volumes, it will accumulate opacity. When the value exceeds the volume opacity threshold, the renderer will stop further volume integration along this ray."
+   },
+   {
+    "name": "volume_overlap_mode",
+    "type": "Int",
+    "default": 0,
+    "label": "volume overlap mode",
+    "comment": "Selects how to handle contributions from overlapping volumes:\n\t\tsum: add contributions from all volumes\n\t\tmax: only consider maximum volume based on extinction\n\t\trnd: randomly choose one value weighted by extinction\n\t\tWarning: light linking does not work correctly in sum mode.",
+    "enum": [
+     [
+      "sum",
+      0
+     ],
+     [
+      "max",
+      1
+     ],
+     [
+      "rnd",
+      2
+     ]
+    ]
+   },
+   {
+    "name": "volume_attenuation_factor",
+    "type": "Float",
+    "default": 0.6499999761581421,
+    "label": "volume attenuation factor",
+    "comment": "Controls how volume attenuation gets exponentially scaled down when rendering multiple scattering volumes. Dialing down the value generally results in more translucent look. This variable is only effective when \"max volume depth\" is greater than 1"
+   },
+   {
+    "name": "volume_contribution_factor",
+    "type": "Float",
+    "default": 0.6499999761581421,
+    "label": "volume contribution factor",
+    "comment": "Controls how scattering contribution gets exponentially scaled down when rendering multiple scattering volumes. Dialing down the value generally results in a darker volume scattering look. This variable is only effective when \"max volume depth\" is greater than 1"
+   },
+   {
+    "name": "volume_phase_attenuation_factor",
+    "type": "Float",
+    "default": 0.5,
+    "label": "volume phase attenuation factor",
+    "comment": "Controls how phase function (anisotropy) gets exponentially scaled down when rendering multiple scattering volumes. This variable is only effective when \"max volume depth\" is greater than 1"
+   },
+   {
+    "name": "volume_indirect_samples",
+    "type": "Int",
+    "default": 0,
+    "label": "volume indirect samples",
+    "comment": "Number of indirect illumination samples on volumes (per primary ray)."
+   }
+  ]
+ },
+ {
+  "group": "Fireflies Removal",
+  "attrs": [
+   {
+    "name": "sample_clamping_value",
+    "type": "Float",
+    "default": 10.0,
+    "label": "sample clamping value",
+    "comment": "Clamp sample radiance values to this maximum value (the feature is disabled if the value is 0.0). Using this technique reduces fireflies, but is biased."
+   },
+   {
+    "name": "sample_clamping_depth",
+    "type": "Int",
+    "default": 1,
+    "label": "sample clamping depth",
+    "comment": "Clamp sample values only after the given non-specular ray depth."
+   },
+   {
+    "name": "roughness_clamping_factor",
+    "type": "Float",
+    "default": 0.0,
+    "label": "roughness clamping factor",
+    "comment": "Clamp material roughness along paths. A value of 1 clamps values to the maximum roughness encountered, while lower values temper the clamping value. 0 disables the effect. Using this technique reduces fireflies from indirect caustics but is biased."
+   }
+  ]
+ },
+ {
+  "group": "Filtering",
+  "attrs": [
+   {
+    "name": "texture_blur",
+    "type": "Float",
+    "default": 0.0,
+    "label": "texture blur",
+    "comment": "Adjusts the amount of texture filtering."
+   },
+   {
+    "name": "pixel_filter_width",
+    "type": "Float",
+    "default": 3.0,
+    "label": "pixel filter width",
+    "comment": "The overall extents, in pixels, of the pixel filter. Larger values will result in softer images."
+   },
+   {
+    "name": "pixel_filter",
+    "type": "Int",
+    "default": 1,
+    "label": "pixel filter",
+    "comment": "The type of filter used for filter importance sampling. A box filter with a width of 1 is analogous to disabling pixel filtering.",
+    "enum": [
+     [
+      "box",
+      0
+     ],
+     [
+      "cubic b-spline",
+      1
+     ],
+     [
+      "quadratic b-spline",
+      2
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "Global Toggles",
+  "attrs": [
+   {
+    "name": "enable_dof",
+    "type": "Bool",
+    "default": true,
+    "label": "enable DOF",
+    "comment": "Enables or disables camera depth-of-field (DOF)"
+   },
+   {
+    "name": "enable_max_geometry_resolution",
+    "type": "Bool",
+    "default": false,
+    "label": "enable max geometry resolution",
+    "comment": "Specifies whether the max_geometry_resolution limit is in effect."
+   },
+   {
+    "name": "max_geometry_resolution",
+    "type": "Int",
+    "default": 2147483647,
+    "label": "max geometry resolution",
+    "comment": "Specifies a global limit to geometry resolution. Geometry procedurals should respect this limit."
+   },
+   {
+    "name": "enable_displacement",
+    "type": "Bool",
+    "default": true,
+    "label": "enable displacement",
+    "comment": "Enables or disables geometry displacement."
+   },
+   {
+    "name": "enable_subsurface_scattering",
+    "type": "Bool",
+    "default": true,
+    "label": "enable subsurface scattering",
+    "comment": "Enables or disables sub-surface scattering."
+   },
+   {
+    "name": "enable_shadowing",
+    "type": "Bool",
+    "default": true,
+    "label": "enable shadowing",
+    "comment": "Enables or disables shadowing through occlusion rays."
+   },
+   {
+    "name": "enable_presence_shadows",
+    "type": "Bool",
+    "default": false,
+    "label": "enable presence shadows",
+    "comment": "Whether or not to respect a material's \"presence\" value for shadow rays. Performance may improve when disabled, but all materials are treated as fully present."
+   },
+   {
+    "name": "propagate_visibility_bounce_type",
+    "type": "Bool",
+    "default": false,
+    "label": "propagate visibility bounce type",
+    "comment": "turns on/off propagation for ray visibility masks"
+   },
+   {
+    "name": "shadow_terminator_fix",
+    "type": "Int",
+    "default": 0,
+    "label": "shadow terminator fix",
+    "comment": "Attempt to soften hard shadow terminator boundaries due to shading/geometric normal deviations.  \"ON uses a custom terminator softening method. Cosine Compensation\" is Chiang's 2019 SIGGRAPH technique.  \"GGX\" is Estevez's raytracing gems technique.  \"Sine Compensation\" is a sine based modification of Chiang's method. Different scenes may work better with different techniques.  The recommendation is to start with the custom compensation ON, then sine compensation technique, then GGX, then cosine.",
+    "enum": [
+     [
+      "Off",
+      0
+     ],
+     [
+      "On",
+      1
+     ],
+     [
+      "On (Sine Compensation Alternative)",
+      2
+     ],
+     [
+      "On (GGX Compensation Alternative)",
+      3
+     ],
+     [
+      "On (Cosine Compensation Alternative",
+      4
+     ]
+    ]
+   },
+   {
+    "name": "cryptomatte_multi_presence",
+    "type": "Bool",
+    "default": false,
+    "label": "cryptomatte multi presence",
+    "comment": "Determines whether to record presence bounces as separate cryptomatte samples."
+   }
+  ]
+ },
+ {
+  "group": "Caching",
+  "attrs": [
+   {
+    "name": "texture_cache_size",
+    "type": "Int",
+    "default": 4000,
+    "label": "texture cache size",
+    "comment": "Specifies the maximum size of the texture cache in megabytes. This value can significantly impact rendering speed, where larger values often improve rendering speed."
+   },
+   {
+    "name": "texture_file_handles",
+    "type": "Int",
+    "default": 24000,
+    "label": "texture file handles",
+    "comment": "Specifies the maximum number of simultaneous open texture file handles."
+   },
+   {
+    "name": "fast_geometry_update",
+    "type": "Bool",
+    "default": false,
+    "label": "fast geometry update",
+    "comment": "If this flag is off, the tessellation related data for subdivision surface will be deleted after tessellation is done. This is to save memory for single frame rendering. Otherwise, that data will be kept in memory to support re-tessellation after geometry are updated."
+   }
+  ]
+ },
+ {
+  "group": "Motion and Scale",
+  "attrs": [
+   {
+    "name": "slerp_xforms",
+    "type": "Bool",
+    "default": false,
+    "label": "slerp xforms",
+    "comment": "If use_rotation_motion_blur is false this will use slerp to interpolate the node_xform for motion blur"
+   }
+  ]
+ }
+]

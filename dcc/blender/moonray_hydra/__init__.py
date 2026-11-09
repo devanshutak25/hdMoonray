@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 import bpy
-from bpy.props import EnumProperty, FloatProperty, IntProperty
+from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 
 DELEGATE_ID = 'HdMoonrayRendererPlugin'
 
@@ -22,27 +22,37 @@ def _setup_runtime():
     Plug.Registry().RegisterPlugins([paths['plugin_dir']])
 
 
-class MoonRaySettings(bpy.types.PropertyGroup):
-    # Every property is named after the MoonRay SceneVariables attribute it sets (sample counts are square roots).
-    sampling_mode: EnumProperty(name="Sampling", items=[('uniform', "Uniform", "Same samples for every pixel"),
-                                                        ('adaptive', "Adaptive", "Stop pixels once they are clean")],
-                                default='uniform')
-    pixel_samples: IntProperty(name="Pixel Samples", description="Square root of camera samples per pixel "
-                               "(8 = 64 samples)", default=8, min=1, soft_max=32)
-    min_adaptive_samples: IntProperty(name="Min Samples", default=16, min=1, soft_max=1024)
-    max_adaptive_samples: IntProperty(name="Max Samples", default=4096, min=1, soft_max=16384)
-    target_adaptive_error: FloatProperty(name="Target Error", description="Lower is cleaner and slower",
-                                         default=10.0, min=0.0, soft_max=100.0)
-    light_samples: IntProperty(name="Light Samples", description="Square root of light samples per hit",
-                               default=2, min=0, soft_max=16)
-    bsdf_samples: IntProperty(name="BSDF Samples", description="Square root of material samples per hit",
-                              default=2, min=0, soft_max=16)
-    max_depth: IntProperty(name="Total", description="Maximum ray depth", default=5, min=0, soft_max=32)
-    max_diffuse_depth: IntProperty(name="Diffuse", default=2, min=0, soft_max=32)
-    max_glossy_depth: IntProperty(name="Glossy", default=2, min=0, soft_max=32)
-    max_mirror_depth: IntProperty(name="Mirror", default=3, min=0, soft_max=32)
-    sample_clamping_value: FloatProperty(name="Clamping", description="Clamp sample values to cut fireflies "
-                                         "(0 disables)", default=10.0, min=0.0, soft_max=100.0)
+# MoonRay SceneVariables shown in the Render tab, grouped into panels. Generated from MoonRay's class metadata by
+# scripts/gen_blender_settings.py, so names, defaults, enums and tooltips match MoonRay.
+SCENE_VARIABLES = json.loads((Path(__file__).parent / 'scene_variables.json').read_text())
+# Greyed out unless another setting has a given value.
+ACTIVE_IF = {'pixel_samples': ('sampling_mode', 'uniform'),
+             **{k: ('sampling_mode', 'adaptive')
+                for k in ('min_adaptive_samples', 'max_adaptive_samples', 'target_adaptive_error')},
+             'max_geometry_resolution': ('enable_max_geometry_resolution', True)}
+
+
+def _prop(a):
+    kw = dict(name=a['label'].title(), description=a['comment'])
+    if 'enum' in a:
+        default = next(k for k, v in a['enum'] if v == a['default'])
+        return EnumProperty(items=[(k, k.title(), "") for k, _ in a['enum']], default=default, **kw)
+    if a['type'] == 'Bool':
+        return BoolProperty(default=bool(a['default']), **kw)
+    prop = IntProperty if a['type'] == 'Int' else FloatProperty
+    return prop(default=a['default'], soft_min=0, **kw)
+
+
+def _settings_annotations():
+    ann = {a['name']: _prop(a) for g in SCENE_VARIABLES for a in g['attrs']}
+    # hdMoonray's own setting (not a scene variable): how MoonRay runs its integrator.
+    ann['execution_mode'] = EnumProperty(name="Execution Mode", default='auto', items=[
+        ('auto', "Auto", "Vectorized where supported"), ('vectorized', "Vectorized", "SIMD (ISPC) integrator"),
+        ('scalar', "Scalar", "Scalar integrator")])
+    return ann
+
+
+MoonRaySettings = type('MoonRaySettings', (bpy.types.PropertyGroup,), {'__annotations__': _settings_annotations()})
 
 
 class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
@@ -60,9 +70,14 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
     def get_render_settings(self, engine_type):
         scene = bpy.context.scene
         s = scene.moonray
-        result = {f'moonray:sceneVariable:{k}': getattr(s, k) for k in MoonRaySettings.__annotations__}
+        # All values every time: Hydra keeps settings it was given, so a value reset to default must be sent too.
+        result = {f'moonray:sceneVariable:{a["name"]}': getattr(s, a['name'])
+                  for g in SCENE_VARIABLES for a in g['attrs']}
+        result['executionMode'] = s.execution_mode
         # Shows the world (a dome light) as background, like Cycles; Film > Transparent hides it.
         result['moonray:sceneVariable:lights_visible_in_camera'] = not scene.render.film_transparent
+        # Meters per Blender unit; MoonRay uses it for camera depth of field (mm focal length, f-stop).
+        result['moonray:sceneVariable:scene_scale'] = scene.unit_settings.scale_length
         if engine_type != 'VIEWPORT':
             # cameraDepth is linear Z like Blender's Z pass; hdMoonray's "depth" is remapped to GL clip space.
             result |= {'aovToken:Combined': "color", 'aovToken:Depth': "cameraDepth"}
@@ -92,38 +107,38 @@ class Panel(bpy.types.Panel):
         return layout
 
 
-class MOONRAY_RENDER_PT_sampling(Panel):
-    bl_label = "Sampling"
+def _settings_panel(index, group):
+    names = [a['name'] for a in group['attrs']]
 
     def draw(self, context):
         layout, s = self.setup(), context.scene.moonray
-        layout.prop(s, 'sampling_mode')
-        col = layout.column(align=True)
-        if s.sampling_mode == 'adaptive':
-            col.prop(s, 'min_adaptive_samples')
-            col.prop(s, 'max_adaptive_samples')
-            col.prop(s, 'target_adaptive_error')
-        else:
-            col.prop(s, 'pixel_samples')
-        col = layout.column(align=True)
-        col.prop(s, 'light_samples')
-        col.prop(s, 'bsdf_samples')
+        for n in names:
+            row = layout.row()
+            if n in ACTIVE_IF:
+                other, value = ACTIVE_IF[n]
+                row.active = getattr(s, other) == value
+            row.prop(s, n)
+
+    slug = group['group'].lower().replace(' ', '_')
+    return type(f'MOONRAY_RENDER_PT_{slug}', (Panel,), {
+        'bl_label': group['group'], 'bl_order': index, 'draw': draw,
+        # Sampling and Light Paths open; the rest closed, like Cycles.
+        'bl_options': set() if index < 2 else {'DEFAULT_CLOSED'}})
 
 
-class MOONRAY_RENDER_PT_light_paths(Panel):
-    bl_label = "Light Paths"
+class MOONRAY_RENDER_PT_performance(Panel):
+    bl_label = "Performance"
+    bl_options = {'DEFAULT_CLOSED'}
+    bl_order = 90  # before the built-in Color Management (100)
 
     def draw(self, context):
-        layout, s = self.setup(), context.scene.moonray
-        col = layout.column(align=True, heading="Max Bounces")
-        for k in ('max_depth', 'max_diffuse_depth', 'max_glossy_depth', 'max_mirror_depth'):
-            col.prop(s, k)
-        layout.prop(s, 'sample_clamping_value')
+        self.setup().prop(context.scene.moonray, 'execution_mode')
 
 
 class MOONRAY_RENDER_PT_film(Panel):
     bl_label = "Film"
     bl_options = {'DEFAULT_CLOSED'}
+    bl_order = 50
 
     def draw(self, context):
         self.setup().prop(context.scene.render, 'film_transparent', text="Transparent Background")
@@ -196,8 +211,9 @@ def _builtin_panels():
             yield p
 
 
-_classes = (MoonRaySettings, MoonRayHydraRenderEngine, MOONRAY_RENDER_PT_sampling, MOONRAY_RENDER_PT_light_paths,
-            MOONRAY_RENDER_PT_film, MOONRAY_RENDER_PT_passes, MOONRAY_LIGHT_PT_light)
+_classes = (MoonRaySettings, MoonRayHydraRenderEngine,
+            *(_settings_panel(i, g) for i, g in enumerate(SCENE_VARIABLES)),
+            MOONRAY_RENDER_PT_film, MOONRAY_RENDER_PT_performance, MOONRAY_RENDER_PT_passes, MOONRAY_LIGHT_PT_light)
 
 
 def register():
