@@ -63,8 +63,9 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
 
     bl_use_preview = False
     bl_use_gpu_context = False
-    # hdMoonray reads UsdPreviewSurface networks; Blender's MaterialX export would need MaterialX shader support.
-    bl_use_materialx = False
+    # Blender exports node trees as MaterialX (open_pbr_surface plus pattern nodes). hdMoonray maps the surface onto
+    # DwaBaseMaterial and runs the pattern nodes with MoonRay's materialx_shaders.
+    bl_use_materialx = True
 
     bl_delegate_id = DELEGATE_ID
 
