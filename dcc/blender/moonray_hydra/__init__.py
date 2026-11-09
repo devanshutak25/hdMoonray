@@ -1,6 +1,7 @@
 # MoonRay for Blender: registers the hdMoonray Hydra delegate and exposes it as a render engine.
 import json
 import os
+import re
 from pathlib import Path
 
 import bpy
@@ -79,15 +80,77 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
         # Meters per Blender unit; MoonRay uses it for camera depth of field (mm focal length, f-stop).
         result['moonray:sceneVariable:scene_scale'] = scene.unit_settings.scale_length
         if engine_type != 'VIEWPORT':
-            # cameraDepth is linear Z like Blender's Z pass; hdMoonray's "depth" is remapped to GL clip space.
-            result |= {'aovToken:Combined': "color", 'aovToken:Depth': "cameraDepth"}
+            # Blender looks up each registered pass by name here to find the Hydra AOV that fills it. It also builds
+            # prim paths from AOV names, so expressions ("lpe:C<RD>L") go through a plain alias that hdMoonray
+            # resolves with the "moonray:aov:<alias>" setting.
+            for layer in scene.view_layers:
+                for name, aov, *_ in _passes(layer):
+                    if not re.fullmatch(r'\w+', aov):
+                        alias = 'mr_' + re.sub(r'\W', '_', name)
+                        result[f'moonray:aov:{alias}'] = aov
+                        aov = alias
+                    result[f'aovToken:{name}'] = aov
         return result
 
     def update_render_passes(self, scene, render_layer):
-        if render_layer.use_pass_combined:
-            self.register_pass(scene, render_layer, 'Combined', 4, 'RGBA', 'COLOR')
-        if render_layer.use_pass_z:
-            self.register_pass(scene, render_layer, 'Depth', 1, 'Z', 'VALUE')
+        for name, _, channels, chan_id, kind in _passes(render_layer):
+            self.register_pass(scene, render_layer, name, channels, chan_id, kind)
+
+
+# Built-in Blender passes: (view layer flag, pass name, hdMoonray AOV, channels, channel ids, pass type).
+# Channel counts must match the AOV's format exactly: Blender copies width*height*components floats per pass.
+# Light passes are light path expressions (OSL syntax; [<L.>O] = any light or emissive surface); colour passes are
+# material AOVs (lobe albedo).
+_LPE_TO_LIGHTS = "[<L.>O]"
+BUILTIN_PASSES = [
+    ('use_pass_combined', 'Combined', 'color', 4, 'RGBA', 'COLOR'),
+    # cameraDepth is linear Z like Blender's Z pass; hdMoonray's "depth" is remapped to GL clip space.
+    ('use_pass_z', 'Depth', 'cameraDepth', 1, 'Z', 'VALUE'),
+    ('use_pass_normal', 'Normal', 'normal', 3, 'XYZ', 'VECTOR'),
+    ('use_pass_position', 'Position', 'P', 3, 'XYZ', 'VECTOR'),
+    ('use_pass_uv', 'UV', 'St', 2, 'UV', 'VECTOR'),
+    ('use_pass_diffuse_direct', 'Diffuse Direct', f'lpe:C<RD>{_LPE_TO_LIGHTS}', 3, 'RGB', 'COLOR'),
+    ('use_pass_diffuse_indirect', 'Diffuse Indirect', f'lpe:C<RD>.+{_LPE_TO_LIGHTS}', 3, 'RGB', 'COLOR'),
+    ('use_pass_diffuse_color', 'Diffuse Color', 'shader:D.albedo', 3, 'RGB', 'COLOR'),
+    ('use_pass_glossy_direct', 'Glossy Direct', f'lpe:C<R[GS]>{_LPE_TO_LIGHTS}', 3, 'RGB', 'COLOR'),
+    ('use_pass_glossy_indirect', 'Glossy Indirect', f'lpe:C<R[GS]>.+{_LPE_TO_LIGHTS}', 3, 'RGB', 'COLOR'),
+    ('use_pass_glossy_color', 'Glossy Color', 'shader:G.albedo', 3, 'RGB', 'COLOR'),
+    ('use_pass_transmission_direct', 'Transmission Direct', f'lpe:C<T.>{_LPE_TO_LIGHTS}', 3, 'RGB', 'COLOR'),
+    ('use_pass_transmission_indirect', 'Transmission Indirect', f'lpe:C<T.>.+{_LPE_TO_LIGHTS}', 3, 'RGB', 'COLOR'),
+    ('use_pass_transmission_color', 'Transmission Color', 'shader:T.albedo', 3, 'RGB', 'COLOR'),
+    ('use_pass_emit', 'Emission', 'lpe:CO', 3, 'RGB', 'COLOR'),
+    # Lights seen directly by the camera: the world and any visible light shapes.
+    ('use_pass_environment', 'Environment', 'lpe:C<L.>', 3, 'RGB', 'COLOR'),
+]
+# MoonRay state variables a custom AOV can output, with their channel counts (hdMoonray RenderBuffer.cc).
+STATE_VARIABLES = {'P': 3, 'N': 3, 'Ng': 3, 'St': 2, 'dPds': 3, 'dPdt': 3, 'dSdx': 1, 'dSdy': 1, 'dTdx': 1,
+                   'dTdy': 1, 'Wp': 3, 'Z': 1, 'motionvec': 2}
+_CHANNEL_IDS = {1: ('X', 'VALUE'), 2: ('XY', 'VECTOR'), 3: ('RGB', 'COLOR')}
+
+
+def _passes(layer):
+    """(pass name, hdMoonray AOV, channels, channel ids, pass type) for every pass enabled on a view layer."""
+    out = [p[1:] for p in BUILTIN_PASSES if getattr(layer, p[0])]
+    for aov in layer.moonray_aovs:
+        if not aov.name or (aov.kind != 'state' and not aov.expression):
+            continue
+        if aov.kind == 'state':
+            channels, token = STATE_VARIABLES[aov.state_variable], aov.state_variable
+        else:
+            channels, token = 3, f'{aov.kind}:{aov.expression}'
+        out.append((aov.name, token, channels, *_CHANNEL_IDS[channels]))
+    return out
+
+
+class MoonRayAOV(bpy.types.PropertyGroup):
+    name: bpy.props.StringProperty(name="Name", default="AOV", description="Render pass name")
+    kind: EnumProperty(name="Type", default='lpe', items=[
+        ('lpe', "Light Path", "Light path expression (OSL syntax), e.g. C<RD>L or CG[<L.>O]"),
+        ('shader', "Material", "Material AOV, e.g. albedo, D.color, R.albedo, emission"),
+        ('primvars', "Primvar", "Primitive attribute (geometry primvar) by name, as color"),
+        ('state', "State Variable", "Shading state: position, normals, UVs, derivatives, depth, motion")])
+    expression: bpy.props.StringProperty(name="Expression")
+    state_variable: EnumProperty(name="Variable", items=[(k, k, f"{v} channel(s)") for k, v in STATE_VARIABLES.items()])
 
 
 class Panel(bpy.types.Panel):
@@ -149,9 +212,68 @@ class MOONRAY_RENDER_PT_passes(Panel):
     bl_context = 'view_layer'
 
     def draw(self, context):
-        col = self.setup().column(heading="Include", align=True)
-        col.prop(context.view_layer, 'use_pass_combined')
-        col.prop(context.view_layer, 'use_pass_z')
+        layout, layer = self.setup(), context.view_layer
+        for heading, flags in (
+                ("Data", ('use_pass_combined', 'use_pass_z', 'use_pass_normal', 'use_pass_position', 'use_pass_uv')),
+                ("Diffuse", ('use_pass_diffuse_direct', 'use_pass_diffuse_indirect', 'use_pass_diffuse_color')),
+                ("Glossy", ('use_pass_glossy_direct', 'use_pass_glossy_indirect', 'use_pass_glossy_color')),
+                ("Transmission", ('use_pass_transmission_direct', 'use_pass_transmission_indirect',
+                                  'use_pass_transmission_color')),
+                ("Other", ('use_pass_emit', 'use_pass_environment'))):
+            col = layout.column(heading=heading, align=True)
+            for f in flags:
+                col.prop(layer, f)
+
+
+class MOONRAY_UL_aovs(bpy.types.UIList):
+    def draw_item(self, context, layout, data, item, icon, active_data, active_propname):
+        row = layout.row(align=True)
+        row.prop(item, 'name', text="", emboss=False)
+        row.label(text=item.bl_rna.properties['kind'].enum_items[item.kind].name)
+
+
+class MOONRAY_OT_aov_add(bpy.types.Operator):
+    bl_idname = 'moonray.aov_add'
+    bl_label = "Add AOV"
+    bl_options = {'UNDO'}
+
+    def execute(self, context):
+        layer = context.view_layer
+        layer.moonray_aovs.add().name = f"AOV{len(layer.moonray_aovs)}"
+        layer.moonray_aov_index = len(layer.moonray_aovs) - 1
+        return {'FINISHED'}
+
+
+class MOONRAY_OT_aov_remove(bpy.types.Operator):
+    bl_idname = 'moonray.aov_remove'
+    bl_label = "Remove AOV"
+    bl_options = {'UNDO'}
+
+    def execute(self, context):
+        layer = context.view_layer
+        if layer.moonray_aovs:
+            layer.moonray_aovs.remove(layer.moonray_aov_index)
+            layer.moonray_aov_index = max(0, min(layer.moonray_aov_index, len(layer.moonray_aovs) - 1))
+        return {'FINISHED'}
+
+
+class MOONRAY_RENDER_PT_aovs(Panel):
+    bl_label = "MoonRay AOVs"
+    bl_parent_id = 'MOONRAY_RENDER_PT_passes'
+    bl_context = 'view_layer'
+
+    def draw(self, context):
+        layout, layer = self.layout, context.view_layer
+        row = layout.row()
+        row.template_list('MOONRAY_UL_aovs', "", layer, 'moonray_aovs', layer, 'moonray_aov_index', rows=3)
+        col = row.column(align=True)
+        col.operator('moonray.aov_add', icon='ADD', text="")
+        col.operator('moonray.aov_remove', icon='REMOVE', text="")
+        if 0 <= layer.moonray_aov_index < len(layer.moonray_aovs):
+            aov = layer.moonray_aovs[layer.moonray_aov_index]
+            col = self.setup().column()
+            col.prop(aov, 'kind')
+            col.prop(aov, 'state_variable' if aov.kind == 'state' else 'expression')
 
 
 class MOONRAY_LIGHT_PT_light(Panel):
@@ -211,9 +333,10 @@ def _builtin_panels():
             yield p
 
 
-_classes = (MoonRaySettings, MoonRayHydraRenderEngine,
+_classes = (MoonRaySettings, MoonRayAOV, MoonRayHydraRenderEngine,
             *(_settings_panel(i, g) for i, g in enumerate(SCENE_VARIABLES)),
-            MOONRAY_RENDER_PT_film, MOONRAY_RENDER_PT_performance, MOONRAY_RENDER_PT_passes, MOONRAY_LIGHT_PT_light)
+            MOONRAY_RENDER_PT_film, MOONRAY_RENDER_PT_performance, MOONRAY_RENDER_PT_passes, MOONRAY_UL_aovs,
+            MOONRAY_OT_aov_add, MOONRAY_OT_aov_remove, MOONRAY_RENDER_PT_aovs, MOONRAY_LIGHT_PT_light)
 
 
 def register():
@@ -221,6 +344,8 @@ def register():
     for c in _classes:
         bpy.utils.register_class(c)
     bpy.types.Scene.moonray = bpy.props.PointerProperty(type=MoonRaySettings)
+    bpy.types.ViewLayer.moonray_aovs = bpy.props.CollectionProperty(type=MoonRayAOV)
+    bpy.types.ViewLayer.moonray_aov_index = bpy.props.IntProperty()
     for p in _builtin_panels():
         p.COMPAT_ENGINES.add(MoonRayHydraRenderEngine.bl_idname)
 
@@ -229,5 +354,7 @@ def unregister():
     for p in _builtin_panels():
         p.COMPAT_ENGINES.discard(MoonRayHydraRenderEngine.bl_idname)
     del bpy.types.Scene.moonray
+    del bpy.types.ViewLayer.moonray_aovs
+    del bpy.types.ViewLayer.moonray_aov_index
     for c in reversed(_classes):
         bpy.utils.unregister_class(c)
