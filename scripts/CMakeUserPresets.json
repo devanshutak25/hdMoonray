@@ -24,6 +24,8 @@
         "MOONRAY_USE_CUDA": "OFF",
         "ABI_VERSION": "0",
         "OMR_BUILD_ARRAS": "OFF",
+        "BUILD_MATERIALX_SHADERS": "ON",
+        "MATERIALXSHADERS_BUILD_TESTING": "OFF",
         "OMR_BUILD_RATS": "OFF",
         "OMR_BUILD_HYDRA": "OFF",
         "OMR_BUILD_MOONRAY_ARRAS": "OFF",
