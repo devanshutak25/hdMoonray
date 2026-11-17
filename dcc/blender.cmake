@@ -1,7 +1,7 @@
-# Blender 5.2 USD for hdMoonray (see CMakeLists.txt). Include from the wrapper project only.
-# Blender ships usd_ms.dll (USD 26.03, namespace pxrBlender_v26_03) but no headers or import libs. Those come from
+# Blender 5.3 USD for hdMoonray (see CMakeLists.txt). Include from the wrapper project only.
+# Blender ships usd_ms.dll (USD 26.08, namespace pxrBlender_v26_08) but no headers or import libs. Those come from
 # Blender's precompiled lib bundle at the release tag, sparse-checked-out into tools/blender_libs:
-#   git clone --depth 1 --branch v5.2.3 --filter=blob:none --no-checkout \
+#   git clone --depth 1 --branch v5.3.0 --filter=blob:none --no-checkout \
 #       https://projects.blender.org/blender/lib-windows_x64.git tools/blender_libs
 #   cd tools/blender_libs; git sparse-checkout set --no-cone /usd/ /python/ /tbb/ /opensubdiv/; git checkout
 set(BLENDER_LIBS "${HDM_ROOT}/tools/blender_libs" CACHE PATH "Blender lib-windows_x64 checkout (release tag)")

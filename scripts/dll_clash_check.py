@@ -5,8 +5,8 @@ later import of the same name. For each such name, this checks that every symbol
 by the host's copy. Version numbers alone don't tell you that.
 
 Run from a shell with the MSVC environment (dumpbin): . scripts\env.ps1
-  python scripts\dll_clash_check.py "C:\Program Files\Blender Foundation\Blender 5.2\blender.shared" ^
-         "C:\Program Files\Blender Foundation\Blender 5.2"  [-v]
+  python scripts\dll_clash_check.py "C:\Program Files\Blender Foundation\Blender 5.3\blender.shared" ^
+         "C:\Program Files\Blender Foundation\Blender 5.3"  [-v]
 """
 import os
 import re

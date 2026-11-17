@@ -1,16 +1,22 @@
-"""Generate dcc/blender/moonray_hydra/scene_variables.json: the MoonRay SceneVariables the Blender extension shows.
+"""Generate the Blender extension's MoonRay metadata from MoonRay's own class metadata (rdl2_json_exporter):
+  dcc/blender/moonray_hydra/scene_variables.json: the SceneVariables shown in the Render tab.
+  dcc/blender/moonray_hydra/shader_nodes.json: every material, map, normal map, displacement and volume shader,
+  turned into shader nodes by the extension.
 
-Types, defaults, enums, labels and tooltips come from MoonRay's own class metadata (rdl2_json_exporter), so the
-Render tab follows MoonRay. Rerun after MoonRay's SceneVariables change, from a shell with the runtime env:
+Types, defaults, enums, labels and tooltips follow MoonRay. Rerun after MoonRay's shaders or SceneVariables change,
+from a shell with the runtime env:
   . scripts\\moonray_env.ps1; python scripts\\gen_blender_settings.py
 """
 import json
+import os
+import re
 import subprocess
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "dcc/blender/moonray_hydra/scene_variables.json"
+NODES_OUT = ROOT / "dcc/blender/moonray_hydra/shader_nodes.json"
 
 # Panels in Render tab order: (title, attributes listed first, MoonRay group to take the rest from).
 # Sampling adds the adaptive/light-sampling attributes MoonRay leaves ungrouped; Light Paths splits the path
@@ -33,11 +39,64 @@ SKIP = {"lights_visible_in_camera", "enable_motion_blur", "motion_steps", "scene
 TYPES = {"Int", "Float", "Bool"}
 
 
+# Shader node kinds by MoonRay class type, and the interfaces of SceneObject attributes that become node sockets.
+KINDS = {"DwaBaseLayerable": "material", "DwaBaseHairLayerable": "material", "Material": "material",
+         "Map": "map", "NormalMap": "normal", "Displacement": "displacement", "Volume": "volume"}
+SOCKET_INTERFACES = {"DwaBaseLayerable": "material", "DwaBaseHairLayerable": "material", "DwaBase": "material",
+                     "Material": "material", "Volume": "volume", "Map": "map", "NormalMap": "normal",
+                     "Displacement": "displacement"}
+VALUE_TYPES = {"Bool", "Int", "Float", "Rgb", "Rgba", "Vec2f", "Vec3f", "Vec4f", "String", "FloatVector", "IntVector",
+               "RgbVector", "Vec2fVector", "Vec3fVector", "StringVector"}
+
+
+def _enable_if(meta):
+    # MoonRay writes this as a Python repr: "OrderedDict({'show_diffuse': 'true'})"
+    return dict(re.findall(r"'([^']+)': '([^']*)'", meta.get("enable if", "")))
+
+
+def shader_nodes(classes):
+    out = []
+    for name, c in sorted(classes.items()):
+        kind = KINDS.get(c.get("type"))
+        if not kind or name.startswith(("ND_", "Test")):
+            continue
+        groups = (c.get("grouping") or {}).get("groups", {})
+        group_of = {a: g for g, attrs in groups.items() for a in attrs}
+        attrs = []
+        for n, a in sorted((c["attributes"] or {}).items(), key=lambda kv: kv[1]["order"]):
+            t, meta = a["attrType"], a.get("metadata", {})
+            e = {"name": n, "type": t, "label": meta.get("label", n.replace("_", " ")),
+                 "comment": meta.get("comment", ""), "group": group_of.get(n, "")}
+            if t == "SceneObject*":
+                if a.get("interface") not in SOCKET_INTERFACES:
+                    continue
+                e["socket"] = SOCKET_INTERFACES[a["interface"]]
+            elif t in VALUE_TYPES:
+                e["default"] = a["default"]
+                e["bindable"] = bool(a.get("bindable"))
+            else:
+                continue
+            for k in ("enum", "filename"):
+                if k in a:
+                    e[k] = sorted(a["enum"].items(), key=lambda kv: kv[1]) if k == "enum" else True
+            if _enable_if(meta):
+                e["enable_if"] = _enable_if(meta)
+            attrs.append(e)
+        out.append({"class": name, "kind": kind, "attrs": attrs})
+    return out
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "builtin.json"
         subprocess.run(["rdl2_json_exporter.exe", "--builtin", "--out", str(path)], check=True)
         sv = json.loads(path.read_text())["scene_classes"]["SceneVariables"]
+        path = Path(tmp) / "dsos.json"
+        subprocess.run(["rdl2_json_exporter.exe", "--dso_path", os.environ["RDL2_DSO_PATH"], "--out", str(path)],
+                       check=True)
+        nodes = shader_nodes(json.loads(path.read_text())["scene_classes"])
+    NODES_OUT.write_text(json.dumps(nodes, indent=None, separators=(",", ":")) + "\n")
+    print(f"{NODES_OUT}: {len(nodes)} shader nodes")
     attrs, groups = sv["attributes"], sv["grouping"]["groups"]
 
     owner = {n: title for title, extra in GROUPS for n in extra}  # explicit lists win over MoonRay's grouping

@@ -7,6 +7,8 @@ from pathlib import Path
 import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 
+from . import camera, nodes
+
 DELEGATE_ID = 'HdMoonrayRendererPlugin'
 
 
@@ -69,6 +71,15 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
 
     bl_delegate_id = DELEGATE_ID
 
+    # Blender calls get_render_settings() from these, after syncing the depsgraph; material networks need it.
+    def update(self, data, depsgraph):
+        self._depsgraph, self._context = depsgraph, None
+        super().update(data, depsgraph)
+
+    def view_update(self, context, depsgraph):
+        self._depsgraph, self._context = depsgraph, context
+        super().view_update(context, depsgraph)
+
     def get_render_settings(self, engine_type):
         scene = bpy.context.scene
         s = scene.moonray
@@ -78,8 +89,16 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
         result['executionMode'] = s.execution_mode
         # Shows the world (a dome light) as background, like Cycles; Film > Transparent hides it.
         result['moonray:sceneVariable:lights_visible_in_camera'] = not scene.render.film_transparent
+        # ... and with alpha 1, as Cycles does (MoonRay leaves alpha 0 where the camera sees lights).
+        result['moonray:opaqueBackground'] = not scene.render.film_transparent
         # Meters per Blender unit; MoonRay uses it for camera depth of field (mm focal length, f-stop).
         result['moonray:sceneVariable:scene_scale'] = scene.unit_settings.scale_length
+        result.update(camera.camera_settings(scene, engine_type, getattr(self, '_context', None)))
+        depsgraph = getattr(self, '_depsgraph', None)
+        if depsgraph is not None:
+            if not hasattr(self, '_material_keys'):
+                self._material_keys = set()
+            result.update(nodes.material_settings(depsgraph, self._material_keys))
         if engine_type != 'VIEWPORT':
             # Blender looks up each registered pass by name here to find the Hydra AOV that fills it. It also builds
             # prim paths from AOV names, so expressions ("lpe:C<RD>L") go through a plain alias that hdMoonray
@@ -344,6 +363,7 @@ def register():
     _setup_runtime()
     for c in _classes:
         bpy.utils.register_class(c)
+    nodes.register()
     bpy.types.Scene.moonray = bpy.props.PointerProperty(type=MoonRaySettings)
     bpy.types.ViewLayer.moonray_aovs = bpy.props.CollectionProperty(type=MoonRayAOV)
     bpy.types.ViewLayer.moonray_aov_index = bpy.props.IntProperty()
@@ -357,5 +377,6 @@ def unregister():
     del bpy.types.Scene.moonray
     del bpy.types.ViewLayer.moonray_aovs
     del bpy.types.ViewLayer.moonray_aov_index
+    nodes.unregister()
     for c in reversed(_classes):
         bpy.utils.unregister_class(c)

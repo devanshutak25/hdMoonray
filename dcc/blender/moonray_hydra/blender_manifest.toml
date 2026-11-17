@@ -6,7 +6,7 @@ name = "MoonRay"
 tagline = "MoonRay path tracer as a Hydra render engine"
 maintainer = "Devanshu Tak"
 type = "add-on"
-blender_version_min = "5.2.0"
+blender_version_min = "5.3.0"
 license = ["SPDX:Apache-2.0"]
 platforms = ["windows-x64"]
 
