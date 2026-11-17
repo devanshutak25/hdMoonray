@@ -1710,6 +1710,10 @@ def material_network(material, prim_path, depsgraph=None, always=True):
             b.nodes.remove(root)
             b.nodes.append(root)
         networks[terminal] = {'nodes': b.nodes, 'connections': b.connections}
+    if 'volume' in networks and not out.inputs['Surface'].is_linked:
+        # Volume only: Cycles draws no surface, but hdMoonray would keep Blender's default one. An empty terminal
+        # removes it (presence 0 isn't enough: camera rays would skip the volume too).
+        networks['surface'] = {'nodes': [], 'connections': []}
     if not networks or not (always or moonray):
         return ""
     for w in warnings:

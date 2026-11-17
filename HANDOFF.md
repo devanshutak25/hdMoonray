@@ -103,9 +103,14 @@ Parity tests against Cycles (all take `-- D:\hdMoonray\install\blender\addon <ou
 | `blender_materials.py` | one sphere per material feature |
 | `blender_node_sweep.py` | every Math / Vector Math op and texture node: scalar vs vectorized vs Cycles, fails on mismatch |
 | `blender_moonray_nodes.py` | creates and exports all 113 MoonRay shader nodes, renders a DwaMix of them |
+| `blender_material_gallery.py` | every MoonRay material node (surface, layering, hair on Curves) plus BaseVolume, labelled; writes `material_gallery.png` and `.blend` to `<out_dir>`, fails if a material class has no sample |
 | `blender_cameras.py` | DOF + bokeh, lens shift, ortho, equirect, fisheye (equidistant, equisolid) |
 | `blender_world.py` | constant, HDRI, Mapping-rotated HDRI, procedural (dome), Sky, MoonRay Environment node |
 | `blender_lights.py`, `blender_cornell.py`, `blender_aovs.py` | lights, a Cornell box, every pass and custom AOVs |
+
+Blender logs `io.materialx | WARNING Unsupported node: <MoonRay node>` on every sync: its own MaterialX export runs on
+every material and can't read Python nodes. It's harmless (the extension's JSON replaces that network) and there's no
+Python API to filter it; start Blender with `--log-level error` to hide it. `bl_use_materialx = False` doesn't stop it.
 
 Exit code 0 is clean. 0xC0000409 means a MoonRay `Fatal:` assertion or abort; read the log tail. Blender writes its
 logs as UTF-16 when redirected from PowerShell.
@@ -135,8 +140,14 @@ Start Blender and turn on "MoonRay" under Preferences > Add-ons. Then pick "Moon
   environment) and a list of custom AOVs (light path expression, material AOV, primvar or state variable).
 - Material and World tabs reuse EEVEE's node-based panels. Shift+A > MoonRay adds MoonRay's own shaders (113:
   materials, maps, normal maps, displacements, volumes, and the EnvLight as "World > Env Light"), generated from
-  MoonRay's class metadata into `shader_nodes.json` by `scripts\gen_blender_settings.py`. Toggles hide the inputs
-  MoonRay ignores ("enable if" metadata); the sidebar (N) shows every property.
+  MoonRay's class metadata into `shader_nodes.json` by `scripts\gen_blender_settings.py`. The menu is split like
+  Blender's (Surface, Hair, Layering / Input, Texture, Color, Vector, Converter, Utilities / Normal, Displacement,
+  Volume, World / Legacy for classes with a newer `_vN`); `CATEGORIES` in `nodes.py` maps class-name prefixes.
+  Nodes fold MoonRay's attribute groups into collapsible sections (show_* switches sit in the header); a closed
+  section hides its unlinked inputs. Toggles hide the inputs MoonRay ignores ("enable if" metadata, which names enum
+  values by key or number); the sidebar (N) shows every property, arrays included. Custom Python nodes can't use
+  Blender's socket panels: layout panels are refused in node bodies, and `ShaderNodeCustomGroup` interface panels
+  need a dummy inner tree, lose `socket.enabled` on reload and have no menu sockets in shader trees.
 - Light properties use the add-on's own panel.
 - Done 2026-11-17: the extension is linked into the user's Blender 5.3 profile (junction), but not yet enabled there.
   Because it's a junction, `ninja install` in `build\hd-blender` updates the extension in place. Like the Houdini
@@ -155,6 +166,9 @@ How the extension gets around Blender's Hydra export (all render settings, from 
   stays an EnvLight; anything else becomes a MeshLight dome (inward sphere, radius 1e4) whose `map_shader` is the
   translated world graph. The user chose not to bake worlds to images.
 - **Camera** (`camera.py`): `moonray:camera:<attr>` and `moonray:camera:class` settings (`Camera.cc`).
+- A volume-only material (Surface unlinked) sends an empty `surface` terminal, which removes Blender's default surface
+  (`networkFromJson`): MoonRay wants no material on a volume container. Presence 0 isn't enough: camera rays skip the
+  volume too.
 - `moonray:opaqueBackground`: alpha 1 where the camera sees the environment, like Cycles (`RenderBuffer.cc`).
 
 ## Next steps
