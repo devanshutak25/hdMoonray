@@ -1,7 +1,7 @@
 """Generate the Blender extension's MoonRay metadata from MoonRay's own class metadata (rdl2_json_exporter):
   dcc/blender/moonray_hydra/scene_variables.json: the SceneVariables shown in the Render tab.
   dcc/blender/moonray_hydra/shader_nodes.json: every material, map, normal map, displacement and volume shader,
-  turned into shader nodes by the extension.
+  and EnvLight (as a world node), turned into shader nodes by the extension.
 
 Types, defaults, enums, labels and tooltips follow MoonRay. Rerun after MoonRay's shaders or SceneVariables change,
 from a shell with the runtime env:
@@ -57,7 +57,7 @@ def _enable_if(meta):
 def shader_nodes(classes):
     out = []
     for name, c in sorted(classes.items()):
-        kind = KINDS.get(c.get("type"))
+        kind = "world" if name == "EnvLight" else KINDS.get(c.get("type"))
         if not kind or name.startswith(("ND_", "Test")):
             continue
         groups = (c.get("grouping") or {}).get("groups", {})
@@ -65,6 +65,8 @@ def shader_nodes(classes):
         attrs = []
         for n, a in sorted((c["attributes"] or {}).items(), key=lambda kv: kv[1]["order"]):
             t, meta = a["attrType"], a.get("metadata", {})
+            if kind == "world" and n in ("on", "mb"):
+                continue  # set by the extension
             e = {"name": n, "type": t, "label": meta.get("label", n.replace("_", " ")),
                  "comment": meta.get("comment", ""), "group": group_of.get(n, "")}
             if t == "SceneObject*":

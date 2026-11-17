@@ -14,7 +14,7 @@ MoonRay core (scene_rdl2, moonray, moonshine shaders, mcrt_denoise)   <- built o
 hdMoonray (Hydra delegate)  <- built once per DCC, against that DCC's USD
         |
   Houdini 22 (USD 26.05)  Solaris render delegate + soho params + moonray_dcc_plugins HDAs (all upstream)
-  Blender 5.2 (usd_ms)    Python add-on subclassing bpy.types.HydraRenderEngine
+  Blender 5.3 (usd_ms)    Python add-on subclassing bpy.types.HydraRenderEngine
   Maya 2026 (USD 25.05)   MayaUSD export -> hdMoonray render; IPR later via maya-hydra
 ```
 
@@ -33,8 +33,8 @@ Upstream MoonRay supports Linux/macOS only. The Windows port started from the co
    `UsdRenderers.json`, soho parameters and 126 shader HDAs (staged by `scripts/stage_houdini.py`). Verified
    headless: Solaris lists "Moonray", USD Render ROP -> husk -> MoonRay renders, clean exit. **Viewport/IPR in
    the Houdini GUI still needs a manual check.**
-4. Blender 5.2: `moonray_hydra` extension (`dcc/blender/`, a bpy `HydraRenderEngine`) plus hdMoonray built against
-   Blender's USD 26.03 (`pxrBlender_v26_03`), with headers and `usd_ms.lib` from Blender's lib bundle (tag v5.2.3).
+4. Blender 5.3: `moonray_hydra` extension (`dcc/blender/`, a bpy `HydraRenderEngine`) plus hdMoonray built against
+   Blender's USD 26.08 (`pxrBlender_v26_08`), with headers and `usd_ms.lib` from Blender's lib bundle (tag v5.3.0).
    OIIO, OCIO, OpenVDB and Embree are renamed `*_omr` so Blender's own copies can't take their place. Verified
    headless against Cycles: all light types, HDRI, MaterialX (open_pbr/standard_surface and pbrlib BSDF
    graphs mapped onto MoonRay materials, 597 pattern nodes from `materialx_shaders`), automatic `.tx` textures,

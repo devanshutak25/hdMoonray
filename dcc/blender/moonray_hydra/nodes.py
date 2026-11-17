@@ -1,9 +1,5 @@
-# MoonRay's own shaders as Blender shader nodes, and the export of node trees to hdMoonray.
-#
-# Blender's Hydra export only knows its own nodes (as MaterialX). For a material that uses MoonRay nodes, the
-# extension builds the whole network itself and sends it as the "moonray:material:<material prim path>" render
-# setting; hdMoonray's Material.cc uses it in place of Blender's network, per terminal (surface, volume,
-# displacement). Node classes are generated from shader_nodes.json (scripts/gen_blender_settings.py).
+# MoonRay's own shaders as Blender shader nodes. Node classes are generated from shader_nodes.json
+# (scripts/gen_blender_settings.py); export.py turns node trees that use them into hdMoonray networks.
 import json
 import re
 from pathlib import Path
@@ -12,21 +8,28 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty, IntProperty, StringProperty
 
 SHADERS = json.loads((Path(__file__).parent / 'shader_nodes.json').read_text())
+ATTRS_BY_CLASS = {s['class']: {a['name']: a for a in s['attrs']} for s in SHADERS}
 
 # Socket types: value attributes that can be bound to a map, and SceneObject attributes by interface kind.
 VALUE_SOCKETS = {'Float': 'NodeSocketFloat', 'Rgb': 'NodeSocketColor', 'Rgba': 'NodeSocketColor',
                  'Vec2f': 'NodeSocketVector', 'Vec3f': 'NodeSocketVector', 'Vec4f': 'NodeSocketColor'}
 LINK_SOCKETS = {'material': 'NodeSocketShader', 'volume': 'NodeSocketShader', 'map': 'NodeSocketColor',
                 'normal': 'NodeSocketVector', 'displacement': 'NodeSocketVector'}
-OUTPUTS = {'material': ('NodeSocketShader', "Material"), 'volume': ('NodeSocketShader', "Volume"),
+OUTPUTS = {'world': ('NodeSocketShader', "Environment"), 'material': ('NodeSocketShader', "Material"),
+           'volume': ('NodeSocketShader', "Volume"),
            'map': ('NodeSocketColor', "Color"), 'normal': ('NodeSocketVector', "Normal"),
            'displacement': ('NodeSocketVector', "Displacement")}
 MENUS = [('material', "Materials"), ('map', "Maps"), ('normal', "Normal Maps"), ('displacement', "Displacement"),
-         ('volume', "Volumes")]
+         ('volume', "Volumes"), ('world', "World")]
 # MoonRay array attributes, edited as text: numbers separated by spaces, tuples by ';'.
 ARRAY_TYPES = {'FloatVector': ('float[]', 1), 'IntVector': ('int[]', 1), 'StringVector': ('string[]', 1),
                'Vec2fVector': ('vec2[]', 2), 'Vec3fVector': ('vec3[]', 3), 'RgbVector': ('vec3[]', 3)}
 SIZES = {'Rgb': 3, 'Rgba': 4, 'Vec2f': 2, 'Vec3f': 3, 'Vec4f': 4}
+# export.V types of MoonRay attributes and node outputs.
+ATTR_TYPES = {'Float': 'float', 'Rgb': 'color3', 'Rgba': 'color4', 'Vec2f': 'vector2', 'Vec3f': 'vector3',
+              'Vec4f': 'color4'}
+OUTPUT_TYPES = {'material': 'shader', 'volume': 'volume', 'map': 'color3', 'normal': 'normal',
+                'displacement': 'displacement', 'world': 'world'}
 
 
 def _label(a):
@@ -156,24 +159,24 @@ class MoonRayNode:
     def draw_buttons_ext(self, context, layout):
         self._draw_props(layout, compact=False)
 
-    def export(self, builder, output):
-        path = builder.path(self)
+    def export(self, b, output):
+        """Adds this node to the export.Builder b; returns its output as an export.V."""
         params, sockets = {}, self.sockets()
         for a in self.ATTRS:
             name = a['name']
             if _is_socket(a):
-                s = sockets[name]
-                src = builder.source(s)
-                if src:
-                    builder.connect(src, path, name)
-                elif 'socket' not in a:
-                    params[name] = _socket_value(a, s)
+                v = b.source(sockets[name])
+                if 'socket' in a:
+                    params[name] = b.link(v, a['socket'])
+                elif v is not None:
+                    params[name] = b.cast(v, ATTR_TYPES[a['type']])
+                else:
+                    params[name] = _socket_value(a, sockets[name])
             else:
                 v = _prop_value(a, getattr(self, 'mr_' + name))
                 if v is not None:
                     params[name] = v
-        builder.add(path, self.CLASS, params)
-        return path, 'out'
+        return b.node(self.CLASS, OUTPUT_TYPES[self.KIND], params)
 
 
 def _node_class(shader):
@@ -191,103 +194,6 @@ def _node_class(shader):
 
 
 NODE_CLASSES = [_node_class(s) for s in SHADERS]
-
-
-# --- export ---------------------------------------------------------------------------------------------------
-
-# Translators for Blender's built-in nodes: bl_idname -> fn(builder, node, output socket) -> (path, output) or None.
-TRANSLATORS = {}
-
-
-class Builder:
-    """Collects one terminal's network in dependency order: the root is added last (hdMoonray's terminal)."""
-
-    def __init__(self, prefix):
-        self.prefix, self.nodes, self.connections = prefix, [], []
-        self.done, self.paths, self.uses_moonray, self.unsupported = {}, {}, False, []
-
-    def path(self, node, suffix=''):
-        key = (node.name, suffix)
-        if key not in self.paths:
-            base = re.sub(r'\W', '_', node.name + suffix)
-            if not re.match(r'[A-Za-z_]', base):
-                base = 'n' + base
-            name, i = base, 1
-            while name in self.paths.values():
-                name, i = f'{base}_{i}', i + 1
-            self.paths[key] = name
-        return f'{self.prefix}/{self.paths[key]}'
-
-    def add(self, path, type_, params):
-        self.nodes.append({'path': path, 'type': type_, 'params': params})
-
-    def connect(self, src, path, input_name):
-        self.connections.append([src[0], src[1], path, input_name])
-
-    def source(self, socket):
-        """The (path, output) feeding an input socket, exporting the upstream nodes first; None if unconnected."""
-        while socket.is_linked:
-            link = socket.links[0]
-            if not link.is_valid or link.is_muted:
-                return None
-            node = link.from_node
-            if node.bl_idname == 'NodeReroute':
-                socket = node.inputs[0]
-                continue
-            return self.emit(node, link.from_socket)
-        return None
-
-    def emit(self, node, output):
-        key = (node.name, output.identifier)
-        if key not in self.done:
-            self.done[key] = None  # cycle guard
-            if node.mute:
-                result = None
-            elif isinstance(node, MoonRayNode):
-                self.uses_moonray = True
-                result = node.export(self, output)
-            elif node.bl_idname in TRANSLATORS:
-                result = TRANSLATORS[node.bl_idname](self, node, output)
-            else:
-                self.unsupported.append(f"{node.bl_idname} ('{node.name}')")
-                result = None
-            self.done[key] = result
-        return self.done[key]
-
-
-TERMINALS = (('surface', 'Surface'), ('volume', 'Volume'), ('displacement', 'Displacement'))
-
-
-def material_network(material, prim_path):
-    """JSON for hdMoonray's "moonray:material:<prim>" setting, or "" to keep Blender's own export."""
-    tree = material.node_tree if material.use_nodes else None
-    out = tree and tree.get_output_node('CYCLES')
-    if not out:
-        return ""
-    networks = {}
-    for terminal, socket_name in TERMINALS:
-        b = Builder(f'{prim_path}/mr_{terminal}')
-        if b.source(out.inputs[socket_name]) and b.uses_moonray:
-            networks[terminal] = {'nodes': b.nodes, 'connections': b.connections}
-            for n in b.unsupported:
-                print(f"MoonRay: material '{material.name}': {n} isn't supported; its link is ignored")
-    return json.dumps(networks) if networks else ""
-
-
-def material_settings(depsgraph, sent):
-    """Render settings for every material in the depsgraph. `sent` holds the keys sent before, so that a
-    material that no longer needs an override gets "" (Hydra keeps settings it was given)."""
-    result = {}
-    for idb in depsgraph.ids:
-        if isinstance(idb, bpy.types.Material):
-            # Blender's Hydra export names material prims after the evaluated ID's address.
-            path = f'/scene/M_{idb.as_pointer():016X}'
-            result[f'moonray:material:{path}'] = material_network(idb, path)
-    for key in sent - result.keys():
-        result[key] = ""
-    sent.clear()
-    sent.update(k for k, v in result.items() if v)
-    return result
 
 
 # --- UI -------------------------------------------------------------------------------------------------------

@@ -7,7 +7,7 @@ from pathlib import Path
 import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
 
-from . import camera, nodes
+from . import camera, export, nodes, world
 
 DELEGATE_ID = 'HdMoonrayRendererPlugin'
 
@@ -98,7 +98,12 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
         if depsgraph is not None:
             if not hasattr(self, '_material_keys'):
                 self._material_keys = set()
-            result.update(nodes.material_settings(depsgraph, self._material_keys))
+            result.update(export.material_settings(depsgraph, self._material_keys))
+            try:
+                result['moonray:light:/scene/World'] = world.world_setting(depsgraph.scene.world)
+            except Exception as e:  # never lose the render over the world: fall back to Blender's export
+                print(f"MoonRay: the world couldn't be translated ({e!r}); using Blender's export")
+                result['moonray:light:/scene/World'] = ''
         if engine_type != 'VIEWPORT':
             # Blender looks up each registered pass by name here to find the Hydra AOV that fills it. It also builds
             # prim paths from AOV names, so expressions ("lpe:C<RD>L") go through a plain alias that hdMoonray

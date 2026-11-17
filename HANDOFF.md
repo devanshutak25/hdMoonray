@@ -1,10 +1,10 @@
 # Handoff: MoonRay DCC plugins on Windows
 
-Last session: 2026-11-09. Read this first, then `PLAN.md` (phases, risks, build commands).
+Last session: 2026-11-17. Read this first, then `PLAN.md` (phases, risks, build commands).
 
 ## Goal
 
-OpenMoonRay render plugins for Blender 5.2, Houdini 22.0.429 and Maya 2026 on Windows. Nuke is deferred by the user
+OpenMoonRay render plugins for Blender 5.3, Houdini 22.0.429 and Maya 2026 on Windows. Nuke is deferred by the user
 (only Nuke 15.0v1 is installed, which can't host third-party Hydra delegates). Every plugin is the same Hydra
 delegate (hdMoonray), built against that app's own USD, plus thin app integration.
 
@@ -15,7 +15,7 @@ delegate (hdMoonray), built against that app's own USD, plus thin app integratio
 | MoonRay core (scene_rdl2, moonray, moonshine, mcrt_denoise) | Builds with MSVC 2022, renders all `testdata/*.rdla`, clean exit |
 | hdMoonray for Houdini 22 (USD 26.05) | Built and installed in `install/houdini`. Headless verified: Solaris lists "Moonray", USD Render ROP -> husk -> MoonRay works, clean exit |
 | Houdini GUI viewport / IPR | **Not verified.** Needs a manual test in the Houdini GUI (see "Try it") |
-| hdMoonray for Blender 5.2 (USD 26.03) | Built and installed in `install/blender`, extension enabled in the user's Blender. Headless verified against Cycles: every light type, HDRI, MaterialX surfaces/BSDF graphs/textures, all MoonRay render settings, Cycles-style passes and custom AOVs (`tests/blender_*.py`) |
+| hdMoonray for Blender 5.3 (USD 26.08) | Built and installed in `install/blender`, extension linked into the user's 5.3 profile (enable it in Preferences). Headless verified against Cycles: lights, HDRI/procedural/native worlds, cameras (DOF + bokeh, shift, ortho, equirect, fisheye), Blender shader nodes through the extension's own translator, MoonRay native shader nodes, render settings, passes and AOVs (`tests/blender_*.py`) |
 | Blender GUI viewport | **Not verified.** Needs a manual test (see "Try it in Blender") |
 | Maya 2026 | Not started |
 | Nuke | Deferred by user |
@@ -29,7 +29,7 @@ delegate (hdMoonray), built against that app's own USD, plus thin app integratio
   materialx_shaders, arras4_core, arras_render, arras4_node, mcrt_computation, mcrt_dataio, mcrt_messages.
   All commits are local; nothing has been pushed.
 - `tools/` holds the portable toolchain: CMake 4.3.6, Ninja 1.13.2, ISPC 1.26.0, vcpkg, OIDN 2.3.3 and winflexbison.
-  `tools/blender_libs` is a sparse checkout of Blender's lib bundle (tag `v5.2.3`: `usd`, `python`, `tbb`,
+  `tools/blender_libs` is a sparse checkout of Blender's lib bundle (tag `v5.3.0`: `usd`, `python`, `tbb`,
   `opensubdiv`, `embree/include`), for USD headers and `usd_ms.lib`. The clone command is in `dcc/blender.cmake`.
 - `ports/` holds vcpkg overlay ports (OIIO, OCIO, OpenVDB, Embree) that rename their DLLs with `_omr`. See
   `ports/README.md` and the DLL-clash gotcha below.
@@ -89,11 +89,23 @@ $oiio='D:\hdMoonray\build\vcpkg_installed\x64-windows\tools\openimageio\oiiotool
 
 ```powershell
 # Blender, headless: registers the extension from install\blender\addon, renders the factory cube (.exr or .png):
-& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup `
+& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup `
   --python D:\hdMoonray\tests\blender_render.py -- D:\hdMoonray\install\blender\addon D:\hdMoonray\build\blender_cube.exr
-# Expect MOONRAY_TEST_OK; max about 0.51 on the lit faces, background about 0.036.
-# Debug: $env:HDMOONRAY_RDLA_OUTPUT='D:/hdMoonray/build/blender_scene.rdla'; $env:HDMOONRAY_INFO='1'
+# Expect MOONRAY_TEST_OK; max about 0.51 on the lit faces.
+# Debug: $env:HDMOONRAY_RDLA_OUTPUT='D:/hdMoonray/build/blender_scene.rdla'; $env:HDM_LOG_FILE='stdout' (prim syncs)
 ```
+
+Parity tests against Cycles (all take `-- D:\hdMoonray\install\blender\addon <out>`; most write `*_moonray.png` /
+`*_cycles.png` pairs to compare by eye):
+
+| Test | Checks |
+|---|---|
+| `blender_materials.py` | one sphere per material feature |
+| `blender_node_sweep.py` | every Math / Vector Math op and texture node: scalar vs vectorized vs Cycles, fails on mismatch |
+| `blender_moonray_nodes.py` | creates and exports all 113 MoonRay shader nodes, renders a DwaMix of them |
+| `blender_cameras.py` | DOF + bokeh, lens shift, ortho, equirect, fisheye (equidistant, equisolid) |
+| `blender_world.py` | constant, HDRI, Mapping-rotated HDRI, procedural (dome), Sky, MoonRay Environment node |
+| `blender_lights.py`, `blender_cornell.py`, `blender_aovs.py` | lights, a Cornell box, every pass and custom AOVs |
 
 Exit code 0 is clean. 0xC0000409 means a MoonRay `Fatal:` assertion or abort; read the log tail. Blender writes its
 logs as UTF-16 when redirected from PowerShell.
@@ -109,7 +121,7 @@ and `tools` for runtime DLLs, so it isn't redistributable yet.
 Link the installed extension into Blender's user extension repo, then enable it:
 
 ```powershell
-cmd /c mklink /J "$env:APPDATA\Blender Foundation\Blender\5.2\extensions\user_default\moonray_hydra" `
+cmd /c mklink /J "$env:APPDATA\Blender Foundation\Blender\5.3\extensions\user_default\moonray_hydra" `
   D:\hdMoonray\install\blender\addon\moonray_hydra
 ```
 
@@ -121,24 +133,46 @@ Start Blender and turn on "MoonRay" under Preferences > Add-ons. Then pick "Moon
   SceneVariables change.
 - View Layer tab: Cycles-style passes (data, diffuse/glossy/transmission direct/indirect/color, emission,
   environment) and a list of custom AOVs (light path expression, material AOV, primvar or state variable).
-- Material and World tabs reuse EEVEE's node-based panels.
+- Material and World tabs reuse EEVEE's node-based panels. Shift+A > MoonRay adds MoonRay's own shaders (113:
+  materials, maps, normal maps, displacements, volumes, and the EnvLight as "World > Env Light"), generated from
+  MoonRay's class metadata into `shader_nodes.json` by `scripts\gen_blender_settings.py`. Toggles hide the inputs
+  MoonRay ignores ("enable if" metadata); the sidebar (N) shows every property.
 - Light properties use the add-on's own panel.
-- Done 2026-11-09: the extension is linked into the user's Blender and enabled in their saved preferences. Because
-it's a junction, `ninja install` in `build\hd-blender` updates the extension in place. Like the Houdini package, it
-loads DLLs from `D:\hdMoonray\install`, `build` and `tools`, so it isn't redistributable yet.
+- Done 2026-11-17: the extension is linked into the user's Blender 5.3 profile (junction), but not yet enabled there.
+  Because it's a junction, `ninja install` in `build\hd-blender` updates the extension in place. Like the Houdini
+  package, it loads DLLs from `D:\hdMoonray\install`, `build` and `tools`, so it isn't redistributable yet.
+
+How the extension gets around Blender's Hydra export (all render settings, from `get_render_settings`):
+
+- **Materials** (`export.py`): Blender's MaterialX export drops many nodes and knows nothing of MoonRay nodes, so the
+  extension translates every material itself: shader nodes become MoonRay materials (DwaBase, DwaMix, DwaToon,
+  HairMaterial_v3, DwaEmissive, BaseVolume, displacements), patterns become MaterialX `ND_*` nodes or MoonRay maps
+  (ImageMap, RampMap, NoiseWorleyMap_v3...). Constants fold in Python. The network goes as JSON in
+  `moonray:material:/scene/M_<evaluated ID address>`, and `Material.cc` uses it in place of Blender's network per
+  terminal. A material that fails to translate falls back to Blender's export (message on the console).
+- **World** (`world.py`): `moonray:light:/scene/World` JSON overrides the dome's attributes (`Light.cc`). A constant
+  colour or an equirect HDRI (optionally rotation-only Mapping, which Blender's export already bakes into the dome)
+  stays an EnvLight; anything else becomes a MeshLight dome (inward sphere, radius 1e4) whose `map_shader` is the
+  translated world graph. The user chose not to bake worlds to images.
+- **Camera** (`camera.py`): `moonray:camera:<attr>` and `moonray:camera:class` settings (`Camera.cc`).
+- `moonray:opaqueBackground`: alpha 1 where the camera sees the environment, like Cycles (`RenderBuffer.cc`).
 
 ## Next steps
 
 1. **Blender polish.**
-   - Check the GUI viewport (it reads through the same `RenderBuffer::Map()` fix as final renders).
-   - The world background renders at 0.036; Blender's default world is 0.051. Check how Blender writes
-     `color_XXXXXX.exr` and how EnvLight reads it.
-   - MaterialX gaps (see `tests/blender_materials.py`):
-     - Bump/height has no effect: `ND_heighttonormal` is an upstream stub (no convolution in MoonRay maps).
-     - `add_bsdf` and `layer_bsdf` are approximated as 50/50 mixes. Sheen looks denser than Cycles (DwaBase fuzz).
-     - Blender's exporter skips Voronoi and the gradient/color-ramp chain. It exports Noise as a raw signed fractal,
-       so it looks harsher than Cycles.
-     - Generated images that were never saved don't export.
+   - Check the GUI viewport (it reads through the same `RenderBuffer::Map()` fix as final renders). Untested there:
+     whether editing a MoonRay node or the world re-syncs the material/dome (they rely on Blender dirtying the prim;
+     the override render settings are set before each sync).
+   - Bump has no effect: MoonRay has no height-to-normal map (`ND_heighttonormal`/`ND_bump` are stubs). Needs a new
+     NormalMap DSO that evaluates the bound height at offset shading states (scalar + ISPC).
+   - Translator approximations (the translator warns on the console): Add Shader is a 50/50 mix unless one side is
+     Emission; Sky Texture is a gradient (MoonRay has no sky model); Gabor is Perlin; Voronoi features other than
+     F1/F2/edge are F1; HSL is HSV; Light Path outputs are camera-ray constants; Bevel, Pointiness, Shader to RGB,
+     Holdout and Thin Film aren't supported; Camera/Window coordinates are world positions; Cycles' elliptical
+     fisheye on non-square images is circular; mirror ball, lens polynomial and central cylindrical panoramas render
+     perspective. Subsurface looks more saturated than Cycles' random walk; a Diffuse+Glossy mix is darker.
+   - Motion blur isn't possible: Blender's Hydra export sends no motion samples.
+   - Generated images that were never saved don't export.
    - Material previews are off (`bl_use_preview = False`).
    - Cryptomatte and light-group passes aren't mapped.
    - `HDMOONRAY_RDLA_OUTPUT` dumps write Windows paths with unescaped backslashes, so the `.rdla` doesn't re-read.
@@ -161,10 +195,33 @@ loads DLLs from `D:\hdMoonray\install`, `build` and `tools`, so it isn't redistr
 
 ## Gotchas learned the hard way
 
+- **Blender 5.3 Hydra quirks (found 2026-11-17).**
+  - The camera f-stop arrives multiplied by 100; `camera.py` sends the real one as `moonray:camera:dof_aperture`.
+  - Material prims are `/scene/M_<address of the evaluated Material ID, %016X>`; the extension reads the address from
+    the depsgraph it stashes in `update`/`view_update`.
+  - A world Blender can't read (no Background/Emission into the output) is still exported as `/scene/World`, but at
+    intensity 0 and with an identity transform (normally an axis swap: +X to Y, +Y to Z, +Z to X).
+  - Blender bakes a Mapping node's rotation into the dome transform; don't rotate again.
+  - `img.save()` of a generated float image writes display-encoded values unless the image is non-colour data.
+- **MoonRay bugs fixed 2026-11-17** (all invisible in single-scene `moonray.exe` runs):
+  - `ProjectiveCamera`'s attribute keys were static, taken from the first camera class seen: an ortho render after a
+    perspective one in the same process saw nothing.
+  - `hdMoonray Camera.cc` scaled the vertical film offset by the aspect ratio (MOONRAY-4278 note); offsets are mm.
+  - `Camera.cc`'s process-wide `pCamera` could match a new delegate's camera at a dead one's address.
+  - ISPC `modulo` returned `y` for exact multiples (fast division); MaterialX modulo is also floored, not `fmod`.
+  - `MeshLight` sampled its map at the shading point, not the hit on the light; meshes with no primitive
+    attributes crashed `QuadMesh`/`TriMesh` attribute interpolation (mesh light geometry).
+  - `SphericalCamera` treats exactly the default lat/long ranges as its legacy camera, rotated 90 degrees;
+    `camera.py` nudges `max_longitude` by 1e-4.
+  - Static `prevRdlaOutput` in `RenderPass` wrote the RDLA dump once per process; now per pass.
+- **ISPC includes aren't tracked by ninja.** Editing a shared `.ispc` (e.g. `two_operands.ispc`) doesn't rebuild the
+  per-variant objects: touch the variants' `.ispc` files.
+- **Float bindings average the map.** MoonRay binds a Float attribute as `value * avg(r, g, b)` of the map, and a value
+  of 0 disables the binding. MaterialX float nodes output `(v, v, v)`, so that's fine; keep it in mind for maps.
 - **DLL name clashes inside a DCC.** When a DLL with the same name is already loaded (or listed in Blender's
   `blender.shared` manifest), Windows uses it for every later import of that name, whatever the PATH says. Blender
   5.2 ships OIIO 3.1, OpenVDB 13, OCIO 2.5.0 and an Embree that culls curve/sphere backfaces. Our copies are renamed
-  `*_omr` through `ports/`. OCIO 2.5.0 vs our 2.5.1 linked fine but corrupted the heap: a free-list pointer read as
+  `*_omr` through `ports/`. Blender 5.3 has the same clash profile (checked). OCIO 2.5.0 vs our 2.5.1 linked fine but corrupted the heap: a free-list pointer read as
   `urn:ampa`, from OIIO loading the built-in ACES config. Check new hosts with `scripts\dll_clash_check.py
   <host DLL dirs>`, not just version numbers. TBB, OIDN and tbbmalloc are shared and backward compatible. The OIDN
   core/device "missing symbols" are internal to the OIDN family and harmless while the host's whole family loads.
