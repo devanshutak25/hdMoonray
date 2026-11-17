@@ -214,6 +214,9 @@ How the extension gets around Blender's Hydra export (all render settings, from 
   - `SphericalCamera` treats exactly the default lat/long ranges as its legacy camera, rotated 90 degrees;
     `camera.py` nudges `max_longitude` by 1e-4.
   - Static `prevRdlaOutput` in `RenderPass` wrote the RDLA dump once per process; now per pass.
+- **Search paths use ';' on Windows.** `util::findFile` split on ':', so `D:/...` DSO paths only resolved while the
+  current drive was D:. Test DCCs started from their own folder (Start menu: `Blender 5.3\` on C:), not from
+  `D:\hdMoonray`, or this class of bug hides.
 - **ISPC includes aren't tracked by ninja.** Editing a shared `.ispc` (e.g. `two_operands.ispc`) doesn't rebuild the
   per-variant objects: touch the variants' `.ispc` files.
 - **Float bindings average the map.** MoonRay binds a Float attribute as `value * avg(r, g, b)` of the map, and a value
