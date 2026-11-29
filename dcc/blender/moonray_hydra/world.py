@@ -8,8 +8,10 @@
 import json
 import math
 
+import mathutils
+
 from . import nodes
-from .export import C3, FLOAT, TRANSLATORS, V, V3, Builder, _image_path
+from .export import C3, FLOAT, TRANSLATORS, V, V3, Builder, _image_path, _image_srgb
 
 
 class WorldBuilder(Builder):
@@ -52,15 +54,61 @@ def _environment(b, n, out):
     d = b.inp(n, 'Vector', V3, default=b.direction)
     if getattr(n, 'projection', 'EQUIRECTANGULAR') != 'EQUIRECTANGULAR':
         b.warn("Mirror ball environments are approximated as equirectangular")
-    srgb = n.image.colorspace_settings.name.lower().startswith('srgb')
-    return b.node('ImageMap', C3, {'texture': {'asset': path}, 'gamma': 'on' if srgb else 'off',
+    return b.node('ImageMap', C3, {'texture': {'asset': path}, 'gamma': 'on' if _image_srgb(n.image) else 'off',
                                     'texture_coordinates': 'input texture coordinates',
                                     'input_texture_coordinates': _equirect_uv(b, d)})
 
 
+def _perez(lam, theta, gamma):
+    return (1 + lam[0] * math.exp(lam[1] / math.cos(theta))) * (1 + lam[2] * math.exp(lam[3] * gamma) +
+                                                                lam[4] * math.cos(gamma) ** 2)
+
+
+def _preetham(b, n):
+    """Cycles' Preetham sky (sky_texture_precompute_preetham + sky_radiance_preetham), x, y and Y as one vector."""
+    sun = mathutils.Vector(n.sun_direction).normalized()
+    th, T = math.acos(max(-1.0, min(1.0, sun.z))), n.turbidity
+    chi = (4 / 9 - T / 120) * (math.pi - 2 * th)
+    zenith_Y = ((4.0453 * T - 4.9710) * math.tan(chi) - 0.2155 * T + 2.4192) * 0.06
+    t1, t2, t3, T2 = th, th * th, th ** 3, T * T
+    zenith_x = ((0.00166 * t3 - 0.00375 * t2 + 0.00209 * t1) * T2 +
+                (-0.02903 * t3 + 0.06377 * t2 - 0.03202 * t1 + 0.00394) * T +
+                (0.11693 * t3 - 0.21196 * t2 + 0.06052 * t1 + 0.25886))
+    zenith_y = ((0.00275 * t3 - 0.00610 * t2 + 0.00317 * t1) * T2 +
+                (-0.04214 * t3 + 0.08970 * t2 - 0.04153 * t1 + 0.00516) * T +
+                (0.15346 * t3 - 0.26756 * t2 + 0.06670 * t1 + 0.26688))
+    lam_Y = (0.1787 * T - 1.4630, -0.3554 * T + 0.4275, -0.0227 * T + 5.3251, 0.1206 * T - 2.5771,
+             -0.0670 * T + 0.3703)
+    lam_x = (-0.0193 * T - 0.2592, -0.0665 * T + 0.0008, -0.0004 * T + 0.2125, -0.0641 * T - 0.8989,
+             -0.0033 * T + 0.0452)
+    lam_y = (-0.0167 * T - 0.2608, -0.0950 * T + 0.0092, -0.0079 * T + 0.2102, -0.0441 * T - 1.6537,
+             -0.0109 * T + 0.0529)
+    lams = (lam_x, lam_y, lam_Y)
+    zenith = [z / _perez(lam, 0.0, th) for z, lam in zip((zenith_x, zenith_y, zenith_Y), lams)]
+    vec = lambda i: V(V3, tuple(lam[i] for lam in lams))  # noqa: E731
+
+    d = b.normalize(b.inp(n, 'Vector', V3, default=b.direction))
+    cos_theta = b.binop('max', b.extract(d, 2), b.f(math.sin(0.001)))  # theta clamped to the horizon
+    cos_gamma = b.clamp(b.dot(d, V(V3, tuple(sun))), -1.0, 1.0)
+    gamma = b.unary('acos', cos_gamma)
+    f1 = b.add(b.mul(vec(0), b.unary('exp', b.div(vec(1), cos_theta))), b.f(1))
+    f2 = b.add(b.add(b.mul(vec(2), b.unary('exp', b.mul(vec(3), gamma))), b.mul(vec(4), b.mul(cos_gamma, cos_gamma))),
+               b.f(1))
+    xyY = b.mul(b.mul(f1, f2), V(V3, tuple(zenith)))
+    x, y, Y = (b.extract(xyY, i) for i in range(3))
+    k = b.div(Y, y)
+    xyz = b.combine(V3, b.mul(x, k), Y, b.mul(b.sub(b.sub(b.f(1), x), y), k))
+    rows = list(zip(*(mathutils.Color(c).from_xyz_d65_to_scene_linear() for c in ((1, 0, 0), (0, 1, 0), (0, 0, 1)))))
+    rgb = b.combine(C3, *(b.dot(xyz, V(V3, tuple(r))) for r in rows))
+    return b.binop('max', rgb, b.f(0))
+
+
 def _sky(b, n, out):
-    # MoonRay has no sky model: a rough clear-sky gradient keeps scenes lit. It is not Blender's Nishita sky.
-    b.warn("Sky Texture is approximated by a gradient (MoonRay has no sky model)")
+    if n.sky_type == 'PREETHAM':
+        return _preetham(b, n)
+    # MoonRay has no sky model for the others (precomputed scattering, or Hosek-Wilkie's tables, which Python can't
+    # reach): a rough clear-sky gradient keeps scenes lit.
+    b.warn(f"Sky Texture {n.sky_type} is approximated by a gradient (MoonRay has no sky model)")
     z = b.extract(b.direction(), 2)
     sky = b.mix(V(C3, (0.6, 0.75, 1.0)), V(C3, (0.12, 0.3, 0.9)), b.clamp(b.mul(z, b.f(1.5))))
     return b.ifgreater(z, b.f(0), sky, V(C3, (0.1, 0.1, 0.1)))

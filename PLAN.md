@@ -44,7 +44,8 @@ Upstream MoonRay supports Linux/macOS only. The Windows port started from the co
 6. Nuke: **deferred by user (2026-11-09).** Third-party delegates need Nuke's New 3D System (Nuke 16+; GeoRender
    in 17.1). Only Nuke 15.0v1 is installed.
 
-Deferred: GPU/XPU (OptiX), Arras distributed rendering, Qt apps (moonray_gui), tests.
+Deferred: Arras distributed rendering, Qt apps (moonray_gui), tests. XPU (OptiX 8.0 + CUDA 12.8) is in `win-core`
+since 2026-11-29; the build needs the CUDA 12.8 toolkit and `tools\optix-8.0.0\include` (OptiX SDK headers).
 
 ## Build and run
 

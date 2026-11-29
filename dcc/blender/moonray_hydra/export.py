@@ -7,9 +7,12 @@
 # "moonray:material:<material prim path>" render setting (JSON, see networkFromJson in Material.cc), which replaces
 # Blender's network per terminal (surface, volume, displacement).
 import colorsys
+import hashlib
 import json
 import math
 import re
+import tempfile
+from pathlib import Path
 
 import bpy
 
@@ -82,6 +85,7 @@ class Builder:
         self.done, self.names, self.groups, self.hint = {}, set(), [], 'n'
         self.warnings = warn if warn is not None else []
         self.translators = None  # bl_idname -> translator; None: TRANSLATORS
+        self.converted = {}  # (ref of a to_world/to_render result, its source space) -> the value converted
 
     # -- network --------------------------------------------------------------------------------------------
     def node(self, cls, t, params):
@@ -221,9 +225,9 @@ class Builder:
         """A Blender normal (vector) as a MoonRay NormalMap object, for input_normal and friends."""
         if v is None or v.t == 'normal':
             return v
-        if v.t not in SIZE or v.const is not None:
+        if v.t not in SIZE:
             return None
-        return self.node('RgbToNormalMap', 'normal', {'input': self.cast(v, C3)})
+        return self.node('RgbToNormalMap', 'normal', {'input': self.cast(self.to_render(v), C3)})
 
     def link(self, v, kind):
         """A value for a MoonRay SceneObject attribute of the given kind (nodes.LINK_SOCKETS), or None."""
@@ -256,8 +260,30 @@ class Builder:
         return self.nd('normal', V3, space=space)
 
     def observer(self):
-        """Unit vector from the shading point towards the viewer, in render (world-oriented) space."""
-        return self.cast(self.node('AttributeMap', C3, {'map_type': 'observer direction'}), V3)
+        """Unit vector from the shading point towards the viewer, in world space."""
+        return self.to_world(self.cast(self.node('AttributeMap', C3, {'map_type': 'observer direction'}), V3))
+
+    # MoonRay's render space is the render camera's frame (pbr::Scene: render2world = the camera's xform), Cycles'
+    # shader space is world space. Translated vectors are world space like Cycles'; render-space sources (observer
+    # direction, ND_normalmap, ND_bump) go through to_world, render-space inputs (input_normal, ND_bump's normal)
+    # through to_render.
+    def to_world(self, v):
+        return self._convert(v, 'render', 'world')
+
+    def to_render(self, v):
+        return self._convert(v, 'world', 'render')
+
+    def _convert(self, v, src, dst):
+        if v is None or v.t not in SIZE:
+            return v
+        back = self.converted.get((v.ref, dst))
+        if back is not None:  # converted the other way here: use the original
+            return back
+        # shortcut: a vector transform; equals the normal one while the camera isn't scaled or sheared.
+        r = self.cast(self.node('TransformSpaceMap', C3, {'input': self.cast(v, V3), 'input_type': 'vector',
+                                                           'from_space': src, 'to_space': dst}), V3)
+        self.converted[(r.ref, src)] = v
+        return r
 
     # -- walking the Blender tree ----------------------------------------------------------------------------
     def source(self, socket):
@@ -614,6 +640,9 @@ def _shader_input(b, n, key):
 
 @translator('ShaderNodeMixShader')
 def mix_shader(b, n, out):
+    switch = _ray_switch(b, n)
+    if switch is not None:
+        return switch
     fac = b.inp(n, 'Fac', FLOAT)
     s1, s2 = (_socket(n, k, True) for k in ('Shader', 'Shader_001'))
     # The alpha idiom: Mix(fac, Transparent, shader) is the shader with presence = fac.
@@ -629,28 +658,100 @@ def mix_shader(b, n, out):
     return b.node('DwaMixMaterial', 'shader', {'material0': a, 'material1': c, 'mix': fac})
 
 
+# Light Path outputs MoonRay can switch materials on: the RaySwitchMaterial slots that get the Mix Shader's second
+# shader. Cycles counts mirror (singular) bounces as glossy too.
+RAY_SWITCH = {'Is Camera Ray': ('camera_ray_material',),
+              'Is Diffuse Ray': ('indirect_diffuse_ray_material',),
+              'Is Glossy Ray': ('indirect_glossy_ray_material', 'indirect_mirror_ray_material'),
+              'Is Singular Ray': ('indirect_mirror_ray_material',)}
+
+
+def _ray_switch(b, n):
+    """Mix Shader by a Light Path ray type, straight into the Material Output: a RaySwitchMaterial, else None.
+    MoonRay switches only the material a ray hits (its root material), so nested mixes keep the constants."""
+    sock = _socket(n, 'Fac', True)
+    link = sock.links[0] if sock.is_linked else None
+    while link and link.from_node.bl_idname == 'NodeReroute' and link.from_node.inputs[0].is_linked:
+        link = link.from_node.inputs[0].links[0]
+    if (not link or link.is_muted or link.from_node.bl_idname != 'ShaderNodeLightPath' or link.from_node.mute or
+            link.from_socket.identifier not in RAY_SWITCH or b.groups or not n.outputs[0].links or
+            any(x.to_node.bl_idname != 'ShaderNodeOutputMaterial' for x in n.outputs[0].links)):
+        return None
+    a, c = _shader_input(b, n, 'Shader'), _shader_input(b, n, 'Shader_001')
+    if a is None or c is None:
+        return None
+    return b.node('RaySwitchMaterial', 'shader',
+                  {'default_material': a, **{k: c for k in RAY_SWITCH[link.from_socket.identifier]}})
+
+
 @translator('ShaderNodeAddShader')
 def add_shader(b, n, out):
-    socks = [_socket(n, k, True) for k in ('Shader', 'Shader_001')]
-    emitters = [s for s in socks if s.is_linked and s.links[0].from_node.bl_idname == 'ShaderNodeEmission']
-    if len(emitters) == 1:
-        # Shader + Emission: the shader with an emission lobe.
-        other = _shader_input(b, n, 'Shader_001' if emitters[0] is socks[0] else 'Shader')
-        e = emitters[0].links[0].from_node
-        emit = b.mul(b.inp(e, 'Color', C3), b.inp(e, 'Strength', FLOAT))
-        node = other and next((x for x in b.nodes if x['path'] == other.ref), None)
-        if node and node['type'] in ('DwaBaseMaterial', 'DwaToonMaterial'):
-            node['params']['show_emission'] = True
-            if emit.ref:
-                b.connections.append([emit.ref, 'out', other.ref, 'emission'])
-            else:
-                node['params']['emission'] = list(emit.const)
-            return other
-    b.warn("Add Shader is approximated by a 50/50 mix")
     a, c = _shader_input(b, n, 'Shader'), _shader_input(b, n, 'Shader_001')
     if a is None or c is None:
         return a or c
+    # Shader + emission (MoonRay has no additive material): the emission goes into every material of the other side.
+    # Exact, also through mixes (mix(A + E, B + E) = mix(A, B) + E).
+    for e, other in ((a, c), (c, a)):
+        node = _node_of(b, e)
+        if (a.ref != c.ref and node and node['type'] == 'DwaEmissiveMaterial' and
+                node['params'].get('presence', 1.0) == 1.0 and not _refs(b, e.ref) and
+                _add_emission(b, _node_of(b, other), _emission(b, node))):
+            b.nodes.remove(node)
+            b.connections[:] = [x for x in b.connections if x[2] != e.ref]
+            return other
+    b.warn("Add Shader is approximated by a 50/50 mix")
     return b.node('DwaMixMaterial', 'shader', {'material0': a, 'material1': c, 'mix': 0.5})
+
+
+def _node_of(b, v):
+    return next((x for x in b.nodes if x['path'] == v.ref), None) if v is not None and v.ref else None
+
+
+def _refs(b, path):
+    return sum(x[0] == path for x in b.connections)
+
+
+def _emission(b, node):
+    """A material node's emission (V), or None if it doesn't emit."""
+    if node['type'] != 'DwaEmissiveMaterial' and not node['params'].get('show_emission'):
+        return None
+    bound = next((x for x in b.connections if x[2] == node['path'] and x[3] == 'emission'), None)
+    if bound:
+        return V(C3, ref=bound[0])
+    return V(C3, tuple(node['params'].get('emission', nodes.ATTRS_BY_CLASS[node['type']]['emission']['default'])))
+
+
+def _add_emission(b, root, emit):
+    """Adds emit to every material under root (through mixes and ray switches). False, changing nothing, if one of
+    them can't emit or is shared with another part of the network."""
+    leaves, seen = [], set()
+
+    def walk(x, refs):
+        if x is None or x['path'] in seen or _refs(b, x['path']) > refs:
+            return False
+        seen.add(x['path'])
+        if x['type'] in ('DwaBaseMaterial', 'DwaToonMaterial', 'DwaEmissiveMaterial'):
+            leaves.append(x)
+            return True
+        if x['type'] in ('DwaMixMaterial', 'RaySwitchMaterial'):
+            inputs = [c[0] for c in b.connections if c[2] == x['path'] and 'material' in c[3]]
+            return all(walk(_node_of(b, V('shader', ref=r)), 1) for r in inputs)
+        return False
+
+    if not walk(root, 0):
+        return False
+    for x in leaves:
+        old = _emission(b, x)
+        total = emit if old is None else b.add(old, emit)
+        b.connections[:] = [c for c in b.connections if not (c[2] == x['path'] and c[3] == 'emission')]
+        x['params'].pop('emission', None)
+        if x['type'] != 'DwaEmissiveMaterial':
+            x['params']['show_emission'] = True
+        if total.ref:
+            b.connections.append([total.ref, 'out', x['path'], 'emission'])
+        else:
+            x['params']['emission'] = list(total.const)
+    return True
 
 
 @translator('ShaderNodeShaderToRGB')
@@ -739,8 +840,35 @@ def tex_coord(b, n, out):
     if k == 'Reflection':
         nrm, view = b.normal('world'), b.observer()
         return b.sub(b.mul(b.cast(b.mul(b.dot(nrm, view), b.f(2)), V3), nrm), view)
+    if k == 'Camera':
+        return _camera_space(b, b.position('world'), 'point')
+    if k == 'Window':
+        return _window(b, b.position('world'))
     b.warn(f"Texture Coordinate '{k}' is approximated by world position")
     return b.position('world')
+
+
+CYCLES_CAMERA = V(V3, (1.0, 1.0, -1.0))  # Cycles' camera space looks down +Z; MoonRay's (and Blender's) down -Z
+
+
+def _camera_space(b, v, kind, inverse=False):
+    """World -> Cycles camera space (or back), for the render camera (TransformSpaceMap)."""
+    if inverse:
+        v = b.mul(v, CYCLES_CAMERA)
+    # The camera transform is rigid: a normal turns like a vector (TransformSpaceMap's normal mode doesn't match).
+    r = b.cast(b.node('TransformSpaceMap', C3, {'input': b.cast(v, V3), 'input_type': 'point' if kind == 'point' else
+                                                 'vector', 'from_space': 'camera' if inverse else 'world',
+                                                 'to_space': 'world' if inverse else 'camera'}), V3)
+    r = r if inverse else b.mul(r, CYCLES_CAMERA)
+    return b.normalize(r) if kind == 'normal' else r
+
+
+def _window(b, p):
+    """Cycles' Window coordinates: the point's position in the camera frame, (0, 0) to (1, 1), z = 0."""
+    s = b.cast(b.node('TransformSpaceMap', C3, {'input': b.cast(p, V3), 'input_type': 'point',
+                                                 'from_space': 'world', 'to_space': 'screen'}), V3)
+    # MoonRay's screen space spans [-1, 1] across the width and [-h/w, h/w] down the height.
+    return b.add(b.mul(s, V(V3, (0.5, 0.5 * getattr(b, 'aspect', 1.0), 0.0))), V(V3, (0.5, 0.5, 0.0)))
 
 
 @translator('ShaderNodeUVMap')
@@ -804,11 +932,11 @@ def fresnel(b, n, out):
 
 
 def _normal_or(b, n, key='Normal'):
-    """The node's Normal input, else the shading normal: render space, like observer()."""
+    """The node's Normal input, else the shading normal: world space, like observer()."""
     v = b.source(_socket(n, key, True))
     if v is not None and v.t in SIZE:
         return b.cast(v, V3)
-    return b.cast(b.node('AttributeMap', C3, {'map_type': 'shading normal'}), V3)
+    return b.normal('world')
 
 
 Builder.normal_or = _normal_or
@@ -867,15 +995,17 @@ def wireframe(b, n, out):
 
 @translator('ShaderNodeCameraData')
 def camera_data(b, n, out):
-    # Render space is centred on the camera (world-oriented), so its position is the view ray.
-    p = b.cast(b.node('AttributeMap', C3, {'map_type': 'position'}), V3)
+    v = _camera_space(b, b.position('world'), 'point')
     if out.identifier == 'View Vector':
-        return b.normalize(p)
-    return b.length(p)
+        return b.normalize(v)
+    if out.identifier == 'View Z Depth':
+        return b.extract(v, 2)
+    return b.length(v)
 
 
 @translator('ShaderNodeLightPath')
 def light_path(b, n, out):
+    # Is Camera/Diffuse/Glossy/Singular Ray straight into a Mix Shader at the output become a RaySwitchMaterial.
     b.warn("Light Path outputs are constants as seen by camera rays")
     return b.f(1.0 if out.identifier in ('Is Camera Ray',) else 0.0)
 
@@ -1002,15 +1132,42 @@ def rgb_to_bw(b, n, out):
     return b.cast(b.inp(n, 'Color', C3), FLOAT)
 
 
+def _rgb_to_hsl(b, c, i):
+    """Component i of Cycles' rgb_to_hsl(); the hue is HSV's. One component only: MoonRay evaluates a map's inputs
+    again for every use, so unused ones would cost."""
+    if i == 0:
+        return b.extract(b.unary('rgbtohsv', c), 0)
+    r, g, bl = (b.extract(c, k) for k in range(3))
+    cmax, cmin = b.binop('max', b.binop('max', r, g), bl), b.binop('min', b.binop('min', r, g), bl)
+    total = b.add(cmax, cmin)
+    light = b.binop('min', b.mul(total, b.f(0.5)), b.f(1))
+    if i == 2:
+        return light
+    d = b.sub(cmax, cmin)
+    s = b.div(d, b.ifgreater(light, b.f(0.5), b.sub(b.f(2), total), total))
+    return b.ifgreater(d, b.f(0), s, b.f(0))
+
+
+def _hsl_to_rgb(b, h, s, light):
+    """Cycles' hsl_to_rgb()."""
+    if all(x.const is not None for x in (h, s, light)):
+        return V(C3, colorsys.hls_to_rgb(h.const, light.const, s.const))
+    # (|6h - 3| - 1, 2 - |6h - 2|, 2 - |6h - 4|), clamped
+    k = b.unary('absval', b.sub(b.cast(b.mul(h, b.f(6)), C3), V(C3, (3.0, 2.0, 4.0))))
+    k = b.clamp(b.add(b.mul(k, V(C3, (1.0, -1.0, -1.0))), V(C3, (-1.0, 2.0, 2.0))))
+    chroma = b.mul(b.sub(b.f(1), b.unary('absval', b.sub(b.mul(light, b.f(2)), b.f(1)))), s)
+    return b.add(b.mul(b.sub(k, b.f(0.5)), chroma), light)
+
+
 @translator('ShaderNodeSeparateColor', 'ShaderNodeSeparateRGB', 'ShaderNodeSeparateHSV')
 def separate_color(b, n, out):
     c = b.inp(n, 'Color', C3) if _socket(n, 'Color', True) else b.inp(n, 'Image', C3)
     mode = getattr(n, 'mode', 'HSV' if n.bl_idname.endswith('HSV') else 'RGB')
-    if mode != 'RGB':
-        if mode == 'HSL':
-            b.warn("HSL is approximated by HSV")
-        c = b.unary('rgbtohsv', c)
     i = [s.identifier for s in n.outputs].index(out.identifier)
+    if mode == 'HSL':
+        return _rgb_to_hsl(b, c, i)
+    if mode != 'RGB':
+        c = b.unary('rgbtohsv', c)
     return b.extract(c, i)
 
 
@@ -1019,9 +1176,9 @@ def combine_color(b, n, out):
     parts = [b.value(s, FLOAT) for s in n.inputs[:3]]
     c = b.combine(C3, *parts)
     mode = getattr(n, 'mode', 'HSV' if n.bl_idname.endswith('HSV') else 'RGB')
+    if mode == 'HSL':
+        return _hsl_to_rgb(b, *parts)
     if mode != 'RGB':
-        if mode == 'HSL':
-            b.warn("HSL is approximated by HSV")
         if c.const is not None:
             return V(C3, colorsys.hsv_to_rgb(*c.const))
         c = b.unary('hsvtorgb', c)
@@ -1038,13 +1195,26 @@ def combine_xyz(b, n, out):
     return b.combine(V3, *(b.inp(n, k, FLOAT) for k in 'XYZ'))
 
 
+# MoonRay's RampControl keeps at most RAMP_MAX_POINTS = 10 knots (RampControl.isph); more overflow a stack array in
+# RampControl.cc's sortEntries and the ramp evaluates garbage.
+RAMP_MAX = 10
+
+
 def _ramp(b, inp, positions, colors, interps, t=C3):
-    """MoonRay RampMap over a float input."""
-    return b.node('RampMap', C3, {'ramp_type': 'input', 'input': inp,
-                                   'positions': {'t': 'float[]', 'v': [float(p) for p in positions]},
-                                   'colors': {'t': 'vec3[]', 'v': [[float(x) for x in c[:3]] for c in colors]},
-                                   'interpolations': {'t': 'int[]', 'v': list(interps)},
-                                   'wrap_type': 'clamp'})
+    """MoonRay RampMap over a float input (positions ascending). Longer ramps are split into pieces of RAMP_MAX knots
+    sharing their end knots, picked by comparing the input (which MoonRay then evaluates once per piece and test)."""
+    def piece(lo, hi):
+        cols = [[float(x) for x in c[:3]] for c in colors[lo:hi]]
+        return b.node('RampMap', C3, {'ramp_type': 'input', 'input': inp,
+                                       'positions': {'t': 'float[]', 'v': [float(p) for p in positions[lo:hi]]},
+                                       'colors': {'t': 'vec3[]', 'v': cols},
+                                       'interpolations': {'t': 'int[]', 'v': list(interps[lo:hi])},
+                                       'wrap_type': 'clamp'})
+    n, step = len(positions), RAMP_MAX - 1
+    r = piece(0, min(n, RAMP_MAX))
+    for lo in range(step, n - 1, step):
+        r = b.ifgreater(inp, b.f(positions[lo]), piece(lo, min(n, lo + RAMP_MAX)), r, C3)
+    return r
 
 
 RAMP_INTERP = {'CONSTANT': 0, 'LINEAR': 1, 'EASE': 4, 'CARDINAL': 5, 'B_SPLINE': 5}
@@ -1078,7 +1248,7 @@ def float_curve(b, n, out):
     m = n.mapping
     v = b.inp(n, 'Value', FLOAT)
     curve = lambda x: m.evaluate(m.curves[0], x)  # noqa: E731
-    r = b.cast(_curve_ramp(b, v, [curve], m, m.clip_min_x, m.clip_max_x), FLOAT)
+    r = b.extract(_curve_ramp(b, v, [curve], m, m.clip_min_x, m.clip_max_x), 0)  # the ramp holds (v, 0, 0)
     return b.mix(v, r, b.inp(n, 'Factor', FLOAT))
 
 
@@ -1088,8 +1258,8 @@ def rgb_curve(b, n, out):
     c = b.inp(n, 'Color', C3)
     channels = []
     for i in range(3):
-        # Blender applies the channel curve, then the combined (C) curve.
-        curve = lambda x, i=i: m.evaluate(m.curves[3], m.evaluate(m.curves[i], x))  # noqa: E731
+        # Cycles applies the combined (C) curve, then the channel curve (curvemapping_color_to_array).
+        curve = lambda x, i=i: m.evaluate(m.curves[i], m.evaluate(m.curves[3], x))  # noqa: E731
         channels.append(b.extract(_curve_ramp(b, b.extract(c, i), [curve], m, 0.0, 1.0), 0))
     return b.mix(c, b.combine(C3, *channels), b.inp(n, 'Fac', FLOAT))
 
@@ -1115,24 +1285,22 @@ def _blackbody_rgb(kelvin):
     return tuple(x / lum for x in lin)
 
 
+def _cie_xyz(nm):
+    """CIE 1931 colour matching functions, Wyman, Sloan and Shirley's multi-lobe fit (JCGT 2013)."""
+    def g(mu, s1, s2):
+        return math.exp(-0.5 * ((nm - mu) / (s1 if nm < mu else s2)) ** 2)
+    return (1.056 * g(599.8, 37.9, 31.0) + 0.362 * g(442.0, 16.0, 26.7) - 0.065 * g(501.1, 20.4, 26.2),
+            0.821 * g(568.8, 46.9, 40.5) + 0.286 * g(530.9, 16.3, 31.1),
+            1.217 * g(437.0, 11.8, 36.0) + 0.681 * g(459.0, 26.0, 13.8))
+
+
 def _wavelength_rgb(nm):
-    """Approximate linear Rec.709 colour of a wavelength in nm."""
-    if nm < 380 or nm > 780:
+    """Cycles' svm_node_wavelength: CIE XYZ to scene linear, / 2.52, clamped to 0; black outside 380-780 nm."""
+    if nm < 380 or nm >= 780:
         return (0.0, 0.0, 0.0)
-    if nm < 440:
-        c = (-(nm - 440) / 60, 0.0, 1.0)
-    elif nm < 490:
-        c = (0.0, (nm - 440) / 50, 1.0)
-    elif nm < 510:
-        c = (0.0, 1.0, -(nm - 510) / 20)
-    elif nm < 580:
-        c = ((nm - 510) / 70, 1.0, 0.0)
-    elif nm < 645:
-        c = (1.0, -(nm - 645) / 65, 0.0)
-    else:
-        c = (1.0, 0.0, 0.0)
-    f = 0.3 + 0.7 * (nm - 380) / 40 if nm < 420 else (0.3 + 0.7 * (780 - nm) / 80 if nm > 700 else 1.0)
-    return tuple((x * f) ** 2.2 for x in c)
+    import mathutils
+    rgb = mathutils.Color(_cie_xyz(nm)).from_xyz_d65_to_scene_linear()
+    return tuple(max(c / 2.52, 0.0) for c in rgb)
 
 
 def _spectrum(b, v, fn, lo, hi):
@@ -1362,16 +1530,23 @@ def vector_rotate(b, n, out):
     return b.add(r, center)
 
 
-SPACES = {'OBJECT': 'object', 'WORLD': 'world', 'CAMERA': 'world'}
+SPACES = {'OBJECT': 'object', 'WORLD': 'world'}
 
 
 @translator('ShaderNodeVectorTransform')
 def vector_transform(b, n, out):
-    if 'CAMERA' in (n.convert_from, n.convert_to):
-        b.warn("Vector Transform camera space is approximated by world space")
-    op = {'POINT': 'transformpoint', 'VECTOR': 'transformvector', 'NORMAL': 'transformnormal'}[n.vector_type]
-    return b.nd(op, V3, **{'in': b.inp(n, 'Vector', V3), 'fromspace': SPACES[n.convert_from],
-                           'tospace': SPACES[n.convert_to]})
+    kind = n.vector_type.lower()
+    op = 'transform' + kind
+    v, src, dst = b.inp(n, 'Vector', V3), n.convert_from, n.convert_to
+    if src == dst:
+        return v
+    if src == 'CAMERA':
+        v, src = _camera_space(b, v, kind, inverse=True), 'WORLD'
+    if dst != 'CAMERA':
+        return v if src == dst else b.nd(op, V3, **{'in': v, 'fromspace': SPACES[src], 'tospace': SPACES[dst]})
+    if src != 'WORLD':
+        v = b.nd(op, V3, **{'in': v, 'fromspace': SPACES[src], 'tospace': 'world'})
+    return _camera_space(b, v, kind)
 
 
 @translator('ShaderNodeNormal')
@@ -1387,8 +1562,10 @@ def normal_map(b, n, out):
     strength = b.inp(n, 'Strength', FLOAT)
     color = b.inp(n, 'Color', C3)
     if n.space == 'TANGENT':
-        nm = b.nd('normalmap', V3, 'float', **{'in': b.cast(color, V3), 'scale': strength})
-        return nm
+        # ND_normalmap's bitangent is cross(T, N); Cycles' is cross(N, T): flip green.
+        # shortcut: Cycles takes the sign from MikkTSpace (mirrored UVs); add a bitangent input if those matter.
+        rgb = b.add(b.mul(b.cast(color, V3), V(V3, (1.0, -1.0, 1.0))), V(V3, (0.0, 1.0, 0.0)))
+        return b.to_world(b.nd('normalmap', V3, 'float', **{'in': rgb, 'scale': strength}))
     # Object/world space maps: decode, then into world space.
     vec = b.sub(b.mul(b.cast(color, V3), b.f(2)), b.f(1))
     if n.space in ('OBJECT', 'BLENDER_OBJECT'):
@@ -1398,8 +1575,24 @@ def normal_map(b, n, out):
 
 @translator('ShaderNodeBump')
 def bump(b, n, out):
-    b.warn("Bump has no MoonRay equivalent yet; using the input normal")
-    return b.source(_socket(n, 'Normal', True))  # None: the shading normal
+    # MoonRay's ND_bump_vector3 follows Cycles' svm_node_set_bump (offset shading points over the pixel footprint);
+    # Strength blends like Cycles: normalize(s * bumped + (1 - s) * normal).
+    world_in = b.cast(b.source(_socket(n, 'Normal', True)), V3)  # None: the shading normal
+    height = b.inp(n, 'Height', FLOAT)
+    distance = b.inp(n, 'Distance', FLOAT)
+    if n.invert:
+        distance = b.mul(distance, b.f(-1))
+    strength = b.binop('max', b.inp(n, 'Strength', FLOAT), b.f(0))
+    if height.const is not None or distance.const == 0 or strength.const == 0:
+        return world_in
+    normal_in = b.to_render(world_in)
+    bumped = b.nd('bump', V3, height=height, scale=distance, normal=normal_in,
+                  filter_width=b.inp(n, 'Filter Width', FLOAT))
+    if strength.const == 1:
+        return b.to_world(bumped)
+    # ND_bump works in render space; an ND_bump without height is the render-space shading normal.
+    base = normal_in or b.nd('bump', V3)
+    return b.to_world(b.normalize(b.add(b.mul(bumped, strength), b.mul(base, b.sub(b.f(1), strength)))))
 
 
 # --- textures -----------------------------------------------------------------------------------------------
@@ -1408,14 +1601,64 @@ def _tex_coords(b, n):
     return b.inp(n, 'Vector', V3, default=b.generated_coords)
 
 
+# Packed, generated and unsaved (painted) images are written here at export, named by their content.
+IMAGE_CACHE = Path(tempfile.gettempdir()) / 'moonray_blender_images'
+
+
 def _image_path(image):
+    """A file MoonRay can read for a Blender image, or None."""
     if image is None:
         return None
-    if image.packed_file or not image.filepath:
-        b_path = None
+    if image.source in ('FILE', 'TILED') and image.filepath and not image.packed_file and not image.is_dirty:
+        return bpy.path.abspath(image.filepath_raw or image.filepath, library=image.library)
+    if image.source not in ('FILE', 'GENERATED'):
+        return None  # tiled (UDIM) images must be saved; movies and viewers aren't supported
+    stem = re.sub(r'[^\w.-]', '_', bpy.path.display_name_from_filepath(image.filepath) or image.name)
+    if image.packed_file and not image.is_dirty:
+        # The original file's bytes, as packed.
+        data = image.packed_file.data
+        ext = Path(image.filepath).suffix or {'OPEN_EXR': '.exr', 'HDR': '.hdr', 'JPEG': '.jpg', 'TIFF': '.tif',
+                                               'TARGA': '.tga'}.get(image.file_format, '.png')
+        path = IMAGE_CACHE / f'{stem}_{hashlib.sha1(data).hexdigest()[:16]}{ext}'
+        if not path.exists():
+            IMAGE_CACHE.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        return str(path)
+    return _save_pixels(image, stem)
+
+
+def _save_pixels(image, stem):
+    """Writes the image's pixels as they are: float images to a half-float EXR (scene linear), byte images to an
+    8-bit PNG with the same bytes (MoonRay decodes sRGB only from 8-bit files). Not with image.save(): that writes
+    display-encoded values for float colour images."""
+    import numpy as np
+    import OpenImageIO as oiio
+    w, h = image.size
+    if not w or not h:
+        return None
+    px = np.empty(w * h * image.channels, dtype=np.float32)
+    image.pixels.foreach_get(px)
+    px = px.reshape(h, w, image.channels)[::-1]  # Blender's rows go bottom-up
+    if image.is_float:
+        px, fmt, ext = np.ascontiguousarray(px), oiio.HALF, '.exr'
     else:
-        b_path = bpy.path.abspath(image.filepath_raw or image.filepath, library=image.library)
-    return b_path
+        px, fmt, ext = np.ascontiguousarray(np.round(np.clip(px, 0, 1) * 255).astype(np.uint8)), oiio.UINT8, '.png'
+    path = IMAGE_CACHE / f'{stem}_{hashlib.sha1(px.tobytes()).hexdigest()[:16]}{ext}'
+    if not path.exists():
+        IMAGE_CACHE.mkdir(parents=True, exist_ok=True)
+        out = oiio.ImageOutput.create(str(path))
+        if out is None or not out.open(str(path), oiio.ImageSpec(w, h, image.channels, fmt)) or \
+                not out.write_image(px) or not out.close():
+            print(f"MoonRay: couldn't write image '{image.name}' to {path}: {oiio.geterror()}")
+            return None
+    return str(path)
+
+
+def _image_srgb(image):
+    """True if MoonRay should decode the image's file from sRGB."""
+    if image.is_float and (image.packed_file is None or image.is_dirty):
+        return False  # written from Blender's float pixels, which are scene linear
+    return image.colorspace_settings.name.lower().startswith('srgb')
 
 
 @translator('ShaderNodeTexImage', 'ShaderNodeTexEnvironment')
@@ -1426,9 +1669,7 @@ def image_texture(b, n, out):
         return V(C3, (1.0, 0.0, 1.0)) if out.identifier == 'Color' else b.f(1.0)
     if n.image.source == 'TILED':
         path = re.sub(r'\.1\d{3}\.', '.<UDIM>.', path)
-    srgb = n.image.colorspace_settings.name in ('sRGB', 'sRGB - Texture') or \
-        n.image.colorspace_settings.name.lower().startswith('srgb')
-    p = {'texture': {'asset': path}, 'gamma': 'on' if srgb else 'off',
+    p = {'texture': {'asset': path}, 'gamma': 'on' if _image_srgb(n.image) else 'off',
          'wrap_around': getattr(n, 'extension', 'REPEAT') == 'REPEAT',
          'alpha_only': out.identifier == 'Alpha'}
     if n.bl_idname == 'ShaderNodeTexEnvironment':
@@ -1475,30 +1716,110 @@ def noise_texture(b, n, out):
     return _fbm(b, p, detail, rough, lac)
 
 
-VORONOI_METRIC = {'EUCLIDEAN': 'linear', 'MANHATTAN': 'manhattan', 'CHEBYCHEV': 'chebyshev',
+# MoonRay's 'linear' Worley distance is the squared distance; 'linear squared' is the Euclidean one (Worley.cc).
+VORONOI_METRIC = {'EUCLIDEAN': 'linear squared', 'MANHATTAN': 'manhattan', 'CHEBYCHEV': 'chebyshev',
                   'MINKOWSKI': 'minkowski'}
 
 
 @translator('ShaderNodeTexVoronoi')
 def voronoi(b, n, out):
-    p = b.mul(_tex_coords(b, n), b.inp(n, 'Scale', FLOAT))
-    feature = n.feature
-    k = out.identifier
-    params = {'space': 'input texture coordinates', 'input_texture_coordinates': p,
-              'jitter': b.inp(n, 'Randomness', FLOAT), 'distance_method': VORONOI_METRIC.get(n.distance, 'linear'),
-              'minkowski_number': b.inp(n, 'Exponent', FLOAT), 'F1': 1.0, 'F2': 0.0}
-    if feature == 'F2':
-        params.update(F1=0.0, F2=1.0)
-    if feature not in ('F1', 'F2', 'DISTANCE_TO_EDGE'):
-        b.warn(f"Voronoi {feature} is approximated by F1")
+    """Blender's Voronoi from MoonRay's Worley noise, which gives the 4 nearest feature points (distance, direction
+    and cell id of each), one jittered point per cell like Blender. Smooth F1 uses those 4 points and distance to
+    edge the 2 closest; Blender looks at every neighbouring cell, so they can differ where a farther point matters.
+    Every vectorized Worley sample takes ~1 MB of shading arena and MoonRay evaluates a map input again for every
+    use: ~20 Worley samples per shade crash a render, so keep each feature to a few."""
+    scale = b.inp(n, 'Scale', FLOAT)
+    p = b.mul(_tex_coords(b, n), scale)
+    feature, k = n.feature, out.identifier
+    if n.voronoi_dimensions != '3D':
+        b.warn(f"Voronoi {n.voronoi_dimensions} is approximated in 3D")
+    detail = b.inp(n, 'Detail', FLOAT)
+    if detail.ref or detail.const > 0:
+        b.warn("Voronoi detail isn't supported")
+    # Distance to edge and n-sphere radius are Euclidean in Blender, whatever the metric.
+    metric = n.distance if feature in ('F1', 'F2', 'SMOOTH_F1') else 'EUCLIDEAN'
+    cache = {}
+
+    def worley(mode, i):
+        if (mode, i) not in cache:
+            params = {'space': 'input texture coordinates', 'input_texture_coordinates': p,
+                      'jitter': b.inp(n, 'Randomness', FLOAT), 'distance_method': VORONOI_METRIC[metric],
+                      'minkowski_number': b.inp(n, 'Exponent', FLOAT), 'output_mode': mode,
+                      'F1': 0.0, 'cell_id': f'f{i + 1}', f'F{i + 1}': 1.0}
+            r = b.node('NoiseWorleyMap_v3', C3, params)
+            cache[mode, i] = r if mode == 'cell id' else b.extract(r, 0) if mode == 'distance' else b.cast(r, V3)
+        return cache[mode, i]
+
+    def offset(i):
+        """Shading point -> feature point i: the unit gradient times the distance, measured in the metric."""
+        g = worley('gradient', i)
+        d = worley('distance', i)
+        if metric != 'EUCLIDEAN':
+            a = b.unary('absval', g)
+            if metric == 'MANHATTAN':
+                norm = b.dot(a, V(V3, (1.0, 1.0, 1.0)))
+            elif metric == 'CHEBYCHEV':
+                norm = b.binop('max', b.binop('max', b.extract(a, 0), b.extract(a, 1)), b.extract(a, 2))
+            else:
+                e = b.inp(n, 'Exponent', FLOAT)
+                norm = b.binop('power', b.dot(b.binop('power', a, e), V(V3, (1.0, 1.0, 1.0))), b.div(b.f(1), e))
+            d = b.div(d, b.binop('max', norm, b.f(1e-6)))
+        return b.mul(g, d)
+
+    nearest = 1 if feature == 'F2' else 0
+    if feature == 'DISTANCE_TO_EDGE':
+        # Distance to the bisector of the two closest points, (d1^2 - d0^2) / (2 |p1 - p0|). Blender takes the
+        # nearest bisector of all neighbours; it's this one but near corners.
+        if k != 'Distance':
+            return b.f(0.0)
+        d0, d1 = worley('distance', 0), worley('distance', 1)
+        chord = b.length(b.sub(b.mul(worley('gradient', 1), d1), b.mul(worley('gradient', 0), d0)))
+        sq = lambda d: b.nd('power', FLOAT, in1=d, in2=2.0)  # noqa: E731
+        return b.div(b.sub(sq(d1), sq(d0)), b.mul(chord, b.f(2)))
+    if feature == 'N_SPHERE_RADIUS':
+        # Half the distance from the closest point to its nearest other point: F2 seen from the closest point.
+        if k != 'Radius':
+            return b.f(0.0)
+        f2 = b.node('NoiseWorleyMap_v3', C3, {
+            'space': 'input texture coordinates', 'input_texture_coordinates': b.add(p, offset(0)),
+            'jitter': b.inp(n, 'Randomness', FLOAT), 'distance_method': VORONOI_METRIC['EUCLIDEAN'],
+            'output_mode': 'distance', 'F1': 0.0, 'F2': 1.0})
+        return b.mul(b.extract(f2, 0), b.f(0.5))
     if k == 'Color':
-        params['output_mode'] = 'cell id'
-        return b.node('NoiseWorleyMap_v3', C3, params)
-    params['output_mode'] = 'cell edges' if feature == 'DISTANCE_TO_EDGE' else 'distance'
-    if k in ('Distance', 'Radius'):
-        return b.cast(b.node('NoiseWorleyMap_v3', C3, params), FLOAT)
-    b.warn(f"Voronoi output {k} isn't supported")
-    return p if k == 'Position' else b.f(0.0)
+        if feature == 'SMOOTH_F1':
+            b.warn("Voronoi Smooth F1 colour is the closest cell's")
+        return worley('cell id', nearest)
+    if k == 'Position':
+        if feature == 'SMOOTH_F1':
+            b.warn("Voronoi Smooth F1 position is the closest point's")
+        return b.div(b.add(p, offset(nearest)), scale)
+    if k != 'Distance':
+        b.warn(f"Voronoi output {k} isn't supported")
+        return b.f(0.0)
+    if feature != 'SMOOTH_F1':
+        return worley('distance', nearest)
+    # Cycles' voronoi_smooth_f1 over the 4 nearest points, farthest first. Each step is
+    # sd' = mix(sd, d, h) - s h (1 - h), h = smoothstep(0.5 + 0.5 (sd - d) / s), which is d + H(sd - d): a RampMap of
+    # H keeps every sd used once (MoonRay evaluates a map input again for each use, and every vectorized Worley
+    # sample takes ~1 MB of shading arena: 22 of them per shade crashed).
+    s = min(max(_const_or_default(b, b.inp(n, 'Smoothness', FLOAT), 1.0, "Voronoi smoothness") / 2, 0.0), 0.5)
+    if s == 0:
+        return worley('distance', 0)
+
+    def neg_h(x):  # -H(x) >= 0: 0 above s, -x below -s
+        t = min(max(0.5 + 0.5 * x / s, 0.0), 1.0)
+        h = t * t * (3 - 2 * t)
+        return -(x * (1 - h) - s * h * (1 - h))
+
+    span = 16.0  # beyond any distance difference: -H is linear down there, exactly as the ramp interpolates
+    xs = [-span] + [-s + 2 * s * i / 7 for i in range(8)] + [span]  # RAMP_MAX knots: one ramp (max error 0.004)
+    sd = worley('distance', 3)
+    for i in (2, 1, 0):
+        d = worley('distance', i)
+        t = b.add(b.mul(b.sub(sd, d), b.f(0.5 / span)), b.f(0.5))
+        ramp = _ramp(b, t, [(x + span) / (2 * span) for x in xs], [(neg_h(x),) * 3 for x in xs], [1] * len(xs))
+        sd = b.sub(d, b.extract(ramp, 0))
+    return sd
 
 
 @translator('ShaderNodeTexWave')
@@ -1694,6 +2015,9 @@ def material_network(material, prim_path, depsgraph=None, always=True):
     networks, warnings, moonray = {}, [], False
     for terminal, socket_name, want in TERMINALS:
         b = Builder(f'{prim_path}/mr_{terminal}', generated, warnings)
+        if depsgraph is not None:
+            r = depsgraph.scene.render
+            b.aspect = (r.resolution_x * r.pixel_aspect_x) / max(r.resolution_y * r.pixel_aspect_y, 1e-6)
         v = b.source(out.inputs[socket_name])
         if v is None:
             continue

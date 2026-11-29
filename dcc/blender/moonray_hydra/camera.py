@@ -5,7 +5,7 @@ import math
 # Every key, every time: Hydra keeps settings it was given, so a value that goes back to default must be sent too.
 DEFAULTS = {'class': '', 'bokeh': False, 'bokeh_sides': 0, 'bokeh_angle': 0.0,
             'min_latitude': -90.0, 'max_latitude': 90.0, 'min_longitude': -180.0, 'max_longitude': 180.0,
-            'mapping': 'equidistant', 'format': 'circular', 'fov': 180.0}
+            'mapping': 'equidistant', 'format': 'circular', 'fov': 180.0, 'zoom': 1.0}
 
 
 def _panorama(cam, render):
@@ -19,10 +19,11 @@ def _panorama(cam, render):
                 'min_longitude': math.degrees(cam.longitude_min),
                 'max_longitude': math.degrees(cam.longitude_max) + 1e-4}
     if t == 'FISHEYE_EQUIDISTANT':
-        # Cycles stretches the fisheye circle to an ellipse filling the image; MoonRay keeps it round, inscribed.
-        # They match on square images.
+        # Cycles stretches the fisheye circle to an ellipse filling the image; MoonRay keeps it round, inscribed
+        # (its pixel scale is the same along x and y). They match on square images. MoonRay's circle edge is 90
+        # degrees off axis, Cycles' is fov / 2: zoom scales the circle.
         return {'class': 'FisheyeCamera', 'mapping': 'equidistant', 'format': 'circular',
-                'fov': math.degrees(cam.fisheye_fov)}
+                'fov': math.degrees(cam.fisheye_fov), 'zoom': math.pi / max(cam.fisheye_fov, 1e-3)}
     if t == 'FISHEYE_EQUISOLID':
         # Cycles: r = 2 f sin(theta / 2) on the sensor, so the fitted sensor side spans 4 asin(w / 4f), and the
         # image is cropped to the sensor ("cropped": the circle spans the longer image side, assumed the fitted one).

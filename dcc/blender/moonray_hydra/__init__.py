@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import struct
 from pathlib import Path
 
 import bpy
@@ -51,11 +52,20 @@ def _settings_annotations():
     # hdMoonray's own setting (not a scene variable): how MoonRay runs its integrator.
     ann['execution_mode'] = EnumProperty(name="Execution Mode", default='auto', items=[
         ('auto', "Auto", "Vectorized where supported"), ('vectorized', "Vectorized", "SIMD (ISPC) integrator"),
-        ('scalar', "Scalar", "Scalar integrator")])
+        ('scalar', "Scalar", "Scalar integrator"),
+        ('xpu', "XPU", "GPU (OptiX) ray intersection, vectorized CPU shading; falls back to vectorized without a GPU")])
     return ann
 
 
 MoonRaySettings = type('MoonRaySettings', (bpy.types.PropertyGroup,), {'__annotations__': _settings_annotations()})
+
+
+def _world_json(depsgraph):
+    try:
+        return world.world_setting(depsgraph.scene.world)
+    except Exception as e:  # never lose the render over the world: fall back to Blender's export
+        print(f"MoonRay: the world couldn't be translated ({e!r}); using Blender's export")
+        return ''
 
 
 class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
@@ -63,7 +73,8 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
     bl_label = "MoonRay"
     bl_info = "MoonRay path tracer"
 
-    bl_use_preview = False
+    # Material previews render through this engine too (tests/blender_preview.py: about 1 s each, 128 px).
+    bl_use_preview = True
     bl_use_gpu_context = False
     # Blender exports node trees as MaterialX (open_pbr_surface plus pattern nodes). hdMoonray maps the surface onto
     # DwaBaseMaterial and runs the pattern nodes with MoonRay's materialx_shaders.
@@ -73,19 +84,24 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
 
     # Blender calls get_render_settings() from these, after syncing the depsgraph; material networks need it.
     def update(self, data, depsgraph):
-        self._depsgraph, self._context = depsgraph, None
+        self._depsgraph, self._context, self._world = depsgraph, None, None
         super().update(data, depsgraph)
 
     def view_update(self, context, depsgraph):
         self._depsgraph, self._context = depsgraph, context
+        self._world = _world_json(depsgraph)
         super().view_update(context, depsgraph)
 
     def get_render_settings(self, engine_type):
-        scene = bpy.context.scene
+        depsgraph = getattr(self, '_depsgraph', None)
+        # A material preview renders Blender's preview scene: its camera, not the user's (DOF, panoramas).
+        scene = depsgraph.scene if self.is_preview and depsgraph is not None else bpy.context.scene
         s = scene.moonray
         # All values every time: Hydra keeps settings it was given, so a value reset to default must be sent too.
         result = {f'moonray:sceneVariable:{a["name"]}': getattr(s, a['name'])
                   for g in SCENE_VARIABLES for a in g['attrs']}
+        if self.is_preview:  # cheap, whatever the scene asks for: ~1 s for a 128 px preview
+            result.update({'moonray:sceneVariable:sampling_mode': 'uniform', 'moonray:sceneVariable:pixel_samples': 8})
         result['executionMode'] = s.execution_mode
         # Shows the world (a dome light) as background, like Cycles; Film > Transparent hides it.
         result['moonray:sceneVariable:lights_visible_in_camera'] = not scene.render.film_transparent
@@ -94,17 +110,18 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
         # Meters per Blender unit; MoonRay uses it for camera depth of field (mm focal length, f-stop).
         result['moonray:sceneVariable:scene_scale'] = scene.unit_settings.scale_length
         result.update(camera.camera_settings(scene, engine_type, getattr(self, '_context', None)))
-        depsgraph = getattr(self, '_depsgraph', None)
         if depsgraph is not None:
             if not hasattr(self, '_material_keys'):
                 self._material_keys = set()
             result.update(export.material_settings(depsgraph, self._material_keys))
-            try:
-                result['moonray:light:/scene/World'] = world.world_setting(depsgraph.scene.world)
-            except Exception as e:  # never lose the render over the world: fall back to Blender's export
-                print(f"MoonRay: the world couldn't be translated ({e!r}); using Blender's export")
-                result['moonray:light:/scene/World'] = ''
+            w = getattr(self, '_world', None)
+            result['moonray:light:/scene/World'] = _world_json(depsgraph) if w is None else w
+            if not hasattr(self, '_light_keys'):
+                self._light_keys = set()
+            _lightgroup_labels(depsgraph, result, self._light_keys)
         if engine_type != 'VIEWPORT':
+            if depsgraph is not None:
+                self._crypto_meta = _cryptomatte_settings(depsgraph, result)
             # Blender looks up each registered pass by name here to find the Hydra AOV that fills it. It also builds
             # prim paths from AOV names, so expressions ("lpe:C<RD>L") go through a plain alias that hdMoonray
             # resolves with the "moonray:aov:<alias>" setting.
@@ -116,6 +133,14 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
                         aov = alias
                     result[f'aovToken:{name}'] = aov
         return result
+
+    def render(self, depsgraph):
+        super().render(depsgraph)
+        meta = getattr(self, '_crypto_meta', None)
+        if meta:  # the compositor's Cryptomatte node finds layers and names through these
+            result = self.get_result()
+            for key, value in meta.items():
+                result.stamp_data_add_field(key, value)
 
     def update_render_passes(self, scene, render_layer):
         for name, _, channels, chan_id, kind in _passes(render_layer):
@@ -153,9 +178,132 @@ STATE_VARIABLES = {'P': 3, 'N': 3, 'Ng': 3, 'St': 2, 'dPds': 3, 'dPdt': 3, 'dSdx
 _CHANNEL_IDS = {1: ('X', 'VALUE'), 2: ('XY', 'VECTOR'), 3: ('RGB', 'COLOR')}
 
 
+def _lightgroup_labels(depsgraph, result, keys):
+    """Blender light groups become MoonRay labels, which light path expressions select: a light's "label" (through
+    hdMoonray's "moonray:light:<prim>" override), the world dome's, and the material label of emissive meshes. MoonRay
+    labels emission per material, so a material gets its objects' group only when they all share one."""
+    lights, mat_groups = {}, {}
+    for ob in depsgraph.objects:
+        group = getattr(ob, 'lightgroup', '')
+        if not group:
+            continue
+        if ob.type == 'LIGHT':
+            # Blender's Hydra export names object prims after the evaluated object's address.
+            lights[f'moonray:light:/scene/O_{ob.as_pointer():016X}'] = json.dumps({'params': {'label': group}})
+        for slot in getattr(ob, 'material_slots', ()):
+            if slot.material:
+                mat_groups.setdefault(f'moonray:material:/scene/M_{slot.material.as_pointer():016X}', set()).add(group)
+    for key, groups in mat_groups.items():
+        if len(groups) == 1 and result.get(key):
+            network = json.loads(result[key])
+            surface = network.get('surface', {}).get('nodes')
+            if surface:
+                surface[-1].setdefault('params', {})['label'] = next(iter(groups))
+                result[key] = json.dumps(network)
+    world_group = getattr(depsgraph.scene.world, 'lightgroup', '')
+    if world_group:
+        w = result.get('moonray:light:/scene/World')
+        w = json.loads(w) if w else {}
+        w.setdefault('params', {})['label'] = world_group
+        result['moonray:light:/scene/World'] = json.dumps(w)
+    for key in keys - lights.keys():
+        result[key] = ''  # Hydra keeps settings: clear the labels of lights that left their group
+    keys.clear()
+    keys.update(lights)
+    result.update(lights)
+
+
+def _mmh3(name):
+    """MurmurHash3_x86_32 (seed 0) of a name: Cryptomatte's id hash."""
+    data, h, m = name.encode(), 0, 0xFFFFFFFF
+
+    def mix(k):
+        k = (k * 0xCC9E2D51) & m
+        return (((k << 15) | (k >> 17)) & m) * 0x1B873593 & m
+
+    n = len(data) // 4 * 4
+    for i in range(0, n, 4):
+        h ^= mix(int.from_bytes(data[i:i + 4], 'little'))
+        h = ((((h << 13) | (h >> 19)) & m) * 5 + 0xE6546B64) & m
+    if len(data) > n:
+        h ^= mix(int.from_bytes(data[n:], 'little'))
+    h ^= len(data)
+    for shift, mul in ((16, 0x85EBCA6B), (13, 0xC2B2AE35)):
+        h = ((h ^ (h >> shift)) * mul) & m
+    return h ^ (h >> 16)
+
+
+def _crypto_float(h):
+    """Cryptomatte's uint32 -> float32 id: never a denormal, inf or NaN."""
+    if (h >> 23) & 255 in (0, 255):
+        h ^= 1 << 23
+    return struct.unpack('<f', struct.pack('<I', h))[0]
+
+
+assert _mmh3('hello') == 0x248BFA47 and _mmh3('') == 0
+
+
+# Cryptomatte: MoonRay keeps one id per render (its first deep_id_attribute_names entry), so of Blender's Object,
+# Material and Asset mattes the first one enabled is rendered.
+CRYPTO_TYPES = (('use_pass_cryptomatte_object', 'CryptoObject'), ('use_pass_cryptomatte_material', 'CryptoMaterial'),
+                ('use_pass_cryptomatte_asset', 'CryptoAsset'))
+
+
+def _crypto_type(layer, warn=False):
+    enabled = [name for flag, name in CRYPTO_TYPES if getattr(layer, flag)]
+    if warn and len(enabled) > 1:
+        print(f"MoonRay: view layer '{layer.name}': renders {enabled[0]} only; MoonRay has one cryptomatte per render")
+    return enabled[0] if enabled else None
+
+
+def _crypto_names(depsgraph, kind):
+    """{prim path: name} whose hashes are the cryptomatte ids. hdMoonray matches a mesh by its own path, its parent's
+    (Blender's per-material submeshes of an object) or its material's."""
+    if kind == 'CryptoMaterial':
+        return {f'/scene/M_{idb.as_pointer():016X}': idb.name for idb in depsgraph.ids
+                if isinstance(idb, bpy.types.Material)}
+    names = {}
+    for ob in depsgraph.objects:
+        top = ob
+        while kind == 'CryptoAsset' and top.parent:  # Cycles' asset: the topmost parent
+            top = top.parent
+        names[f'/scene/O_{ob.as_pointer():016X}'] = top.name
+    return names
+
+
+def _cryptomatte_settings(depsgraph, result):
+    """Render settings for the view layer's cryptomatte; returns the metadata Blender's compositor reads (Cycles')."""
+    layer = depsgraph.view_layer
+    kind = _crypto_type(layer, warn=True)
+    if kind is None:
+        return {}
+    result['moonray:sceneVariable:deep_id_attribute_names'] = 'cryptomatte_id'
+    result['moonray:cryptomatteDepth'] = min(16, layer.pass_cryptomatte_depth)
+    names = _crypto_names(depsgraph, kind)
+    for path, name in names.items():
+        result[f'moonray:cryptomatte:{path}'] = _crypto_float(_mmh3(name))
+    layer_name = f'{layer.name}.{kind}'
+    prefix = f'cryptomatte/{_mmh3(layer_name):08x}'[:len('cryptomatte/') + 7]
+    manifest = {n: f'{_mmh3(n):08x}' for n in sorted(set(names.values()))}
+    return {f'{prefix}/name': layer_name, f'{prefix}/hash': 'MurmurHash3_32',
+            f'{prefix}/conversion': 'uint32_to_float32', f'{prefix}/manifest': json.dumps(manifest)}
+
+
+def _lpe_label(name):
+    """Light path expression for everything a light group emits: its lights and its emissive materials."""
+    return f"lpe:C.*[<L.'{name}'><O.'{name}'>]"
+
+
 def _passes(layer):
     """(pass name, hdMoonray AOV, channels, channel ids, pass type) for every pass enabled on a view layer."""
     out = [p[1:] for p in BUILTIN_PASSES if getattr(layer, p[0])]
+    # Light groups, named like Cycles' passes.
+    out += [(f'Combined_{g.name}', _lpe_label(g.name), 3, 'RGB', 'COLOR') for g in layer.lightgroups]
+    # Cryptomatte layers like Cycles': <type>00, 01, ... each two (id, coverage) pairs.
+    kind = _crypto_type(layer)
+    if kind:
+        out += [(f'{kind}{i:02d}', f'cryptomatte:{i}', 4, 'rgba', 'COLOR')
+                for i in range((min(16, layer.pass_cryptomatte_depth) + 1) // 2)]
     for aov in layer.moonray_aovs:
         if not aov.name or (aov.kind != 'state' and not aov.expression):
             continue
@@ -301,6 +449,29 @@ class MOONRAY_RENDER_PT_aovs(Panel):
             col.prop(aov, 'state_variable' if aov.kind == 'state' else 'expression')
 
 
+class MOONRAY_RENDER_PT_lightgroups(Panel):
+    bl_label = "Light Groups"
+    bl_parent_id = 'MOONRAY_RENDER_PT_passes'
+    bl_context = 'view_layer'
+
+    def draw(self, context):
+        layer, row = context.view_layer, self.layout.row()
+        row.template_list('UI_UL_list', 'lightgroups', layer, 'lightgroups', layer, 'active_lightgroup_index', rows=3)
+        col = row.column(align=True)
+        col.operator('scene.view_layer_add_lightgroup', icon='ADD', text="")
+        col.operator('scene.view_layer_remove_lightgroup', icon='REMOVE', text="")
+
+
+def _lightgroup_panel(context_name, data):
+    def draw(self, context):
+        self.setup().prop_search(getattr(context, data), 'lightgroup', context.view_layer, 'lightgroups',
+                                 text="Light Group")
+
+    return type(f'MOONRAY_{context_name.upper()}_PT_lightgroup', (Panel,), {
+        'bl_label': "Light Group", 'bl_context': context_name, 'bl_options': {'DEFAULT_CLOSED'}, 'draw': draw,
+        'poll': classmethod(lambda cls, context: Panel.poll.__func__(cls, context) and getattr(context, data))})
+
+
 class MOONRAY_LIGHT_PT_light(Panel):
     bl_label = "Light"
     bl_context = 'data'
@@ -361,7 +532,8 @@ def _builtin_panels():
 _classes = (MoonRaySettings, MoonRayAOV, MoonRayHydraRenderEngine,
             *(_settings_panel(i, g) for i, g in enumerate(SCENE_VARIABLES)),
             MOONRAY_RENDER_PT_film, MOONRAY_RENDER_PT_performance, MOONRAY_RENDER_PT_passes, MOONRAY_UL_aovs,
-            MOONRAY_OT_aov_add, MOONRAY_OT_aov_remove, MOONRAY_RENDER_PT_aovs, MOONRAY_LIGHT_PT_light)
+            MOONRAY_OT_aov_add, MOONRAY_OT_aov_remove, MOONRAY_RENDER_PT_aovs, MOONRAY_RENDER_PT_lightgroups,
+            _lightgroup_panel('object', 'object'), _lightgroup_panel('world', 'world'), MOONRAY_LIGHT_PT_light)
 
 
 def register():

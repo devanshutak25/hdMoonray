@@ -1,0 +1,102 @@
+# Cryptomatte: renders the factory cube and a sphere with MoonRay and Blender's Object cryptomatte (depth 6) into a
+# multilayer EXR, then checks the CryptoObject00..02 layers (4 channels each), the ids (Cryptomatte hashes of the
+# object names, so the compositor can find them) and coverage, the manifest metadata, and that the compositor's
+# Cryptomatte node extracts the cube's matte:
+#   blender.exe -b --factory-startup --python D:\hdMoonray\tests\blender_cryptomatte.py -- <addon_parent> <out.exr> [object|material|asset]
+import json
+import sys
+from pathlib import Path
+
+import bpy
+import numpy as np
+import OpenImageIO as oiio
+from bpy_extras.object_utils import world_to_camera_view
+
+args = sys.argv[sys.argv.index('--') + 1:]
+addon_parent, out = args[:2]
+kind = (args[2:] or ['object'])[0]
+sys.path.insert(0, addon_parent)
+import moonray_hydra  # noqa: E402
+moonray_hydra.register()
+
+scene = bpy.context.scene
+scene.render.engine = 'HYDRA_MOONRAY'
+W, H = 160, 120
+scene.render.resolution_x, scene.render.resolution_y = W, H
+scene.moonray.pixel_samples = 4
+layer = scene.view_layers[0]
+setattr(layer, f'use_pass_cryptomatte_{kind}', True)
+layer.pass_cryptomatte_depth = 6
+cube = bpy.data.objects['Cube']
+bpy.ops.mesh.primitive_uv_sphere_add(radius=0.7, location=(1.8, 1.9, 0))
+sphere = bpy.context.object
+sphere.data.materials.append(bpy.data.materials.new('SphereMat'))
+names = {'object': ('Cube', 'Sphere'), 'material': ('Material', 'SphereMat'), 'asset': ('Cube', 'Sphere')}[kind]
+prefix = {'object': 'CryptoObject', 'material': 'CryptoMaterial', 'asset': 'CryptoAsset'}[kind]
+
+# Compositor: Render Layers -> Cryptomatte (the cube's matte) -> Viewer.
+tree = bpy.data.node_groups.new('Crypto', 'CompositorNodeTree')
+scene.compositing_node_group = tree
+rl = tree.nodes.new('CompositorNodeRLayers')
+crypto = tree.nodes.new('CompositorNodeCryptomatteV2')
+viewer = tree.nodes.new('CompositorNodeViewer')
+tree.links.new(rl.outputs['Image'], crypto.inputs['Image'])
+tree.links.new(crypto.outputs['Matte'], viewer.inputs[0])
+
+scene.render.image_settings.media_type = 'MULTI_LAYER_IMAGE'
+scene.render.filepath = out
+bpy.ops.render.render(write_still=True)
+assert Path(out).exists(), "no image written"
+
+exr, meta = {}, {}
+for sub in range(oiio.ImageBuf(out).nsubimages):  # Blender 5 writes one EXR part per pass
+    buf = oiio.ImageBuf(out, sub, 0)
+    spec = buf.spec()
+    px = buf.get_pixels(oiio.FLOAT).reshape(H, W, spec.nchannels)
+    exr.update({n: px[:, :, i] for i, n in enumerate(spec.channelnames)})
+    meta.update({a.name: a.value for a in spec.extra_attribs if a.name.startswith('cryptomatte/')})
+layers = [c for c in exr if prefix in c]
+assert len(layers) == 12, f"expected 3 layers x 4 channels, got {layers}"
+
+
+def channel(name):
+    return exr[f'{layer.name}.{name}']
+
+
+def at(ob):
+    u, v, _ = world_to_camera_view(scene, scene.camera, ob.matrix_world.translation)
+    return H - 1 - int(v * H), int(u * W)  # EXR rows run top-down
+
+
+ids = {n: moonray_hydra._crypto_float(moonray_hydra._mmh3(n)) for n in names}
+for ob, name in zip((cube, sphere), names):
+    r, c = at(ob)
+    rank0 = channel(f'{prefix}00.r')[r, c], channel(f'{prefix}00.g')[r, c]
+    print(f'MRCM {name}: id {rank0[0]!r} (want {ids[name]!r}), coverage {rank0[1]:.3f}')
+    assert rank0[0] == ids[name] and rank0[1] > 0.95, f"{name}: rank 0 is {rank0}"
+cov = sum(channel(f'{prefix}{i:02d}.{k}') for i in range(3) for k in 'ga')
+assert cov.max() < 1.001 and channel(f'{prefix}00.g')[0, 0] == 0, "coverage over 1, or a matte on the background"
+
+print('MRCM metadata', {k: v[:80] for k, v in meta.items()})
+key = next(k for k, v in meta.items() if k.endswith('/name'))
+assert meta[key] == f'{layer.name}.{prefix}', meta
+manifest = json.loads(meta[key[:-len('name')] + 'manifest'])
+assert all(manifest[n] == f'{moonray_hydra._mmh3(n):08x}' for n in names), manifest
+
+# The compositor node finds the layer, and the matte of names[0] covers the cube.
+print('MRCM node layer', repr(crypto.layer_name))
+crypto.matte_id = names[0]
+tree.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor')
+group_out = tree.nodes.new('NodeGroupOutput')
+tree.links.new(crypto.outputs['Matte'], group_out.inputs[0])
+scene.render.filepath = str(Path(out).with_name('crypto_matte.exr'))
+scene.render.image_settings.media_type = 'IMAGE'
+scene.render.image_settings.file_format = 'OPEN_EXR'
+bpy.ops.render.render(write_still=True)
+m = oiio.ImageBuf(scene.render.filepath)
+matte = m.get_pixels(oiio.FLOAT).reshape(H, W, -1)[::-1, :, 0]  # bottom-up, like at() before flipping
+r, c = at(cube)
+rs, cs = at(sphere)
+print(f'MRCM compositor matte: cube {matte[H - 1 - r, c]:.3f}, sphere {matte[H - 1 - rs, cs]:.3f}')
+assert matte[H - 1 - r, c] > 0.95 and matte[H - 1 - rs, cs] < 0.05, "compositor matte is wrong"
+print("MOONRAY_TEST_OK", out)

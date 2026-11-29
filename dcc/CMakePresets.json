@@ -15,6 +15,8 @@
         "VCPKG_TARGET_TRIPLET": "x64-windows",
         "CMAKE_PREFIX_PATH": "D:/hdMoonray/install/core;D:/hdMoonray/tools/oidn",
         "TBB_ROOT": "D:/hdMoonray/build/vcpkg_installed/x64-windows",
+        "CUDAToolkit_ROOT": "C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v12.8",
+        "OptiX_INCLUDE_DIRS": "D:/hdMoonray/tools/optix-8.0.0/include",
         "CMAKE_MSVC_DEBUG_INFORMATION_FORMAT": "Embedded",
         "CMAKE_SHARED_LINKER_FLAGS": "/DEBUG:FULL /OPT:REF /OPT:NOICF",
         "CMAKE_MODULE_LINKER_FLAGS": "/DEBUG:FULL /OPT:REF /OPT:NOICF",

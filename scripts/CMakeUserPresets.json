@@ -3,7 +3,7 @@
   "configurePresets": [
     {
       "name": "win-core",
-      "displayName": "Windows core (MoonRay CPU, no USD/Arras/Qt)",
+      "displayName": "Windows core (MoonRay CPU + XPU/OptiX, no USD/Arras/Qt)",
       "generator": "Ninja",
       "binaryDir": "D:/hdMoonray/build/core",
       "cacheVariables": {
@@ -20,7 +20,10 @@
         "CMAKE_SHARED_LINKER_FLAGS": "/DEBUG:FULL /OPT:REF /OPT:NOICF",
         "CMAKE_MODULE_LINKER_FLAGS": "/DEBUG:FULL /OPT:REF /OPT:NOICF",
         "BUILD_QT_APPS": "OFF",
-        "MOONRAY_USE_OPTIX": "OFF",
+        "MOONRAY_USE_OPTIX": "ON",
+        "CMAKE_CUDA_COMPILER": "C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v12.8/bin/nvcc.exe",
+        "CUDAToolkit_ROOT": "C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v12.8",
+        "OptiX_INCLUDE_DIRS": "D:/hdMoonray/tools/optix-8.0.0/include",
         "MOONRAY_USE_CUDA": "OFF",
         "ABI_VERSION": "0",
         "OMR_BUILD_ARRAS": "OFF",

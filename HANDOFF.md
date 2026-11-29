@@ -1,6 +1,6 @@
 # Handoff: MoonRay DCC plugins on Windows
 
-Last session: 2026-11-17. Read this first, then `PLAN.md` (phases, risks, build commands).
+Last session: 2026-11-29. Read this first, then `PLAN.md` (phases, risks, build commands).
 
 ## Goal
 
@@ -13,10 +13,11 @@ delegate (hdMoonray), built against that app's own USD, plus thin app integratio
 | Piece | State |
 |---|---|
 | MoonRay core (scene_rdl2, moonray, moonshine, mcrt_denoise) | Builds with MSVC 2022, renders all `testdata/*.rdla`, clean exit |
+| XPU (OptiX 8.0, CUDA 12.8) | Built into `win-core`. `-exec_mode xpu` uses the GPU in `moonray.exe`, Blender and husk, images match vectorized, clean exit, falls back to vectorized without a GPU. **Slower than vectorized** so far (2-3x in Blender/husk, measured on a busy machine); not investigated |
 | hdMoonray for Houdini 22 (USD 26.05) | Built and installed in `install/houdini`. Headless verified: Solaris lists "Moonray", USD Render ROP -> husk -> MoonRay works, clean exit |
 | Houdini GUI viewport / IPR | **Not verified.** Needs a manual test in the Houdini GUI (see "Try it") |
 | hdMoonray for Blender 5.3 (USD 26.08) | Built and installed in `install/blender`, extension linked into the user's 5.3 profile (enable it in Preferences). Headless verified against Cycles: lights, HDRI/procedural/native worlds, cameras (DOF + bokeh, shift, ortho, equirect, fisheye), Blender shader nodes through the extension's own translator, MoonRay native shader nodes, render settings, passes and AOVs (`tests/blender_*.py`) |
-| Blender GUI viewport | **Not verified.** Needs a manual test (see "Try it in Blender") |
+| Blender GUI viewport | Verified by `tests/blender_viewport_gui.py` (drives the real GUI): renders, refines, re-syncs material/MoonRay node/world (incl. procedural dome)/transform/setting edits, vectorized and xpu, clean exit. Not yet tried by hand |
 | Maya 2026 | Not started |
 | Nuke | Deferred by user |
 
@@ -107,6 +108,14 @@ Parity tests against Cycles (all take `-- D:\hdMoonray\install\blender\addon <ou
 | `blender_cameras.py` | DOF + bokeh, lens shift, ortho, equirect, fisheye (equidistant, equisolid) |
 | `blender_world.py` | constant, HDRI, Mapping-rotated HDRI, procedural (dome), Sky, MoonRay Environment node |
 | `blender_lights.py`, `blender_cornell.py`, `blender_aovs.py` | lights, a Cornell box, every pass and custom AOVs |
+| `blender_bump.py` | Bump (noise, image, invert, strength, chained into Normal Map / Bump) vs Cycles, by eye |
+| `blender_spaces.py` | world/object/render-space vectors (normals, normal maps, Incoming, Reflection, Fresnel) from a rotated camera, per pixel vs Cycles |
+| `blender_translator_gaps.py` | Camera/Window coords, Camera Data, Vector Transform, HSL, Voronoi features, Add Shader, Light Path switch, Preetham sky, fisheye fov, generated/packed images |
+| `blender_cryptomatte.py`, `blender_lightgroups.py` | Cryptomatte (object/material/asset; compositor matte) and light groups (sum to Combined); lightgroups takes an optional exec mode 3rd arg |
+| `blender_preview.py` | material and world previews (black world fails) |
+| `blender_viewport_gui.py` | **opens a Blender window**: viewport checks by screenshot. Optional args: step names, `pre:<step>`. Prints `MOONRAY_GUI_OK n/n` |
+
+`blender -b --python` exits 0 even when the script raises: check the log for `Traceback` or the `*_OK`/`*_DONE` marker.
 
 Blender logs `io.materialx | WARNING Unsupported node: <MoonRay node>` on every sync: its own MaterialX export runs on
 every material and can't read Python nodes. It's harmless (the extension's JSON replaces that network) and there's no
@@ -134,10 +143,13 @@ Start Blender and turn on "MoonRay" under Preferences > Add-ons. Then pick "Moon
 
 - Render tab: every MoonRay render setting, grouped as MoonRay groups them (Sampling, Light Paths, Volumes,
   Fireflies Removal, Filtering, Global Toggles, Caching, Motion and Scale), plus Film and Performance (execution
-  mode). The panels are generated from `scene_variables.json`: rerun `scripts\gen_blender_settings.py` when MoonRay's
+  mode: Auto, Vectorized, Scalar, XPU). The panels are generated from `scene_variables.json`: rerun `scripts\gen_blender_settings.py` when MoonRay's
   SceneVariables change.
 - View Layer tab: Cycles-style passes (data, diffuse/glossy/transmission direct/indirect/color, emission,
   environment) and a list of custom AOVs (light path expression, material AOV, primvar or state variable).
+  Cryptomatte (Blender's own options; only the first enabled type renders, MoonRay keeps one id per render) and
+  Light Groups (list under Passes; Light Group fields on Object and World tabs).
+- Material previews are on (8 px samples, ~1 s each). World previews work.
 - Material and World tabs reuse EEVEE's node-based panels. Shift+A > MoonRay adds MoonRay's own shaders (113:
   materials, maps, normal maps, displacements, volumes, and the EnvLight as "World > Env Light"), generated from
   MoonRay's class metadata into `shader_nodes.json` by `scripts\gen_blender_settings.py`. The menu is split like
@@ -170,27 +182,45 @@ How the extension gets around Blender's Hydra export (all render settings, from 
   (`networkFromJson`): MoonRay wants no material on a volume container. Presence 0 isn't enough: camera rays skip the
   volume too.
 - `moonray:opaqueBackground`: alpha 1 where the camera sees the environment, like Cycles (`RenderBuffer.cc`).
+- **Vector spaces** (`export.py`): translated vectors stay in world space like Cycles; `Builder.to_render`/`to_world`
+  (one TransformSpaceMap render<->world, memoized so a round trip costs nothing) convert at sinks that want render
+  space (`input_normal`, `ND_bump` normal) and from nodes that return it (`ND_normalmap`, `ND_bump`, AttributeMap
+  observer/shading normal).
+- **Bump**: `ND_bump_vector3` (materialx_shaders) is a real bump now (Cycles' `svm_node_set_bump`: height re-evaluated
+  at states offset by the pixel footprint). Strength blends like Cycles in the translator.
+- **Images**: packed images write their bytes, generated/painted images write EXR (float) or PNG (byte) through OIIO,
+  to `%TEMP%\moonray_blender_images`, named by content hash.
+- **Cryptomatte**: the extension hashes names like Cycles (MurmurHash3) and sends `moonray:cryptomatte:<prim>`;
+  `Mesh.cc` makes `cryptomatte_id` user data; `CryptoXxxNN` passes are `cryptomatte:<n>` slices resolved by
+  `RndrRenderer::resolveCryptomatte`; manifest goes in through `stamp_data_add_field`.
+- **Light groups**: `Combined_<name>` passes with `lpe:C.*[<L.'g'><O.'g'>]`; labels go as
+  `moonray:light:/scene/O_<addr>` `{"params":{"label":g}}` (applies to every light now, not only the dome).
+  Emissive meshes are labelled per material (only when all its objects share a group).
 
 ## Next steps
 
-1. **Blender polish.**
-   - Check the GUI viewport (it reads through the same `RenderBuffer::Map()` fix as final renders). Untested there:
-     whether editing a MoonRay node or the world re-syncs the material/dome (they rely on Blender dirtying the prim;
-     the override render settings are set before each sync).
-   - Bump has no effect: MoonRay has no height-to-normal map (`ND_heighttonormal`/`ND_bump` are stubs). Needs a new
-     NormalMap DSO that evaluates the bound height at offset shading states (scalar + ISPC).
-   - Translator approximations (the translator warns on the console): Add Shader is a 50/50 mix unless one side is
-     Emission; Sky Texture is a gradient (MoonRay has no sky model); Gabor is Perlin; Voronoi features other than
-     F1/F2/edge are F1; HSL is HSV; Light Path outputs are camera-ray constants; Bevel, Pointiness, Shader to RGB,
-     Holdout and Thin Film aren't supported; Camera/Window coordinates are world positions; Cycles' elliptical
-     fisheye on non-square images is circular; mirror ball, lens polynomial and central cylindrical panoramas render
-     perspective. Subsurface looks more saturated than Cycles' random walk; a Diffuse+Glossy mix is darker.
+1. **Blender polish** (done 2026-11-29: viewport, bump, spaces, translator gaps, images, previews, Cryptomatte,
+   light groups, XPU option, RDLA dump escaping, Windows render stats).
+   - Try the viewport by hand once (the GUI test drives it, a person hasn't).
+   - XPU is slower than vectorized (Blender cube 533 s vs 190 s, Cornell 70 s vs 35 s, husk 145 s vs 61 s; machine
+     was busy with another project). Profile on a quiet machine and a heavy scene: CPU-side ray/shade handlers grow a
+     lot in xpu mode (box: 29.5 s vs 2.5 s ray handler).
+   - Faint dark tile specks remain in the viewport after 20 s on a procedural world (not explained).
+   - Translator approximations left (warned on the console): Add Shader of two non-emissive shaders is a 50/50 mix;
+     Sky Texture other than Preetham is a gradient; Gabor is Perlin; Voronoi points differ from Cycles, 2D/4D are 3D,
+     Detail is ignored, Smooth F1 Color/Position use the nearest cell; Light Path outputs are constants except
+     ray-type -> Mix Shader -> Output (RaySwitchMaterial); Bevel, Pointiness, Shader to RGB, Holdout, Thin Film
+     unsupported; Color Ramp HSV/HSL interpolation runs in RGB; equidistant fisheye on non-square images is circular;
+     mirror ball, lens polynomial, central cylindrical render perspective; tangent normal maps assume non-mirrored
+     UVs; Vector Displacement in World space is sent as object space (needs a world->object transform). Subsurface
+     looks more saturated than Cycles' random walk; a Diffuse+Glossy mix is darker; Cycles' bump shadowing term is
+     not reproduced.
+   - Only one Cryptomatte type per render. `RndrRenderer.cc` declares three `pbr::CryptomatteBuffer` methods itself
+     (`Cryptomatte.h` isn't installed; `shortcut:` comment).
+   - Light groups don't reach instanced lights; emissive labels follow the material.
+   - An unlinked light added to existing light sets leaves their hash keys stale (duplicate sets only).
    - Motion blur isn't possible: Blender's Hydra export sends no motion samples.
-   - Generated images that were never saved don't export.
-   - Material previews are off (`bl_use_preview = False`).
-   - Cryptomatte and light-group passes aren't mapped.
-   - `HDMOONRAY_RDLA_OUTPUT` dumps write Windows paths with unescaped backslashes, so the `.rdla` doesn't re-read.
-   - Render stats print nonsense user/prep times on Windows (cosmetic).
+   - `build\core-xpu` and `install\core-xpu` are leftovers of the XPU port; safe to delete.
 2. **Maya 2026.** Maya is installed at `D:\Program Files\Maya2026`. MayaUSD is at
    `C:\Program Files\Autodesk\MayaUSD\Maya2026\0.34.5\mayausd`, with binaries only under `USD_0.25.5`. Headers have
    to come from OpenUSD v25.05 source, with `pxr.h` generated to match (namespace `pxrInternal_v0_25_5__pxrReserved__`,
@@ -205,9 +235,55 @@ How the extension gets around Blender's Hydra export (all render settings, from 
 4. **Core leftovers.**
    - The "Loading Scene File(s)" message prefixes absolute Windows paths with the cwd (cosmetic).
    - Unit tests are off.
-   - XPU/OptiX and Arras are not ported.
+   - Arras is not ported. XPU is (see Status).
 
 ## Gotchas learned the hard way
+
+- **XPU / CUDA (2026-11-29).**
+  - CUDA 12.8 + OptiX 8.0 headers (`tools\optix-8.0.0`, from the OptiX SDK). `CUDA_PATH` points at 13.4: presets
+    pass `CMAKE_CUDA_COMPILER`/`CUDAToolkit_ROOT` explicitly. With OptiX on, the installed `MoonrayConfig` needs CUDA
+    and OptiX, so `dcc\CMakePresets.json` passes them too.
+  - Changing `CMAKE_CUDA_COMPILER` on an existing cache makes CMake wipe the cache and drop preset values: delete
+    `CMakeCache.txt` and run `cmake --preset` again.
+  - cudart is static: no extra DLL; the driver supplies `nvcuda.dll`/`nvoptix.dll`. The PTX is found at
+    `<prefix>\shaders\OptixGPUPrograms.ptx` relative to `rendering_rt.dll` (`REZ_MOONRAY_ROOT` overrides). First run
+    after a driver change JITs it (cache in `%LOCALAPPDATA%\NVIDIA\OptixCache`).
+  - Upstream is OptiX 7.6: OptiX 8 needs `optixModuleCreate`, 3-arg `optixUtilAccumulateStackSizes`, no `debugLevel`
+    in link options, `denoiseAlpha` in `OptixDenoiserOptions`. Upstream reads `/sys/module/nvidia/version`, which
+    always forced the CPU fallback on Windows.
+  - husk takes the execution mode from a custom `executionMode` attribute on the RenderSettings prim.
+    `HDMOONRAY_INFO=1` shows MoonRay's info log (GPU line included) inside hosts.
+  - `moonray.exe -res N` is a divisor (2 = half size). XPU timing is very sensitive to CPU oversubscription.
+  - Full core builds at `-j 16` ran out of paging file with another project building; `-j 12` works.
+- **MoonRay core behaviour (2026-11-29).**
+  - Lights exist only through layer assignments (`Scene::updateLightList`): a scene with no geometry renders no
+    lights. The delegate adds a hidden placeholder assignment (`RenderDelegate::assignLightsPlaceholder`).
+  - MeshLights used to be built on the first frame only; fixed in `RenderContext::renderPrep`. Blender's Hydra doesn't
+    re-sync rprims after `MarkAllRprimsDirty` inside a light sync, so `Light.cc` adds unlinked lights to every light
+    set itself.
+  - Render space is the camera's full frame (`Scene::updateActiveCamera`: render2world = camera xform), rotation
+    included. `ND_normal`/`ND_position` with space "world" really are world space.
+  - `ND_normalmap` builds the bitangent as `cross(T, N)`; Cycles uses `cross(N, T)`: the translator flips green.
+  - RampMap holds at most 10 knots (`RAMP_MAX_POINTS`); longer ramps overflowed a stack array. `_ramp` splits them.
+  - Worley distance names are swapped: `'linear'` is squared, `'linear squared'` is Euclidean. Each vectorized
+    Worley sample takes ~864 KB of shading arena; ~20 per shade crashes `common_noise.dll`.
+  - ImageMap decodes sRGB only for 8-bit textures (`gamma: on` does nothing on an EXR).
+  - ISPC `isZero(Vec3f)` uses an absolute epsilon: footprint-sized vectors vanish at high resolutions.
+  - Offset shading states: copy `shading::Intersection`, `setP`/`setSt`, wrap in `State(&copy)`; ISPC:
+    `varying State s = state; s.mP = ...`.
+- **Blender 5.3 (2026-11-29).**
+  - Multilayer EXRs are multi-part (one part per pass); OIIO `ImageBuf(path)` reads only part 0.
+  - Vector Transform has a hidden `LightIndex` as `inputs[0]`: link sockets by name.
+  - World previews look down -X, so a Gradient world is black there in any renderer.
+  - `Image.pack()` on a generated image packs nothing: save it first. Bump's Distance defaults to 0.001.
+  - `ninja install` in `build\hd-blender` fails with "Permission denied" while any Blender has `install\blender` DLLs
+    loaded.
+  - GUI tests: `screen.screenshot_area` with `temp_override(window, area, region)`; set
+    `preferences.view.show_splash = False`.
+  - Objects and lights are `/scene/O_<evaluated object address %016X>`; meshes `/scene/O_<addr>/SM_<n>`.
+- **Symlink accident, second find.** `mcrt_denoise` and `moonshine_usd` had committed copies of their
+  `include/<name>` junction targets (commit `276591d` in mcrt_denoise). Both are symlinks in the index again
+  (skip-worktree + `info/exclude`). Check with: upstream root commit's mode-120000 paths vs `git ls-tree HEAD`.
 
 - **Blender 5.3 Hydra quirks (found 2026-11-17).**
   - The camera f-stop arrives multiplied by 100; `camera.py` sends the real one as `moonray:camera:dof_aperture`.
