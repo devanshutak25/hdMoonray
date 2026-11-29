@@ -13,7 +13,7 @@ delegate (hdMoonray), built against that app's own USD, plus thin app integratio
 | Piece | State |
 |---|---|
 | MoonRay core (scene_rdl2, moonray, moonshine, mcrt_denoise) | Builds with MSVC 2022, renders all `testdata/*.rdla`, clean exit |
-| XPU (OptiX 8.0, CUDA 12.8) | Built into `win-core`. `-exec_mode xpu` uses the GPU in `moonray.exe`, Blender and husk, images match vectorized, clean exit, falls back to vectorized without a GPU. **Slower than vectorized** so far (2-3x in Blender/husk, measured on a busy machine); not investigated |
+| XPU (OptiX 8.0, CUDA 12.8) | Built into `win-core`. `-exec_mode xpu` uses the GPU in `moonray.exe`, Blender and husk, images match vectorized, clean exit, falls back to vectorized without a GPU. 1.4-1.55x faster than vectorized at 4 threads after the 2026-11-30 fixes; 32 threads and Blender/husk not re-measured (see Next steps) |
 | hdMoonray for Houdini 22 (USD 26.05) | Built and installed in `install/houdini`. Headless verified: Solaris lists "Moonray", USD Render ROP -> husk -> MoonRay works, clean exit |
 | Houdini GUI viewport / IPR | **Not verified.** Needs a manual test in the Houdini GUI (see "Try it") |
 | hdMoonray for Blender 5.3 (USD 26.08) | Built and installed in `install/blender`, extension linked into the user's 5.3 profile (enable it in Preferences). Headless verified against Cycles: lights, HDRI/procedural/native worlds, cameras (DOF + bokeh, shift, ortho, equirect, fisheye), Blender shader nodes through the extension's own translator, MoonRay native shader nodes, render settings, passes and AOVs (`tests/blender_*.py`) |
@@ -202,9 +202,25 @@ How the extension gets around Blender's Hydra export (all render settings, from 
 1. **Blender polish** (done 2026-11-29: viewport, bump, spaces, translator gaps, images, previews, Cryptomatte,
    light groups, XPU option, RDLA dump escaping, Windows render stats).
    - Try the viewport by hand once (the GUI test drives it, a person hasn't).
-   - XPU is slower than vectorized (Blender cube 533 s vs 190 s, Cornell 70 s vs 35 s, husk 145 s vs 61 s; machine
-     was busy with another project). Profile on a quiet machine and a heavy scene: CPU-side ray/shade handlers grow a
-     lot in xpu mode (box: 29.5 s vs 2.5 s ray handler).
+   - **XPU speed (2026-11-30).** The GPU isn't the bottleneck (OptiX launch ~38 us per 16k rays, mostly idle).
+     XPU lost at 32 threads because CPU stages run on huge per-thread batches (16k rays / 32k occlusion rays) and
+     spill caches; at 4 threads it already won. Fixed: pinned ray/param staging (WDDM made pageable async copies
+     synchronous), 1024-ray chunked post-intersect routing, dead RayState copy removed. Now at `-res 4 -threads 4`:
+     box 17.4 s vs 25.5 s vectorized, curves 27.2 vs 42.2, sphere2 24.0 vs 34.4, multi-level-instances 26.0 vs 37.8
+     (xpu 1.43-1.55x faster); images match within noise. Before the fixes at 32 threads (box `-res 2`): xpu
+     35-37 s vs vectorized 23 s.
+     **Deferred heavy tests** (user asked to keep load low; run when the machine is free), scripts in
+     `build\agent_xpuperf\`:
+     - `& D:\hdMoonray\build\agent_xpuperf\run.ps1 -Scene box -Mode xpu -Res 2 -Tag t32_after` and the same with
+       `-Mode vectorized`, twice each (32 threads); then `-Res 1`; optionally curves and sphere2 at `-Res 2`.
+     - Blender: `blender.exe -b --factory-startup --python D:\hdMoonray\tests\blender_lightgroups.py --
+       D:\hdMoonray\install\blender\addon D:\hdMoonray\build\agent_xpuperf\bl_xpu.exr xpu`, then `bl_vec.exr
+       vectorized`. husk: the HANDOFF husk command with `executionMode` xpu vs vectorized.
+     - No hd-blender/hd-houdini rebuild needed (no installed header or ABI change).
+     Next ideas if 32 threads still loses, by expected gain: aggregate GPU submissions across threads into one
+     launch (root cause); scale queue sizes with thread count (4k/8k gave 36.6 -> 33.9 s before the fixes); chunk
+     occlusion post-processing in `computeXPUOcclusionQueriesOnGPU`; try `cudaDeviceScheduleBlockingSync`/`Yield`
+     (sync spins by default); double-buffered async launches.
    - Faint dark tile specks remain in the viewport after 20 s on a procedural world (not explained).
    - Translator approximations left (warned on the console): Add Shader of two non-emissive shaders is a 50/50 mix;
      Sky Texture other than Preetham is a gradient; Gabor is Perlin; Voronoi points differ from Cycles, 2D/4D are 3D,
@@ -253,7 +269,13 @@ How the extension gets around Blender's Hydra export (all render settings, from 
     always forced the CPU fallback on Windows.
   - husk takes the execution mode from a custom `executionMode` attribute on the RenderSettings prim.
     `HDMOONRAY_INFO=1` shows MoonRay's info log (GPU line included) inside hosts.
-  - `moonray.exe -res N` is a divisor (2 = half size). XPU timing is very sensitive to CPU oversubscription.
+  - `moonray.exe -res N` is a divisor (2 = half size). XPU timing is very sensitive to CPU oversubscription and to
+    `-threads` (vary it to separate GPU cost from CPU cache pressure). In XPU mode heat-map ticks cover only the GPU
+    intersection.
+  - `oiiotool --diff` passes almost anything at default tolerance: add `--fail 1e-6 --warn 1e-6` to see RMS. The
+    vectorized-vs-vectorized noise floor at `-res 4` is ~0.0009 RMS.
+  - Nsight Systems: `C:\Program Files\NVIDIA Corporation\Nsight Systems 2026.3.2\target-windows-x64\nsys.exe`;
+    on Windows use `--trace=cuda --sample=none` (`osrt` is rejected).
   - Full core builds at `-j 16` ran out of paging file with another project building; `-j 12` works.
 - **MoonRay core behaviour (2026-11-29).**
   - Lights exist only through layer assignments (`Scene::updateLightList`): a scene with no geometry renders no
