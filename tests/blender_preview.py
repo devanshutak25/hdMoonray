@@ -41,7 +41,7 @@ emit, nt, bsdf = principled('Emission', **{'Emission Color': (0.2, 0.5, 1.0, 1),
 toon = bpy.data.materials.new('MoonRayToon')  # a MoonRay node
 nt = toon.node_tree
 nt.nodes.remove(nt.nodes['Principled BSDF'])
-node = nt.nodes.new('MoonRayDwaToonMaterial')
+node = nt.nodes.new('MoonRay_DwaToonMaterial')
 nt.links.new(node.outputs[0], nt.nodes['Material Output'].inputs['Surface'])
 # A procedural world (a MoonRay MeshLight dome) and a constant one (an EnvLight). Not a Gradient texture: the preview
 # camera looks down -X, where it is 0 (black in Cycles too).

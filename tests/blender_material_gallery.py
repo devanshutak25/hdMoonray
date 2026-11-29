@@ -28,18 +28,14 @@ used = set()
 
 
 def mr(nt, cls, x=0, y=0, **values):
-    """A MoonRay node: values go to sockets (by MoonRay attribute name) or node properties."""
-    n = nt.nodes.new('MoonRay' + cls)
+    """A MoonRay node: values go to its sockets by MoonRay attribute name (enums by MoonRay key)."""
+    n = nt.nodes.new('MoonRay_' + cls)
     n.location = (x, y)
     used.add(cls)
     s = n.sockets()
     for k, v in values.items():
-        if k in s:
-            n_comp = len(s[k].default_value) if hasattr(s[k].default_value, '__len__') else 0
-            s[k].default_value = (*v, 1.0)[:n_comp] if isinstance(v, tuple) else v
-        else:
-            assert hasattr(n, 'mr_' + k), f"{cls} has no attribute {k}"
-            setattr(n, 'mr_' + k, v)
+        assert k in s, f"{cls} has no attribute {k}"
+        mrnodes._assign(s[k], n.ATTRS_BY_NAME[k], v)
     return n
 
 

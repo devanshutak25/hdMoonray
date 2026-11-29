@@ -45,13 +45,35 @@ KINDS = {"DwaBaseLayerable": "material", "DwaBaseHairLayerable": "material", "Ma
 SOCKET_INTERFACES = {"DwaBaseLayerable": "material", "DwaBaseHairLayerable": "material", "DwaBase": "material",
                      "Material": "material", "Volume": "volume", "Map": "map", "NormalMap": "normal",
                      "Displacement": "displacement"}
-VALUE_TYPES = {"Bool", "Int", "Float", "Rgb", "Rgba", "Vec2f", "Vec3f", "Vec4f", "String", "FloatVector", "IntVector",
-               "RgbVector", "Vec2fVector", "Vec3fVector", "StringVector"}
+# Vec3d goes to hdMoonray as a GfVec3f, which ValueConverter accepts for Vec3d attributes.
+VALUE_TYPES = {"Bool", "Int", "Float", "Rgb", "Rgba", "Vec2f", "Vec3f", "Vec3d", "Vec4f", "String", "FloatVector",
+               "IntVector", "RgbVector", "Vec2fVector", "Vec3fVector", "StringVector"}
 
 
 def _enable_if(meta):
     # MoonRay writes this as a Python repr: "OrderedDict({'show_diffuse': 'true'})"
     return dict(re.findall(r"'([^']+)': '([^']*)'", meta.get("enable if", "")))
+
+
+DISABLE_TERM = re.compile(r"(\w+)\s*(==|!=|<)?\s*('[^']*'|[^\s'}]+)")
+
+
+def _disable_when(meta, where):
+    """MoonRay's "disable when" as [[[attr, op, value], ...], ...]: the input is disabled when every term of any
+    clause holds. "{ a == 0 b != 'x' } { c 1 }": clauses in braces, terms ANDed (also with &&), no operator means ==."""
+    clauses = []
+    for body in re.findall(r"\{([^}]*)\}", meta.get("disable when", "")):
+        body = body.replace("&&", " ")
+        terms = [[m[0], m[1] or "==", m[2].strip("'")] for m in DISABLE_TERM.findall(body)]
+        if terms and not DISABLE_TERM.sub("", body).strip():
+            clauses.append(terms)
+        else:
+            print(f"{where}: can't read disable when {{{body}}}")
+    return clauses
+
+
+def _number(s):
+    return float(str(s).rstrip("fF"))
 
 
 def shader_nodes(classes):
@@ -61,7 +83,15 @@ def shader_nodes(classes):
         if not kind or name.startswith(("ND_", "Test")):
             continue
         groups = (c.get("grouping") or {}).get("groups", {})
-        group_of = {a: g for g, attrs in groups.items() for a in attrs}
+        # A group can list a structure (iridescence_ramp): its members name it in their structure_name.
+        members = {}
+        for n, a in (c["attributes"] or {}).items():
+            members.setdefault(a.get("metadata", {}).get("structure_name"), []).append(n)
+        group_of = {}
+        for g, names in groups.items():
+            for a in names:
+                for n in [a] if a in (c["attributes"] or {}) else members.get(a, []):
+                    group_of.setdefault(n, g)
         attrs = []
         for n, a in sorted((c["attributes"] or {}).items(), key=lambda kv: kv[1]["order"]):
             t, meta = a["attrType"], a.get("metadata", {})
@@ -83,6 +113,11 @@ def shader_nodes(classes):
                     e[k] = sorted(a["enum"].items(), key=lambda kv: kv[1]) if k == "enum" else True
             if _enable_if(meta):
                 e["enable_if"] = _enable_if(meta)
+            if disable := _disable_when(meta, f"{name}.{n}"):
+                e["disable_when"] = disable
+            for k in ("min", "max"):
+                if k in meta and t in ("Float", "Int"):
+                    e[k] = _number(meta[k])
             attrs.append(e)
         out.append({"class": name, "kind": kind, "attrs": attrs})
     return out

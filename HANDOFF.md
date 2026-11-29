@@ -155,11 +155,25 @@ Start Blender and turn on "MoonRay" under Preferences > Add-ons. Then pick "Moon
   MoonRay's class metadata into `shader_nodes.json` by `scripts\gen_blender_settings.py`. The menu is split like
   Blender's (Surface, Hair, Layering / Input, Texture, Color, Vector, Converter, Utilities / Normal, Displacement,
   Volume, World / Legacy for classes with a newer `_vN`); `CATEGORIES` in `nodes.py` maps class-name prefixes.
-  Nodes fold MoonRay's attribute groups into collapsible sections (show_* switches sit in the header); a closed
-  section hides its unlinked inputs. Toggles hide the inputs MoonRay ignores ("enable if" metadata, which names enum
-  values by key or number); the sidebar (N) shows every property, arrays included. Custom Python nodes can't use
-  Blender's socket panels: layout panels are refused in node bodies, and `ShaderNodeCustomGroup` interface panels
-  need a dummy inner tree, lose `socket.enabled` on reload and have no menu sockets in shader trees.
+  Since 2026-11-30 each node is a `ShaderNodeCustomGroup` (`MoonRay_<class>`) over a generated hidden tree
+  `.MoonRay <class>`: every attribute is a socket inside a native panel per MoonRay group (like Principled BSDF),
+  show_* switches are panel toggles, enums are menu sockets (inner Menu Switch), arrays are string sockets. Inputs
+  MoonRay ignores ("enable if" and "disable when" metadata) are greyed by Blender's socket usage inference: inner
+  Switch / Index Switch / Compare nodes route every input into a Combine Bundle on a hidden "Usage" output. The
+  tree's version is `TREE_VERSION` + a CRC of the class JSON; outdated trees and old `MoonRay<class>` nodes are
+  migrated on load (`load_post`, values/links/open panels kept; "Update MoonRay Nodes" operator for appended ones).
+  Labels use proper casing (AOVs, SSS, GGX), numbered names ("Material 5"), MoonRay min/max as socket limits, and
+  the ungrouped Dwa AOV/Cryptomatte inputs sit in a trailing "AOVs" section. `tests\blender_node_layout.py` checks
+  all 113 classes. Metadata audit tools: `build\agent_audit\audit.py`, `assemble.py`.
+  - Plain Python nodes can't put sockets in panels (sockets always draw after `draw_buttons`; `layout.panel()` is
+    refused in node bodies). Shader trees in 5.3 do support panels, panel toggles, menu sockets, Menu/Index Switch
+    and bundles. `socket.enabled` on group nodes is lost on reload: use usage inference. An unconnected group input
+    counts as unused (greyed), so every input must reach a group output.
+  - Scripts set values with `node.sockets()[attr].default_value` (enums by display name; `nodes._assign` takes
+    MoonRay keys); the `mr_*` properties are gone. Menu sockets have no items until a node uses the tree.
+  - Bump `TREE_VERSION` when changing `_build_tree`. Mat4d attributes and object/camera references are not exposed.
+  - Limits: unused inputs grey out (not hidden); long labels on colour/menu rows still truncate (sidebar shows them);
+    Tab into the generated tree is possible and edits are lost; old nodes in linked libraries aren't migrated.
 - Light properties use the add-on's own panel.
 - Done 2026-11-17: the extension is linked into the user's Blender 5.3 profile (junction), but not yet enabled there.
   Because it's a junction, `ninja install` in `build\hd-blender` updates the extension in place. Like the Houdini

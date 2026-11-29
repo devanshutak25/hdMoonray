@@ -96,9 +96,9 @@ obj_with(m)
 m = bpy.data.materials.new("MoonRayNative")
 nt = m.node_tree
 nt.nodes.remove(nt.nodes['Principled BSDF'])
-base, nmap = nt.nodes.new('MoonRayDwaBaseMaterial'), nt.nodes.new('MoonRayNoiseMap_v2')
-metal, dmix = nt.nodes.new('MoonRayDwaMetalMaterial'), nt.nodes.new('MoonRayDwaMixMaterial')
-nmap.mr_color = True
+base, nmap = nt.nodes.new('MoonRay_DwaBaseMaterial'), nt.nodes.new('MoonRay_NoiseMap_v2')
+metal, dmix = nt.nodes.new('MoonRay_DwaMetalMaterial'), nt.nodes.new('MoonRay_DwaMixMaterial')
+nmap.sockets()['color'].default_value = True
 nt.links.new(nmap.outputs[0], base.sockets()['albedo'])
 nt.links.new(base.outputs[0], dmix.sockets()['material0'])
 nt.links.new(metal.outputs[0], dmix.sockets()['material1'])

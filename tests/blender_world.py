@@ -91,9 +91,9 @@ def sky():
 
 def native():
     w, nodes, links, bg = world("Native")
-    env = nodes.new('MoonRayEnvLight')
-    env.mr_texture = str(out_dir / "world_test.exr")
-    env.mr_intensity = 0.5
+    env = nodes.new('MoonRay_EnvLight')
+    env.sockets()['texture'].default_value = str(out_dir / "world_test.exr")
+    env.sockets()['intensity'].default_value = 0.5
     links.new(env.outputs[0], nodes['World Output'].inputs['Surface'])
 
 

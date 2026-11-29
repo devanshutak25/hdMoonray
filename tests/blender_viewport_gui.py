@@ -105,14 +105,14 @@ def moonray_node_material():
     for n in list(nt.nodes):
         if n.bl_idname != 'ShaderNodeOutputMaterial':
             nt.nodes.remove(n)
-    dwa = nt.nodes.new('MoonRayDwaBaseMaterial')
+    dwa = nt.nodes.new('MoonRay_DwaBaseMaterial')
     dwa.sockets()['albedo'].default_value = (0.02, 0.8, 0.02, 1)
     nt.links.new(dwa.outputs[0], nt.nodes['Material Output'].inputs['Surface'])
     cube.material_slots[0].material = m
 
 
 def moonray_node_edit():
-    dwa = next(n for n in bpy.data.materials['MRNative'].node_tree.nodes if n.bl_idname == 'MoonRayDwaBaseMaterial')
+    dwa = next(n for n in bpy.data.materials['MRNative'].node_tree.nodes if n.bl_idname == 'MoonRay_DwaBaseMaterial')
     dwa.sockets()['albedo'].default_value = (0.02, 0.02, 0.8, 1)
 
 
