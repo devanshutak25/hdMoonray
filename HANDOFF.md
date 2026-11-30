@@ -64,6 +64,8 @@ vcpkg install --triplet x64-windows --overlay-triplets=D:\hdMoonray\triplets --o
 # After vcpkg renames a library, drop stale cached paths: cmake --preset win-core -U OpenVDB_LIBRARIES
 # After any change to the moonray_dcc_plugins content:
 python D:\hdMoonray\scripts\stage_houdini.py
+# Tester zips (self-contained Blender extension + Houdini package) into build\dist, from an env.ps1 shell:
+python D:\hdMoonray\scripts\package.py
 ```
 
 A full rebuild from a clean machine is in `PLAN.md` ("Build and run"). vcpkg deps take about 40 minutes and

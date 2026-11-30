@@ -15,15 +15,18 @@ DELEGATE_ID = 'HdMoonrayRendererPlugin'
 
 def _setup_runtime():
     # paths.json is written by the CMake install (dcc/blender/paths.json.in) with this build's absolute paths.
-    paths = json.loads((Path(__file__).parent / 'paths.json').read_text())
+    # scripts/package.py writes relative paths instead, resolved against this folder.
+    here = Path(__file__).parent
+    paths = json.loads((here / 'paths.json').read_text())
+    absp = lambda p: str((here / p).resolve())
     # USD loads the delegate with LoadLibraryEx(LOAD_WITH_ALTERED_SEARCH_PATH), so its MoonRay/vcpkg dependencies
     # resolve through PATH.
-    os.environ['PATH'] = os.pathsep.join(paths['dll_dirs'] + [os.environ.get('PATH', '')])
-    os.environ.setdefault('RDL2_DSO_PATH', paths['rdl2_dso_path'])
-    os.environ.setdefault('MOONRAY_CLASS_PATH', paths['class_path'])
+    os.environ['PATH'] = os.pathsep.join([absp(p) for p in paths['dll_dirs']] + [os.environ.get('PATH', '')])
+    os.environ.setdefault('RDL2_DSO_PATH', absp(paths['rdl2_dso_path']))
+    os.environ.setdefault('MOONRAY_CLASS_PATH', absp(paths['class_path']))
 
     from pxr import Plug
-    Plug.Registry().RegisterPlugins([paths['plugin_dir']])
+    Plug.Registry().RegisterPlugins([absp(paths['plugin_dir'])])
 
 
 # MoonRay SceneVariables shown in the Render tab, grouped into panels. Generated from MoonRay's class metadata by
