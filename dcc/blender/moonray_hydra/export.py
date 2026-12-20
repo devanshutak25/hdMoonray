@@ -878,15 +878,26 @@ def uv_map(b, n, out):
     return b.uv()
 
 
+ACTIVE_COLOR = 'mr:active_color'  # primvar of the colour attribute marked for rendering
+
+
+def alpha_name(name):
+    return f'mr:alpha:{name}'
+
+
+# The primvars behind these nodes are sent by objects.py (wanted_attributes lists them).
 @translator('ShaderNodeAttribute', 'ShaderNodeVertexColor')
 def attribute(b, n, out):
-    name = n.attribute_name if n.bl_idname == 'ShaderNodeAttribute' else n.layer_name
-    if n.bl_idname == 'ShaderNodeAttribute' and n.attribute_type != 'GEOMETRY':
-        b.warn(f"Attribute '{name}' of type {n.attribute_type} isn't supported; using geometry attributes")
-    color = b.nd('geompropvalue', C3, geomprop=name or 'Col', default=(0.0, 0.0, 0.0))
+    if n.bl_idname == 'ShaderNodeVertexColor':
+        name = n.layer_name or ACTIVE_COLOR
+    else:
+        name = {'GEOMETRY': '', 'VIEW_LAYER': 'layer:'}.get(n.attribute_type, 'object:') + n.attribute_name
+        if n.attribute_type == 'INSTANCER':
+            b.warn(f"Attribute '{n.attribute_name}' of type INSTANCER reads the object, not its instancer")
     k = out.identifier
     if k == 'Alpha':
-        return b.f(1.0)
+        return b.nd('geompropvalue', FLOAT, geomprop=alpha_name(name), default=1.0)
+    color = b.nd('geompropvalue', C3, geomprop=name, default=(0.0, 0.0, 0.0))
     if k == 'Fac':
         return b.cast(color, FLOAT)
     return b.cast(color, V3) if k == 'Vector' else color
@@ -922,8 +933,13 @@ def object_info(b, n, out):
     if k == 'Random':
         return b.nd('randomfloat', FLOAT, **{'in': b.dot(origin, V(V3, (12.9898, 78.233, 37.719)))})
     if k == 'Color':
-        return V(C3, b.object_color if hasattr(b, 'object_color') else (1.0, 1.0, 1.0))
-    return b.f(1.0 if k == 'Alpha' else 0.0)
+        return b.nd('geompropvalue', C3, geomprop='object:color', default=(1.0, 1.0, 1.0))
+    if k == 'Alpha':
+        return b.nd('geompropvalue', FLOAT, geomprop=alpha_name('object:color'), default=1.0)
+    if k == 'Object Index':
+        return b.nd('geompropvalue', FLOAT, geomprop='object:pass_index', default=0.0)
+    b.warn(f"Object Info '{k}' isn't supported")
+    return b.f(0.0)
 
 
 @translator('ShaderNodeFresnel')
@@ -2049,12 +2065,13 @@ def material_settings(depsgraph, sent):
     """Render settings for every material in the depsgraph. `sent` holds the keys sent before, so that a
     material that no longer needs an override gets "" (Hydra keeps settings it was given)."""
     result = {}
+    override = depsgraph.view_layer.material_override  # every surface shows this material (clay renders)
     for idb in depsgraph.ids:
         if isinstance(idb, bpy.types.Material):
             # Blender's Hydra export names material prims after the evaluated ID's address.
             path = f'/scene/M_{idb.as_pointer():016X}'
             try:
-                result[f'moonray:material:{path}'] = material_network(idb, path, depsgraph)
+                result[f'moonray:material:{path}'] = material_network(override or idb, path, depsgraph)
             except Exception as e:  # never lose the render over one material: fall back to Blender's export
                 print(f"MoonRay: material '{idb.name}' couldn't be translated ({e!r}); using Blender's export")
                 result[f'moonray:material:{path}'] = ""

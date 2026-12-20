@@ -1,6 +1,6 @@
 # Handoff: MoonRay DCC plugins on Windows
 
-Last session: 2026-11-29. Read this first, then `PLAN.md` (phases, risks, build commands).
+Last session: 2026-12-20 (Blender feature parity with hcycles). Read this first, then `PLAN.md` (phases, risks, build commands).
 
 ## Goal
 
@@ -114,6 +114,7 @@ Parity tests against Cycles (all take `-- D:\hdMoonray\install\blender\addon <ou
 | `blender_spaces.py` | world/object/render-space vectors (normals, normal maps, Incoming, Reflection, Fresnel) from a rotated camera, per pixel vs Cycles |
 | `blender_translator_gaps.py` | Camera/Window coords, Camera Data, Vector Transform, HSL, Voronoi features, Add Shader, Light Path switch, Preetham sky, fisheye fov, generated/packed images |
 | `blender_cryptomatte.py`, `blender_lightgroups.py` | Cryptomatte (object/material/asset; compositor matte) and light groups (sum to Combined); lightgroups takes an optional exec mode 3rd arg |
+| `blender_objects.py` | ray visibility, light/shadow linking, attributes, subdivision, motion blur (object, deform, camera), light filters, denoising, deep EXR, RDLA, material override, baking, curves, instances, on pixels (17 tests, ~1 min). Optional test names after `<out_dir>` |
 | `blender_preview.py` | material and world previews (black world fails) |
 | `blender_viewport_gui.py` | **opens a Blender window**: viewport checks by screenshot. Optional args: step names, `pre:<step>`. Prints `MOONRAY_GUI_OK n/n` |
 
@@ -176,7 +177,9 @@ Start Blender and turn on "MoonRay" under Preferences > Add-ons. Then pick "Moon
   - Bump `TREE_VERSION` when changing `_build_tree`. Mat4d attributes and object/camera references are not exposed.
   - Limits: unused inputs grey out (not hidden); long labels on colour/menu rows still truncate (sidebar shows them);
     Tab into the generated tree is possible and edits are lost; old nodes in linked libraries aren't migrated.
-- Light properties use the add-on's own panel.
+- Light properties use the add-on's own panel: spread, two-sided, texture, shadow distances, light filters.
+- 2026-12-20, after hcycles (`D:\hdCycles`); the full comparison is in `dcc/blender/README.md`. New files:
+  `objects.py` (per-object/light data, motion), `bake.py`, `panels.py` (their UI).
 - Done 2026-11-17: the extension is linked into the user's Blender 5.3 profile (junction), but not yet enabled there.
   Because it's a junction, `ninja install` in `build\hd-blender` updates the extension in place. Like the Houdini
   package, it loads DLLs from `D:\hdMoonray\install`, `build` and `tools`, so it isn't redistributable yet.
@@ -212,6 +215,18 @@ How the extension gets around Blender's Hydra export (all render settings, from 
 - **Light groups**: `Combined_<name>` passes with `lpe:C.*[<L.'g'><O.'g'>]`; labels go as
   `moonray:light:/scene/O_<addr>` `{"params":{"label":g}}` (applies to every light now, not only the dome).
   Emissive meshes are labelled per material (only when all its objects share a group).
+- **Objects** (`objects.py`, `GeometryMixin.cc`): `moonray:object:/scene/O_<addr>` JSON (and `.../SM_<n>` per submesh,
+  `/scene/Instancer/O_<addr>` for instanced sources) with `params`, `arrays` (raw files), `primvars`, `xform1`,
+  `categories`. `submeshes()` reproduces the vertex order of Blender's `io/usd/hydra/mesh.cc`: **recheck it when
+  Blender changes** (`attributes_per_material` and `motion_deform` catch a mismatch).
+- **Changed settings without a dirty prim**: `RenderDelegate::applyHostOverrides()` runs in every `_Execute` and
+  re-applies the JSON that changed. A property that *replaces* Hydra data (subdivision) tags the mesh instead, so that
+  Blender sends the original again.
+- **Light linking**: `lightLink`/`shadowLink` in the light's JSON name a category; objects list theirs. Light sets are
+  cached by a hash of their contents, so a changed link drops the cache and relinks every geometry.
+- **Motion blur** (final renders): the engine moves the depsgraph to shutter close (`RenderEngine.frame_set`), records
+  transforms and points, then renders at shutter open. Shading is therefore evaluated at shutter open, not mid-frame.
+- **Denoising**: `moonray:denoise` in `RndrRenderer.cc` (`mcrt_denoise`, OIDN or OptiX), with albedo and normal guides.
 
 ## Next steps
 
@@ -249,9 +264,10 @@ How the extension gets around Blender's Hydra export (all render settings, from 
      not reproduced.
    - Only one Cryptomatte type per render. `RndrRenderer.cc` declares three `pbr::CryptomatteBuffer` methods itself
      (`Cryptomatte.h` isn't installed; `shortcut:` comment).
-   - Light groups don't reach instanced lights; emissive labels follow the material.
+   - Emissive light group labels follow the material.
    - An unlinked light added to existing light sets leaves their hash keys stale (duplicate sets only).
-   - Motion blur isn't possible: Blender's Hydra export sends no motion samples.
+   - No motion blur for instances, particle hair, volumes or the viewport; no shadow catcher or holdout (MoonRay has
+     neither); see `dcc/blender/README.md`.
    - `build\core-xpu` and `install\core-xpu` are leftovers of the XPU port; safe to delete.
 2. **Maya 2026.** Maya is installed at `D:\Program Files\Maya2026`. MayaUSD is at
    `C:\Program Files\Autodesk\MayaUSD\Maya2026\0.34.5\mayausd`, with binaries only under `USD_0.25.5`. Headers have
@@ -271,6 +287,15 @@ How the extension gets around Blender's Hydra export (all render settings, from 
 
 ## Gotchas learned the hard way
 
+- **Found 2026-12-20.**
+  - `OrthographicCamera` turned ray directions like points, which broke camera motion blur; `BakeCamera` read an
+    uninitialized texture handle (both fixed in moonray). `CookieLightFilter_v2` gives NaN in vectorized mode with a
+    blur of exactly 0 (the addon sends at least 1e-4), and, like lights, must read plain images, not `.tx`.
+  - A spot light with radius 0 (Blender's default) rendered black, like point lights did; fixed in `Light.cc`.
+  - `depsgraph.scene.camera` is the original object: use `evaluated_get`.
+  - Getting a writable scene object (`getSceneObject`, `createSceneObject`) stops the render: never every `_Execute`.
+  - `ninja -n install` in `build\core` lists ~1600 steps that always run (ISPC directories). To rebuild one library:
+    `ninja -j 4 rendering_pbr.dll`, then `cmake --install build\core\moonray\moonray\lib\rendering\pbr`.
 - **XPU / CUDA (2026-11-29).**
   - CUDA 12.8 + OptiX 8.0 headers (`tools\optix-8.0.0`, from the OptiX SDK). `CUDA_PATH` points at 13.4: presets
     pass `CMAKE_CUDA_COMPILER`/`CUDAToolkit_ROOT` explicitly. With OptiX on, the installed `MoonrayConfig` needs CUDA

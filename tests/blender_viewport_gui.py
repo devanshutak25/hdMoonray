@@ -181,6 +181,62 @@ def light_energy():
     light.data.energy = 6000
 
 
+def link_light_excluding_cube():
+    c = bpy.data.collections.new('Receivers')
+    c.objects.link(cube)
+    c.collection_objects[0].light_linking.link_state = 'EXCLUDE'
+    light.light_linking.receiver_collection = c
+
+
+def unlink_light():
+    light.light_linking.receiver_collection = None
+
+
+def hide_cube_from_camera():
+    cube.visible_camera = not cube.visible_camera
+
+
+def subdivide_cube():
+    cube.moonray.subdivision = 'CATMULL_CLARK' if cube.moonray.subdivision == 'NONE' else 'NONE'
+
+
+def paint_cube():
+    """A colour attribute feeding the material: sent beside Blender's Hydra data."""
+    a = cube.data.color_attributes.new('Paint', 'FLOAT_COLOR', 'CORNER')
+    for d in a.data:
+        d.color = 0.9, 0.9, 0.02, 1
+    m = bpy.data.materials.new('Painted')
+    nt = m.node_tree
+    n = nt.nodes.new('ShaderNodeVertexColor')
+    n.layer_name = 'Paint'
+    nt.links.new(n.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Base Color'])
+    cube.material_slots[0].material = m
+
+
+def light_filter():
+    f = light.data.moonray.filters.add()
+    f.type, f.color = 'INTENSITY', (1, 0.05, 0.05)
+
+
+def light_filter_remove():
+    light.data.moonray.filters.clear()
+
+
+def denoise():
+    scene.moonray.viewport_denoise = True
+
+
+def object_color():
+    cube.moonray.ray_epsilon = 0.0
+    cube.color = 0.02, 0.02, 0.9, 1
+
+
+def use_object_color():
+    nt = cube.active_material.node_tree
+    n = nt.nodes.new('ShaderNodeObjectInfo')
+    nt.links.new(n.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Base Color'])
+
+
 # Each step: (name, edit, seconds to wait, check(before, after) -> (ok, info)).
 def expect_hue(channel):
     def f(before, after):
@@ -221,6 +277,19 @@ STEPS = [
     ('move_light', move_light, 5, expect_change()),
     ('light_energy', light_energy, 5, expect_brighter),
     ('move_camera', move_camera, 5, expect_change()),
+    ('paint_attribute', paint_cube, 6, expect_change()),
+    ('object_color_node', use_object_color, 5, expect_change()),
+    ('object_color_edit', object_color, 5, expect_hue(2)),
+    ('light_link', link_light_excluding_cube, 5, expect_change()),
+    ('light_unlink', unlink_light, 5, expect_change()),
+    ('hide_from_camera', hide_cube_from_camera, 5, expect_change()),
+    ('show_to_camera', hide_cube_from_camera, 5, expect_change()),
+    ('subdivide', subdivide_cube, 5, expect_change()),
+    ('unsubdivide', subdivide_cube, 5, expect_change()),
+    ('light_filter', light_filter, 5, lambda b, a: (a[..., 1].mean() < 0.9 * b[..., 1].mean() and abs(a[..., 0].mean() - b[..., 0].mean()) < 0.02, {'mean_before': stats(b)['mean'], 'mean_after': stats(a)['mean']})),
+    ('light_filter_remove', light_filter_remove, 5, expect_change()),
+    ('denoise', denoise, 5, lambda b, a: (stats(a)['noise'] <= stats(b)['noise'] * 1.05 and a.mean() > 0.5 * b.mean(),
+                                          {'noise': [stats(b)['noise'], stats(a)['noise']]})),
     ('render_setting', setting_shadows, 5, expect_change()),
 ]
 
@@ -269,6 +338,7 @@ def run():
             check(name, False, error='edit raised')
             continue
         redraw()
+        yield 0.2  # timers count from before a slow edit (generating a MoonRay node's tree takes seconds)
         yield wait
         path, a = shoot(f'{i:02d}_{name}')
         ok, info = test(last, a)

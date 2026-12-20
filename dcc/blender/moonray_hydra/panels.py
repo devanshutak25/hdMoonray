@@ -1,0 +1,288 @@
+# Panels and operators for objects, lights, denoising, motion blur, baking and extra files.
+import re
+
+import bpy
+from bpy.props import EnumProperty
+
+from . import bake, objects
+
+ENGINE_ID = 'HYDRA_MOONRAY'
+texture_reloads = 0  # raised by "Reload Textures"; hdMoonray reloads when it changes
+
+
+class Panel(bpy.types.Panel):
+    bl_space_type = 'PROPERTIES'
+    bl_region_type = 'WINDOW'
+    bl_context = 'render'
+    COMPAT_ENGINES = {ENGINE_ID}
+
+    @classmethod
+    def poll(cls, context):
+        return context.engine in cls.COMPAT_ENGINES
+
+    def setup(self):
+        layout = self.layout
+        layout.use_property_split = True
+        layout.use_property_decorate = False
+        return layout
+
+
+# --- render --------------------------------------------------------------------------------------------------
+
+class MOONRAY_OT_reload_textures(bpy.types.Operator):
+    bl_idname = 'moonray.reload_textures'
+    bl_label = "Reload Textures"
+    bl_description = "Read image files changed on disk again, in the viewport too"
+
+    def execute(self, context):
+        global texture_reloads
+        texture_reloads += 1
+        for image in bpy.data.images:
+            if image.source in {'FILE', 'SEQUENCE', 'TILED'} and not image.packed_file:
+                image.reload()
+        for material in bpy.data.materials:
+            material.update_tag()
+        return {'FINISHED'}
+
+
+class MOONRAY_RENDER_PT_denoising(Panel):
+    bl_label = "Denoising"
+    bl_options = {'DEFAULT_CLOSED'}
+    bl_order = 1
+
+    def draw(self, context):
+        layout, s = self.setup(), context.scene.moonray
+        col = layout.column(heading="Denoise")
+        col.prop(s, 'denoise')
+        col.prop(s, 'viewport_denoise')
+        sub = layout.column()
+        sub.active = s.denoise or s.viewport_denoise
+        sub.prop(s, 'denoiser')
+
+
+class MOONRAY_RENDER_PT_motion_blur(Panel):
+    bl_label = "Motion Blur"
+    bl_options = {'DEFAULT_CLOSED'}
+    bl_order = 40
+
+    def draw_header(self, context):
+        self.layout.prop(context.scene.render, 'use_motion_blur', text="")
+
+    def draw(self, context):
+        layout, r = self.setup(), context.scene.render
+        layout.active = r.use_motion_blur
+        layout.prop(r, 'motion_blur_position', text="Position")
+        layout.prop(r, 'motion_blur_shutter')
+
+
+class MOONRAY_RENDER_PT_bake(Panel):
+    bl_label = "Bake"
+    bl_options = {'DEFAULT_CLOSED'}
+    bl_order = 91
+
+    def draw(self, context):
+        layout, s = self.setup(), context.scene.moonray
+        layout.operator('moonray.bake', icon='RENDER_STILL')
+        layout.prop(s, 'bake_type')
+        layout.prop(s, 'bake_margin')
+
+
+class MOONRAY_RENDER_PT_files(Panel):
+    bl_label = "Extra Files"
+    bl_options = {'DEFAULT_CLOSED'}
+    bl_order = 92
+
+    def draw(self, context):
+        layout, s = self.setup(), context.scene.moonray
+        for toggle, path in (('use_deep', 'deep_path'), ('use_rdla', 'rdla_path')):
+            layout.prop(s, toggle)
+            sub = layout.column()
+            sub.active = getattr(s, toggle)
+            sub.prop(s, path, text="File")
+
+
+# --- view layer ----------------------------------------------------------------------------------------------
+
+# Ready-made AOVs: name, kind, expression or state variable.
+_LIGHTS = '[<L.>O]'
+AOV_PRESETS = {
+    'ALBEDO': ("Albedo", 'shader', 'albedo'), 'ROUGHNESS': ("Roughness", 'shader', 'roughness'),
+    'SHADING_NORMAL': ("Shading Normal", 'shader', 'normal'), 'EMISSION': ("Material Emission", 'shader', 'emission'),
+    'DIRECT': ("Direct Light", 'lpe', 'C<..>' + _LIGHTS), 'INDIRECT': ("Indirect Light", 'lpe', 'C<..>.+' + _LIGHTS),
+    'CAUSTICS': ("Caustics", 'lpe', 'C<RD><.[GS]>+' + _LIGHTS), 'MOTION': ("Motion Vector", 'state', 'motionvec'),
+    'WORLD_POSITION': ("World Position", 'state', 'Wp')}
+
+
+class MOONRAY_OT_aov_preset(bpy.types.Operator):
+    bl_idname = 'moonray.aov_preset'
+    bl_label = "Add AOV Preset"
+    bl_options = {'UNDO'}
+    preset: EnumProperty(name="Preset", items=[(k, v[0], v[2]) for k, v in AOV_PRESETS.items()])
+
+    def execute(self, context):
+        layer = context.view_layer
+        name, kind, value = AOV_PRESETS[self.preset]
+        aov = layer.moonray_aovs.add()
+        aov.name, aov.kind = name, kind
+        setattr(aov, 'state_variable' if kind == 'state' else 'expression', value)
+        layer.moonray_aov_index = len(layer.moonray_aovs) - 1
+        return {'FINISHED'}
+
+
+class MOONRAY_OT_lightgroup_per_light(bpy.types.Operator):
+    bl_idname = 'moonray.lightgroup_per_light'
+    bl_label = "Light Group per Light"
+    bl_description = "Give every light without a light group its own, named after it"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        layer, added = context.view_layer, 0
+        for ob in layer.objects:
+            if ob.type == 'LIGHT' and not ob.lightgroup:
+                name = re.sub(r'[^\w ]', '_', ob.name)  # "." separates layer, pass and channel names
+                if name not in layer.lightgroups:
+                    layer.lightgroups.add(name=name)
+                ob.lightgroup = name
+                added += 1
+        self.report({'INFO'}, f"{added} light(s) got a light group")
+        return {'FINISHED'}
+
+
+# --- lights --------------------------------------------------------------------------------------------------
+
+class _LightPanel(Panel):
+    bl_context = 'data'
+
+    @classmethod
+    def poll(cls, context):
+        return super().poll(context) and context.light
+
+
+class MOONRAY_LIGHT_PT_shadow(_LightPanel):
+    bl_label = "Shadow"
+
+    def draw_header(self, context):
+        self.layout.prop(context.light, 'use_shadow', text="")
+
+    def draw(self, context):
+        col, s = self.setup().column(), context.light.moonray
+        col.active = context.light.use_shadow
+        col.prop(s, 'min_shadow_distance')
+        col.prop(s, 'max_shadow_distance')
+        col.prop(s, 'ray_termination')
+
+
+class MOONRAY_UL_light_filters(bpy.types.UIList):
+    def draw_item(self, context, layout, data, item, icon, active_data, active_propname):
+        row = layout.row(align=True)
+        row.prop(item, 'enabled', text="")
+        row.prop(item, 'name', text="", emboss=False)
+        row.label(text=item.bl_rna.properties['type'].enum_items[item.type].name)
+
+
+class MOONRAY_OT_light_filter_add(bpy.types.Operator):
+    bl_idname = 'moonray.light_filter_add'
+    bl_label = "Add Light Filter"
+    bl_options = {'UNDO'}
+    type: EnumProperty(name="Type", items=objects.FILTER_TYPES)
+
+    @classmethod
+    def poll(cls, context):
+        return getattr(context, 'light', None) is not None
+
+    def execute(self, context):
+        s = context.light.moonray
+        f = s.filters.add()
+        f.type = self.type
+        f.name = f.bl_rna.properties['type'].enum_items[f.type].name
+        s.filter_index = len(s.filters) - 1
+        return {'FINISHED'}
+
+
+class MOONRAY_OT_light_filter_remove(bpy.types.Operator):
+    bl_idname = 'moonray.light_filter_remove'
+    bl_label = "Remove Light Filter"
+    bl_options = {'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return getattr(context, 'light', None) is not None and len(context.light.moonray.filters) > 0
+
+    def execute(self, context):
+        s = context.light.moonray
+        s.filters.remove(s.filter_index)
+        s.filter_index = max(0, min(s.filter_index, len(s.filters) - 1))
+        return {'FINISHED'}
+
+
+class MOONRAY_LIGHT_PT_filters(_LightPanel):
+    bl_label = "Light Filters"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        s, row = context.light.moonray, self.layout.row()
+        row.template_list('MOONRAY_UL_light_filters', "", s, 'filters', s, 'filter_index', rows=3)
+        col = row.column(align=True)
+        col.operator_menu_enum('moonray.light_filter_add', 'type', icon='ADD', text="")
+        col.operator('moonray.light_filter_remove', icon='REMOVE', text="")
+        if 0 <= s.filter_index < len(s.filters):
+            f, col = s.filters[s.filter_index], self.setup().column()
+            col.prop(f, 'type')
+            for field in objects.FILTER_FIELDS[f.type]:
+                if field == 'image':
+                    col.template_ID(f, 'image', open='image.open')
+                elif field != 'angle' or context.light.type != 'SPOT':
+                    col.prop(f, field)
+
+
+# --- objects -------------------------------------------------------------------------------------------------
+
+class MOONRAY_OBJECT_PT_visibility(Panel):
+    bl_label = "Ray Visibility"
+    bl_context = 'object'
+    bl_options = {'DEFAULT_CLOSED'}
+
+    @classmethod
+    def poll(cls, context):
+        ob = context.object
+        return super().poll(context) and ob and (ob.type in objects.GEOMETRY_TYPES or ob.type == 'LIGHT')
+
+    def draw(self, context):
+        col, ob = self.setup().column(), context.object
+        for name in ('camera', 'diffuse', 'glossy', 'transmission', 'volume_scatter', 'shadow'):
+            if ob.type != 'LIGHT' or name not in ('volume_scatter', 'shadow'):
+                # Its RNA icon would draw visible_camera as a button.
+                col.prop(ob, f'visible_{name}', text=name.replace('_', ' ').title(), icon='NONE', toggle=False)
+
+
+class MOONRAY_OBJECT_PT_geometry(Panel):
+    bl_label = "MoonRay Geometry"
+    bl_context = 'object'
+    bl_options = {'DEFAULT_CLOSED'}
+
+    @classmethod
+    def poll(cls, context):
+        return super().poll(context) and context.object and context.object.type in objects.GEOMETRY_TYPES
+
+    def draw(self, context):
+        col, ob = self.setup().column(), context.object
+        s = ob.moonray
+        if ob.type in objects.MESH_TYPES:
+            col.prop(s, 'subdivision')
+            sub = col.column()
+            sub.active = s.subdivision != 'NONE'
+            sub.prop(s, 'subdivision_resolution')
+            sub.prop(s, 'adaptive_error')
+        if ob.type == 'CURVES' or len(ob.particle_systems):
+            col.prop(s, 'curve_shape')
+            col.prop(s, 'curve_tessellation')
+        col.prop(s, 'ray_epsilon')
+        col.prop(s, 'shadow_ray_epsilon')
+        col.prop(s, 'motion_blur')
+
+
+CLASSES = (MOONRAY_OT_reload_textures, MOONRAY_RENDER_PT_denoising, MOONRAY_RENDER_PT_motion_blur,
+           bake.MOONRAY_OT_bake, MOONRAY_RENDER_PT_bake, MOONRAY_RENDER_PT_files, MOONRAY_OT_aov_preset,
+           MOONRAY_OT_lightgroup_per_light, MOONRAY_LIGHT_PT_shadow, MOONRAY_UL_light_filters,
+           MOONRAY_OT_light_filter_add, MOONRAY_OT_light_filter_remove, MOONRAY_LIGHT_PT_filters,
+           MOONRAY_OBJECT_PT_visibility, MOONRAY_OBJECT_PT_geometry)

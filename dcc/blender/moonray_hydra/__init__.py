@@ -6,9 +6,10 @@ import struct
 from pathlib import Path
 
 import bpy
-from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty
+from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
 
-from . import camera, export, nodes, world
+from . import bake, camera, export, nodes, objects, panels, world
+from .panels import Panel
 
 DELEGATE_ID = 'HdMoonrayRendererPlugin'
 
@@ -57,7 +58,30 @@ def _settings_annotations():
         ('auto', "Auto", "Vectorized where supported"), ('vectorized', "Vectorized", "SIMD (ISPC) integrator"),
         ('scalar', "Scalar", "Scalar integrator"),
         ('xpu', "XPU", "GPU (OptiX) ray intersection, vectorized CPU shading; falls back to vectorized without a GPU")])
+    ann['viewport_samples'] = IntProperty(
+        name="Viewport Pixel Samples", default=0, min=0, soft_max=64,
+        description="Square root of the samples per pixel in the viewport; 0 uses the render's sampling")
+    ann['denoise'] = BoolProperty(name="Render", description="Denoise the final image (Combined pass)")
+    ann['viewport_denoise'] = BoolProperty(name="Viewport", description="Denoise the viewport while it refines")
+    ann['denoiser'] = EnumProperty(name="Denoiser", default='oidn', items=[
+        ('oidn', "OpenImageDenoise", "Intel's denoiser, on the GPU or CPU"),
+        ('optix', "OptiX", "NVIDIA's denoiser; needs an NVIDIA GPU")])
+    ann['use_deep'] = BoolProperty(name="Deep EXR", description="Also write a deep EXR of the beauty in final renders")
+    ann['deep_path'] = StringProperty(name="Deep File", subtype='FILE_PATH', default='//deep_####.exr',
+                                      description="#### is the frame number")
+    ann['use_rdla'] = BoolProperty(name="Export RDLA",
+                                   description="Write the scene of each final render as a MoonRay scene file")
+    ann['rdla_path'] = StringProperty(name="RDLA File", subtype='FILE_PATH', default='//scene_####.rdla',
+                                      description="#### is the frame number")
+    ann['bake_type'] = EnumProperty(name="Bake Type", items=[(k, v[0], "") for k, v in bake.TYPES.items()])
+    ann['bake_margin'] = IntProperty(name="Margin", default=16, min=0, soft_max=64, subtype='PIXEL',
+                                     description="Extend the result past the UV islands")
     return ann
+
+
+def _frame_path(path, scene):
+    path = re.sub('#+', lambda m: f'{scene.frame_current:0{len(m.group())}d}', path)
+    return bpy.path.abspath(path).replace('\\', '/')
 
 
 MoonRaySettings = type('MoonRaySettings', (bpy.types.PropertyGroup,), {'__annotations__': _settings_annotations()})
@@ -88,11 +112,19 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
     # Blender calls get_render_settings() from these, after syncing the depsgraph; material networks need it.
     def update(self, data, depsgraph):
         self._depsgraph, self._context, self._world = depsgraph, None, None
+        self._updated, self._closed, self._camera_closed = None, {}, None
+        self._motion = None if self.is_preview or bake.active() else objects.shutter(depsgraph.scene)
+        self._frame = depsgraph.scene.frame_current_final
+        if self._motion:
+            objects.sample_motion(self, depsgraph, self._motion)
         super().update(data, depsgraph)
 
     def view_update(self, context, depsgraph):
         self._depsgraph, self._context = depsgraph, context
         self._world = _world_json(depsgraph)
+        # Objects whose geometry settings are out of date; all of them the first time.
+        self._updated = {u.id.original for u in depsgraph.updates if u.is_updated_geometry} \
+            if hasattr(self, '_updated') else None
         super().view_update(context, depsgraph)
 
     def get_render_settings(self, engine_type):
@@ -105,7 +137,19 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
                   for g in SCENE_VARIABLES for a in g['attrs']}
         if self.is_preview:  # cheap, whatever the scene asks for: ~1 s for a 128 px preview
             result.update({'moonray:sceneVariable:sampling_mode': 'uniform', 'moonray:sceneVariable:pixel_samples': 8})
+        viewport = engine_type == 'VIEWPORT'
+        if viewport and s.viewport_samples:
+            result.update({'moonray:sceneVariable:sampling_mode': 'uniform',
+                           'moonray:sceneVariable:pixel_samples': s.viewport_samples})
         result['executionMode'] = s.execution_mode
+        final = not viewport and not self.is_preview
+        result['moonray:denoise'] = s.denoiser if (s.viewport_denoise if viewport else final and s.denoise) else ''
+        result['moonray:denoiseProgressive'] = viewport
+        result['moonray:reloadTextures'] = panels.texture_reloads
+        files = final and not bake.active()
+        result['moonray:deepOutput'] = _frame_path(s.deep_path, scene) if files and s.use_deep else ''
+        if files and s.use_rdla:
+            result['rdlOutput'] = _frame_path(s.rdla_path, scene)
         # Shows the world (a dome light) as background, like Cycles; Film > Transparent hides it.
         result['moonray:sceneVariable:lights_visible_in_camera'] = not scene.render.film_transparent
         # ... and with alpha 1, as Cycles does (MoonRay leaves alpha 0 where the camera sees lights).
@@ -113,15 +157,20 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
         # Meters per Blender unit; MoonRay uses it for camera depth of field (mm focal length, f-stop).
         result['moonray:sceneVariable:scene_scale'] = scene.unit_settings.scale_length
         result.update(camera.camera_settings(scene, engine_type, getattr(self, '_context', None)))
+        motion, closed = getattr(self, '_motion', None), getattr(self, '_camera_closed', None)
+        result['moonray:motionSteps'] = f'{motion[0]} {motion[1]}' if motion else ''
+        result['moonray:camera:xform1'] = ' '.join(map(repr, closed)) if closed else ''
+        if motion:
+            result.update({'moonray:camera:mb_shutter_open': motion[0], 'moonray:camera:mb_shutter_close': motion[1]})
         if depsgraph is not None:
             if not hasattr(self, '_material_keys'):
                 self._material_keys = set()
             result.update(export.material_settings(depsgraph, self._material_keys))
             w = getattr(self, '_world', None)
             result['moonray:light:/scene/World'] = _world_json(depsgraph) if w is None else w
-            if not hasattr(self, '_light_keys'):
-                self._light_keys = set()
-            _lightgroup_labels(depsgraph, result, self._light_keys)
+            _lightgroup_labels(depsgraph, result)
+            result.update(objects.object_settings(self, depsgraph, getattr(self, '_updated', None)))
+            result.update(bake.camera_settings(depsgraph))
         if engine_type != 'VIEWPORT':
             if depsgraph is not None:
                 self._crypto_meta = _cryptomatte_settings(depsgraph, result)
@@ -138,7 +187,11 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
         return result
 
     def render(self, depsgraph):
-        super().render(depsgraph)
+        try:
+            super().render(depsgraph)
+        finally:
+            if self._motion:  # the depsgraph is at shutter open
+                objects.frame_set(self, self._frame)
         meta = getattr(self, '_crypto_meta', None)
         if meta:  # the compositor's Cryptomatte node finds layers and names through these
             result = self.get_result()
@@ -181,18 +234,15 @@ STATE_VARIABLES = {'P': 3, 'N': 3, 'Ng': 3, 'St': 2, 'dPds': 3, 'dPdt': 3, 'dSdx
 _CHANNEL_IDS = {1: ('X', 'VALUE'), 2: ('XY', 'VECTOR'), 3: ('RGB', 'COLOR')}
 
 
-def _lightgroup_labels(depsgraph, result, keys):
-    """Blender light groups become MoonRay labels, which light path expressions select: a light's "label" (through
-    hdMoonray's "moonray:light:<prim>" override), the world dome's, and the material label of emissive meshes. MoonRay
-    labels emission per material, so a material gets its objects' group only when they all share one."""
-    lights, mat_groups = {}, {}
+def _lightgroup_labels(depsgraph, result):
+    """Blender light groups become MoonRay labels, which light path expressions select: a light's "label"
+    (objects.py), the world dome's, and the material label of emissive meshes. MoonRay labels emission per material, so
+    a material gets its objects' group only when they all share one."""
+    mat_groups = {}
     for ob in depsgraph.objects:
         group = getattr(ob, 'lightgroup', '')
         if not group:
             continue
-        if ob.type == 'LIGHT':
-            # Blender's Hydra export names object prims after the evaluated object's address.
-            lights[f'moonray:light:/scene/O_{ob.as_pointer():016X}'] = json.dumps({'params': {'label': group}})
         for slot in getattr(ob, 'material_slots', ()):
             if slot.material:
                 mat_groups.setdefault(f'moonray:material:/scene/M_{slot.material.as_pointer():016X}', set()).add(group)
@@ -209,11 +259,6 @@ def _lightgroup_labels(depsgraph, result, keys):
         w = json.loads(w) if w else {}
         w.setdefault('params', {})['label'] = world_group
         result['moonray:light:/scene/World'] = json.dumps(w)
-    for key in keys - lights.keys():
-        result[key] = ''  # Hydra keeps settings: clear the labels of lights that left their group
-    keys.clear()
-    keys.update(lights)
-    result.update(lights)
 
 
 def _mmh3(name):
@@ -329,23 +374,6 @@ class MoonRayAOV(bpy.types.PropertyGroup):
     state_variable: EnumProperty(name="Variable", items=[(k, k, f"{v} channel(s)") for k, v in STATE_VARIABLES.items()])
 
 
-class Panel(bpy.types.Panel):
-    bl_space_type = 'PROPERTIES'
-    bl_region_type = 'WINDOW'
-    bl_context = 'render'
-    COMPAT_ENGINES = {MoonRayHydraRenderEngine.bl_idname}
-
-    @classmethod
-    def poll(cls, context):
-        return context.engine in cls.COMPAT_ENGINES
-
-    def setup(self):
-        layout = self.layout
-        layout.use_property_split = True
-        layout.use_property_decorate = False
-        return layout
-
-
 def _settings_panel(index, group):
     names = [a['name'] for a in group['attrs']]
 
@@ -371,7 +399,10 @@ class MOONRAY_RENDER_PT_performance(Panel):
     bl_order = 90  # before the built-in Color Management (100)
 
     def draw(self, context):
-        self.setup().prop(context.scene.moonray, 'execution_mode')
+        layout, s = self.setup(), context.scene.moonray
+        layout.prop(s, 'execution_mode')
+        layout.prop(s, 'viewport_samples')
+        layout.operator('moonray.reload_textures')
 
 
 class MOONRAY_RENDER_PT_film(Panel):
@@ -445,6 +476,7 @@ class MOONRAY_RENDER_PT_aovs(Panel):
         col = row.column(align=True)
         col.operator('moonray.aov_add', icon='ADD', text="")
         col.operator('moonray.aov_remove', icon='REMOVE', text="")
+        col.operator_menu_enum('moonray.aov_preset', 'preset', icon='PRESET', text="")
         if 0 <= layer.moonray_aov_index < len(layer.moonray_aovs):
             aov = layer.moonray_aovs[layer.moonray_aov_index]
             col = self.setup().column()
@@ -463,6 +495,7 @@ class MOONRAY_RENDER_PT_lightgroups(Panel):
         col = row.column(align=True)
         col.operator('scene.view_layer_add_lightgroup', icon='ADD', text="")
         col.operator('scene.view_layer_remove_lightgroup', icon='REMOVE', text="")
+        self.layout.operator('moonray.lightgroup_per_light')
 
 
 def _lightgroup_panel(context_name, data):
@@ -515,6 +548,11 @@ class MOONRAY_LIGHT_PT_light(Panel):
                 sub.prop(light, 'size_y', text="Y")
             else:
                 sub.prop(light, 'size')
+            if light.shape in {'SQUARE', 'RECTANGLE'}:
+                col.prop(light, 'spread')
+            col.prop(light.moonray, 'two_sided')
+        if light.type != 'SUN':
+            col.template_ID(light.moonray, 'texture', open='image.open', text="Texture")
 
 
 # Built-in panels: everything engine-agnostic ('BLENDER_RENDER'), minus what Hydra ignores or our own panels replace,
@@ -536,11 +574,13 @@ _classes = (MoonRaySettings, MoonRayAOV, MoonRayHydraRenderEngine,
             *(_settings_panel(i, g) for i, g in enumerate(SCENE_VARIABLES)),
             MOONRAY_RENDER_PT_film, MOONRAY_RENDER_PT_performance, MOONRAY_RENDER_PT_passes, MOONRAY_UL_aovs,
             MOONRAY_OT_aov_add, MOONRAY_OT_aov_remove, MOONRAY_RENDER_PT_aovs, MOONRAY_RENDER_PT_lightgroups,
-            _lightgroup_panel('object', 'object'), _lightgroup_panel('world', 'world'), MOONRAY_LIGHT_PT_light)
+            _lightgroup_panel('object', 'object'), _lightgroup_panel('world', 'world'), MOONRAY_LIGHT_PT_light,
+            *panels.CLASSES)
 
 
 def register():
     _setup_runtime()
+    objects.register()  # before the panels: they show its properties
     for c in _classes:
         bpy.utils.register_class(c)
     nodes.register()
@@ -560,3 +600,4 @@ def unregister():
     nodes.unregister()
     for c in reversed(_classes):
         bpy.utils.unregister_class(c)
+    objects.unregister()
