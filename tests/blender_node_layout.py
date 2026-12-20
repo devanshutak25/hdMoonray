@@ -53,7 +53,7 @@ def expected_usage(c, values):
 
 for c in nodes.NODE_CLASSES:
     shader = next(s for s in nodes.SHADERS if s['class'] == c.CLASS)
-    titles, section_of, toggles, open_default = nodes._sections(shader)
+    titles, section_of, toggles = nodes._sections(shader)
     try:
         n = nt.nodes.new(c.bl_idname)
     except Exception as e:
@@ -126,9 +126,11 @@ for c in nodes.NODE_CLASSES:
         if key in seen:
             fail(c.CLASS, f"two sockets named {item.name!r} in panel {key[0]!r}: {seen[key]}, {ids[item.identifier]}")
         seen[key] = ids[item.identifier]
-    for k, (state, ok) in enumerate(zip(n.panel_states, open_default)):
-        if state.is_collapsed == ok:
-            fail(c.CLASS, f"panel {titles[k]} collapsed {state.is_collapsed}")
+    for title, state in zip(titles, n.panel_states):
+        if not state.is_collapsed:
+            fail(c.CLASS, f"panel {title} starts open")
+    if c.ATTRS and -1 not in section_of.values():
+        fail(c.CLASS, "every input is in a closed panel")
     if n.outputs[0].bl_idname != nodes.OUTPUTS[c.KIND][0] or not n.outputs[1].hide:
         fail(c.CLASS, "outputs")
     # Usage inference in four states: defaults, bools flipped, enums at their last item, numbers at 0
@@ -174,7 +176,7 @@ spec = [k for k in s if section(toon, k) == 'Specular' and k != 'show_specular']
 nodes._assign(s['show_specular'], toon.ATTRS_BY_NAME['show_specular'], False)
 off = [k for k in spec if s[k].is_inactive]
 check(len(off) >= len(spec) - 1, f"DwaToon show_specular off greys {len(off)} of {len(spec)} Specular inputs")
-check(section(toon, 'toon_specular_positions') == 'Specular', "DwaToon toon_specular_* in Specular (structure_name)")
+check(section(toon, 'toon_specular_positions') == 'Toon Specular', "DwaToon toon_specular_* in Toon Specular")
 hair = node('HairToonMaterial')
 for k in ('1', '2', '3'):
     i = hair.SECTION_OF[f'specular_{k}_positions']
@@ -184,8 +186,8 @@ for cls, attr in (('NoiseMap_v2', 'use_4D_noise'), ('DwaColorCorrectMaterial', '
     check(attr in node(cls).TOGGLES.values(), f"{cls} {attr} is a header toggle")
 base = node('DwaBaseMaterial')
 s = base.sockets()
-check(base.SECTIONS[-1] == 'AOVs' and section(base, 'extra_aovs') == 'AOVs' and section(base, 'priority') == 'Common',
-      "DwaBase AOVs section and priority in Common")
+check(base.SECTIONS[-1] == 'AOVs' and section(base, 'extra_aovs') == 'AOVs' and section(base, 'priority') == 'Advanced',
+      "DwaBase AOVs section and priority in Advanced")
 check(s['extra_aovs'].name == 'Extra AOVs' and s['diffuse_roughness'].name == 'Roughness', "DwaBase labels")
 item = next(i for i in base.node_tree.interface.items_tree
             if getattr(i, 'identifier', '') == s['diffuse_roughness'].identifier)

@@ -23,7 +23,7 @@ for c in nodes.NODE_CLASSES:
 assert not bad, bad
 # Add menu: every node in exactly one category, older versions in Legacy
 listed = sorted(c.bl_idname for cs in nodes.MENU_ITEMS.values() for c in cs)
-assert listed == sorted(c.bl_idname for c in nodes.NODE_CLASSES), 'menu misses or repeats a node'
+assert listed == sorted(c.bl_idname for c in nodes.NODE_CLASSES if c.CLASS not in nodes.UNLISTED), 'menu misses or repeats a node'
 legacy = {c.CLASS for c in nodes.MENU_ITEMS['Legacy']}
 assert 'LayerMap' in legacy and 'LayerMap_v2' not in legacy and 'DwaVelvetMaterial_v2' not in legacy, legacy
 print('MENU', {k: len(v) for k, v in nodes.MENU_ITEMS.items()})

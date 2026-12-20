@@ -18,6 +18,7 @@ scene = bpy.context.scene
 scene.render.engine = 'HYDRA_MOONRAY'
 scene.render.resolution_x = scene.render.resolution_y = 128
 scene.moonray.pixel_samples = 16
+scene.moonray.denoise = False
 # Execution mode from the command line (default auto, i.e. vectorized): the groups must add up to Combined in each.
 scene.moonray.execution_mode = sys.argv[sys.argv.index('--') + 3] if len(sys.argv) > sys.argv.index('--') + 3 else 'auto'
 layer = scene.view_layers[0]

@@ -173,7 +173,11 @@ def world_setting(world):
             node.export(b, node.outputs[0])
             params.update(b.nodes[-1]['params'])
             # Blender doesn't place the dome for worlds it can't read: give it Blender's usual orientation.
-            result['xform'] = BLENDER_DOME_XFORM
+            # MoonRay's texture_rotation spins the image in its own plane, which tears an environment map: turn the dome
+            # around the vertical axis instead.
+            turn = mathutils.Matrix.Rotation(math.radians(params.pop('texture_rotation', 0.0)), 4, 'Z')
+            dome = mathutils.Matrix([BLENDER_DOME_XFORM[i:i + 4] for i in range(0, 16, 4)])
+            result['xform'] = [c for row in dome @ turn.transposed() for c in row]
             return json.dumps(result)
         if node.bl_idname not in ('ShaderNodeBackground', 'ShaderNodeEmission'):
             warnings.append(f"world output from {node.bl_idname} isn't supported")

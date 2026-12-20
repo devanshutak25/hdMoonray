@@ -34,6 +34,7 @@ world.node_tree.nodes['Background'].inputs['Color'].default_value = (0, 0, 0, 1)
 scene.render.resolution_x, scene.render.resolution_y = 320, 240
 scene.render.image_settings.color_mode = 'RGB'
 scene.moonray.pixel_samples = 6
+scene.moonray.denoise = False
 scene.cycles.samples = 64
 
 LIGHTS = {

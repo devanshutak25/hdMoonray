@@ -24,6 +24,7 @@ scene.render.engine = 'HYDRA_MOONRAY'
 W, H = 160, 120
 scene.render.resolution_x, scene.render.resolution_y = W, H
 scene.moonray.pixel_samples = 4
+scene.moonray.denoise = False
 layer = scene.view_layers[0]
 setattr(layer, f'use_pass_cryptomatte_{kind}', True)
 layer.pass_cryptomatte_depth = 6

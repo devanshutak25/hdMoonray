@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "moonray_hydra"
-version = "0.1.0"
+version = "0.2.0"
 name = "MoonRay"
 tagline = "MoonRay path tracer as a Hydra render engine"
 maintainer = "Devanshu Tak"

@@ -32,6 +32,7 @@ def clear():
 
 
 def render(path, moonray_samples, cycles_samples):
+    s.moonray.denoise = False
     s.moonray.pixel_samples, s.cycles.samples = moonray_samples, cycles_samples
     for eng, name in (('HYDRA_MOONRAY', 'moonray'), ('CYCLES', 'cycles')):
         s.render.engine = eng

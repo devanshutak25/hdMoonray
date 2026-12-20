@@ -1,4 +1,4 @@
-# Panels and operators for objects, lights, denoising, motion blur, baking and extra files.
+# Panels and operators for objects, lights, cameras and passes. The Render tab's are in settings.py.
 import re
 
 import bpy
@@ -43,62 +43,6 @@ class MOONRAY_OT_reload_textures(bpy.types.Operator):
         for material in bpy.data.materials:
             material.update_tag()
         return {'FINISHED'}
-
-
-class MOONRAY_RENDER_PT_denoising(Panel):
-    bl_label = "Denoising"
-    bl_options = {'DEFAULT_CLOSED'}
-    bl_order = 1
-
-    def draw(self, context):
-        layout, s = self.setup(), context.scene.moonray
-        col = layout.column(heading="Denoise")
-        col.prop(s, 'denoise')
-        col.prop(s, 'viewport_denoise')
-        sub = layout.column()
-        sub.active = s.denoise or s.viewport_denoise
-        sub.prop(s, 'denoiser')
-
-
-class MOONRAY_RENDER_PT_motion_blur(Panel):
-    bl_label = "Motion Blur"
-    bl_options = {'DEFAULT_CLOSED'}
-    bl_order = 40
-
-    def draw_header(self, context):
-        self.layout.prop(context.scene.render, 'use_motion_blur', text="")
-
-    def draw(self, context):
-        layout, r = self.setup(), context.scene.render
-        layout.active = r.use_motion_blur
-        layout.prop(r, 'motion_blur_position', text="Position")
-        layout.prop(r, 'motion_blur_shutter')
-
-
-class MOONRAY_RENDER_PT_bake(Panel):
-    bl_label = "Bake"
-    bl_options = {'DEFAULT_CLOSED'}
-    bl_order = 91
-
-    def draw(self, context):
-        layout, s = self.setup(), context.scene.moonray
-        layout.operator('moonray.bake', icon='RENDER_STILL')
-        layout.prop(s, 'bake_type')
-        layout.prop(s, 'bake_margin')
-
-
-class MOONRAY_RENDER_PT_files(Panel):
-    bl_label = "Extra Files"
-    bl_options = {'DEFAULT_CLOSED'}
-    bl_order = 92
-
-    def draw(self, context):
-        layout, s = self.setup(), context.scene.moonray
-        for toggle, path in (('use_deep', 'deep_path'), ('use_rdla', 'rdla_path')):
-            layout.prop(s, toggle)
-            sub = layout.column()
-            sub.active = getattr(s, toggle)
-            sub.prop(s, path, text="File")
 
 
 # --- view layer ----------------------------------------------------------------------------------------------
@@ -228,6 +172,10 @@ class MOONRAY_LIGHT_PT_filters(_LightPanel):
         if 0 <= s.filter_index < len(s.filters):
             f, col = s.filters[s.filter_index], self.setup().column()
             col.prop(f, 'type')
+            if f.type == 'BLOCKER' and not f.target:
+                col.label(text="Pick an object to place it", icon='INFO')
+            elif f.type == 'GOBO' and not f.image:
+                col.label(text="Pick an image to project", icon='INFO')
             for field in objects.FILTER_FIELDS[f.type]:
                 if field == 'image':
                     col.template_ID(f, 'image', open='image.open')
@@ -255,8 +203,7 @@ class MOONRAY_OBJECT_PT_visibility(Panel):
                 col.prop(ob, f'visible_{name}', text=name.replace('_', ' ').title(), icon='NONE', toggle=False)
 
 
-class MOONRAY_OBJECT_PT_geometry(Panel):
-    bl_label = "MoonRay Geometry"
+class _GeometryPanel(Panel):
     bl_context = 'object'
     bl_options = {'DEFAULT_CLOSED'}
 
@@ -264,25 +211,106 @@ class MOONRAY_OBJECT_PT_geometry(Panel):
     def poll(cls, context):
         return super().poll(context) and context.object and context.object.type in objects.GEOMETRY_TYPES
 
+
+class MOONRAY_OBJECT_PT_subdivision(_GeometryPanel):
+    bl_label = "Subdivision"
+
+    @classmethod
+    def poll(cls, context):
+        return super().poll(context) and context.object.type in objects.MESH_TYPES
+
     def draw(self, context):
-        col, ob = self.setup().column(), context.object
-        s = ob.moonray
-        if ob.type in objects.MESH_TYPES:
-            col.prop(s, 'subdivision')
-            sub = col.column()
-            sub.active = s.subdivision != 'NONE'
-            sub.prop(s, 'subdivision_resolution')
-            sub.prop(s, 'adaptive_error')
-        if ob.type == 'CURVES' or len(ob.particle_systems):
-            col.prop(s, 'curve_shape')
-            col.prop(s, 'curve_tessellation')
+        col, s = self.setup().column(), context.object.moonray
+        col.prop(s, 'subdivision', text="Type")
+        sub = col.column()
+        sub.active = s.subdivision != 'NONE'
+        sub.prop(s, 'subdivision_resolution')
+        sub.prop(s, 'adaptive_error')
+
+
+class MOONRAY_OBJECT_PT_curves(_GeometryPanel):
+    bl_label = "Curves"
+
+    @classmethod
+    def poll(cls, context):
+        return super().poll(context) and (context.object.type == 'CURVES' or len(context.object.particle_systems))
+
+    def draw(self, context):
+        col, s = self.setup().column(), context.object.moonray
+        col.prop(s, 'curve_shape', text="Shape")
+        col.prop(s, 'curve_tessellation', text="Subdivisions")
+
+
+class MOONRAY_OBJECT_PT_motion_blur(_GeometryPanel):
+    bl_label = "Motion Blur"
+
+    def draw_header(self, context):
+        self.layout.prop(context.object.moonray, 'motion_blur', text="")
+
+    def draw(self, context):
+        if not context.scene.render.use_motion_blur:
+            self.layout.label(text="Off for the whole scene (Render > Motion Blur)", icon='INFO')
+
+
+class MOONRAY_OBJECT_PT_offsets(_GeometryPanel):
+    bl_label = "Ray Offsets"
+
+    def draw(self, context):
+        col, s = self.setup().column(align=True), context.object.moonray
         col.prop(s, 'ray_epsilon')
         col.prop(s, 'shadow_ray_epsilon')
-        col.prop(s, 'motion_blur')
 
 
-CLASSES = (MOONRAY_OT_reload_textures, MOONRAY_RENDER_PT_denoising, MOONRAY_RENDER_PT_motion_blur,
-           bake.MOONRAY_OT_bake, MOONRAY_RENDER_PT_bake, MOONRAY_RENDER_PT_files, MOONRAY_OT_aov_preset,
-           MOONRAY_OT_lightgroup_per_light, MOONRAY_LIGHT_PT_shadow, MOONRAY_UL_light_filters,
-           MOONRAY_OT_light_filter_add, MOONRAY_OT_light_filter_remove, MOONRAY_LIGHT_PT_filters,
-           MOONRAY_OBJECT_PT_visibility, MOONRAY_OBJECT_PT_geometry)
+# --- camera --------------------------------------------------------------------------------------------------
+
+class _CameraPanel(Panel):
+    bl_context = 'data'
+
+    @classmethod
+    def poll(cls, context):
+        return super().poll(context) and context.camera
+
+
+class MOONRAY_CAMERA_PT_panorama(_CameraPanel):
+    """Blender's Lens panel shows panorama settings for its own engines only."""
+    bl_label = "Panorama"
+    bl_parent_id = 'DATA_PT_lens'
+
+    @classmethod
+    def poll(cls, context):
+        return super().poll(context) and context.camera.type == 'PANO'
+
+    def draw(self, context):
+        col, cam = self.setup().column(), context.camera
+        t = cam.panorama_type
+        col.prop(cam, 'panorama_type')
+        if t == 'EQUIRECTANGULAR':
+            for a in ('latitude', 'longitude'):
+                sub = col.column(align=True)
+                sub.prop(cam, f'{a}_min', text=f"{a.title()} Min")
+                sub.prop(cam, f'{a}_max', text="Max")
+        elif t == 'FISHEYE_EQUIDISTANT':
+            col.prop(cam, 'fisheye_fov')
+        elif t == 'FISHEYE_EQUISOLID':
+            col.prop(cam, 'fisheye_lens', text="Lens")
+        else:
+            col.label(text="Not supported by MoonRay: renders as perspective", icon='ERROR')
+
+
+class MOONRAY_CAMERA_PT_aperture(_CameraPanel):
+    bl_label = "Aperture"
+    bl_parent_id = 'DATA_PT_camera_dof'
+
+    def draw(self, context):
+        col, dof = self.setup().column(), context.camera.dof
+        col.active = dof.use_dof
+        col.prop(dof, 'aperture_fstop')
+        col.prop(dof, 'aperture_blades')
+        col.prop(dof, 'aperture_rotation')
+
+
+CLASSES = (MOONRAY_OT_reload_textures, bake.MOONRAY_OT_bake, MOONRAY_OT_aov_preset, MOONRAY_OT_lightgroup_per_light,
+           MOONRAY_LIGHT_PT_shadow, MOONRAY_UL_light_filters, MOONRAY_OT_light_filter_add,
+           MOONRAY_OT_light_filter_remove, MOONRAY_LIGHT_PT_filters, MOONRAY_OBJECT_PT_visibility,
+           MOONRAY_OBJECT_PT_subdivision, MOONRAY_OBJECT_PT_curves, MOONRAY_OBJECT_PT_motion_blur,
+           MOONRAY_OBJECT_PT_offsets, MOONRAY_CAMERA_PT_panorama, MOONRAY_CAMERA_PT_aperture)

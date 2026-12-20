@@ -77,6 +77,7 @@ for case in cases:
     for engine, label in (('HYDRA_MOONRAY', 'moonray'), ('CYCLES', 'cycles')):
         scene.render.engine = engine
         scene.moonray.pixel_samples = 8
+        scene.moonray.denoise = False
         scene.cycles.samples, scene.cycles.use_denoising = 64, False
         scene.render.filepath = str(out_dir / f"camera_{case}_{label}.png")
         bpy.ops.render.render(write_still=True)

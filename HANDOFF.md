@@ -115,6 +115,7 @@ Parity tests against Cycles (all take `-- D:\hdMoonray\install\blender\addon <ou
 | `blender_translator_gaps.py` | Camera/Window coords, Camera Data, Vector Transform, HSL, Voronoi features, Add Shader, Light Path switch, Preetham sky, fisheye fov, generated/packed images |
 | `blender_cryptomatte.py`, `blender_lightgroups.py` | Cryptomatte (object/material/asset; compositor matte) and light groups (sum to Combined); lightgroups takes an optional exec mode 3rd arg |
 | `blender_objects.py` | ray visibility, light/shadow linking, attributes, subdivision, motion blur (object, deform, camera), light filters, denoising, deep EXR, RDLA, material override, baking, curves, instances, on pixels (17 tests, ~1 min). Optional test names after `<out_dir>` |
+| `blender_ui.py` | **opens a Blender window**: screenshots of every Properties tab and some nodes, to review the layout (`open` as 3rd arg expands the panels) |
 | `blender_preview.py` | material and world previews (black world fails) |
 | `blender_viewport_gui.py` | **opens a Blender window**: viewport checks by screenshot. Optional args: step names, `pre:<step>`. Prints `MOONRAY_GUI_OK n/n` |
 
@@ -144,10 +145,13 @@ cmd /c mklink /J "$env:APPDATA\Blender Foundation\Blender\5.3\extensions\user_de
 
 Start Blender and turn on "MoonRay" under Preferences > Add-ons. Then pick "MoonRay" as the render engine.
 
-- Render tab: every MoonRay render setting, grouped as MoonRay groups them (Sampling, Light Paths, Volumes,
-  Fireflies Removal, Filtering, Global Toggles, Caching, Motion and Scale), plus Film and Performance (execution
-  mode: Auto, Vectorized, Scalar, XPU). The panels are generated from `scene_variables.json`: rerun `scripts\gen_blender_settings.py` when MoonRay's
-  SceneVariables change.
+- Render tab: every MoonRay render setting, laid out like Cycles (Device, Sampling, Light Paths, Volumes, Features,
+  Motion Blur, Film, Performance, Bake, Extra Files). `settings.py` holds the layout (`PANELS`), labels, limits and the
+  defaults that differ from MoonRay's; names and tooltips come from `scene_variables.json`. After rerunning
+  `scripts\gen_blender_settings.py`, add new SceneVariables to `PANELS` (`tests\blender_ui.py` lists missing ones).
+- Shader node layout (2026-12-20): `node_layout.py` has, per class, the inputs above the panels, panel order, starting
+  values, labels and ranges, applied over `shader_nodes.json` by `nodes._apply_layout`. Panels always start closed.
+  Editing it changes the tree's version: saved nodes are rebuilt on load and keep their values.
 - View Layer tab: Cycles-style passes (data, diffuse/glossy/transmission direct/indirect/color, emission,
   environment) and a list of custom AOVs (light path expression, material AOV, primvar or state variable).
   Cryptomatte (Blender's own options; only the first enabled type renders, MoonRay keeps one id per render) and
@@ -262,6 +266,11 @@ How the extension gets around Blender's Hydra export (all render settings, from 
      UVs; Vector Displacement in World space is sent as object space (needs a world->object transform). Subsurface
      looks more saturated than Cycles' random walk; a Diffuse+Glossy mix is darker; Cycles' bump shadowing term is
      not reproduced.
+   - Glitter in vectorized mode can be much slower than scalar with few large or extremely dense flakes (a four-sphere
+     sheet with densities 4-1000: 375 s vs 82 s); equal at the defaults (density 100, size 0.01). Not looked into.
+   - Checker Texture with Generated coordinates on a flat plane is speckled: rounding at a cell boundary.
+   - `Rgb` sockets can't go below 0 (TMI, ImageMap offset); shader nodes can't reference objects, so the ProjectCamera*
+     maps are left out of the Add menu (`nodes.UNLISTED`).
    - Only one Cryptomatte type per render. `RndrRenderer.cc` declares three `pbr::CryptomatteBuffer` methods itself
      (`Cryptomatte.h` isn't installed; `shortcut:` comment).
    - Emissive light group labels follow the material.
@@ -288,6 +297,13 @@ How the extension gets around Blender's Hydra export (all render settings, from 
 ## Gotchas learned the hard way
 
 - **Found 2026-12-20.**
+  - **Render threads get the host's stack size** (2 MB in Blender). `StochasticFlakesBsdfLobe_sample` (glitter) has a 2.8 MB
+    frame, so it always overflowed. `ThreadPoolExecutor.cc` now reserves 8 MB, like Linux. An `EXCEPTION_STACK_OVERFLOW` in
+    an ISPC function means a big frame: `kf` in cdb, and the `mov eax,<size>` before `__chkstk`.
+  - **ISPC exports must not return structs**: ispc returns them in registers, MSVC expects a hidden pointer, and every
+    argument shifts. `BsdfOneSamplerv_eval/sample` were the only two (emissive volumes crashed); they use an output
+    parameter now.
+  - `NoiseMap_v2::update()` skipped its noise tables when only `color` (or a map on `distortion`) changed: fixed.
   - `OrthographicCamera` turned ray directions like points, which broke camera motion blur; `BakeCamera` read an
     uninitialized texture handle (both fixed in moonray). `CookieLightFilter_v2` gives NaN in vectorized mode with a
     blur of exactly 0 (the addon sends at least 1e-4), and, like lights, must read plain images, not `.tx`.

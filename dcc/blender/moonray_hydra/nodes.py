@@ -15,9 +15,36 @@ from pathlib import Path
 import bpy
 from bpy.app.handlers import persistent
 
-SHADERS = json.loads((Path(__file__).parent / 'shader_nodes.json').read_text())
+from .node_layout import LAYOUT
+
+
+def _apply_layout(shader):
+    """Merges a class's node_layout.py entry into its metadata. 'moonray_default' keeps a replaced default."""
+    layout = LAYOUT.get(shader['class'], {})
+    by_name = {a['name']: a for a in shader['attrs']}
+    for n, v in layout.get('defaults', {}).items():
+        a = by_name[n]
+        a['moonray_default'] = a['default']
+        a['default'] = dict(a['enum'])[v] if 'enum' in a else v
+    for key, field in (('labels', 'label'), ('help', 'comment')):
+        for n, v in layout.get(key, {}).items():
+            by_name[n][field] = v
+    for n, conditions in layout.get('enable_if', {}).items():
+        by_name[n]['enable_if'] = conditions
+    for n, (low, high) in layout.get('ranges', {}).items():
+        by_name[n].update(min=low, max=high)
+    shader['main'] = list(layout.get('main', ()))
+    shader['panels'] = [[title, list(names)] for title, names in layout.get('panels', ())]
+    first = shader['main'] + [n for _, names in shader['panels'] for n in names]
+    assert len(set(first)) == len(first) and by_name.keys() >= set(first), f"node_layout.py: {shader['class']}"
+    rank = {n: i for i, n in enumerate(first)}
+    shader['attrs'].sort(key=lambda a: rank.get(a['name'], len(rank)))
+    return shader
+
+
+SHADERS = [_apply_layout(s) for s in json.loads((Path(__file__).parent / 'shader_nodes.json').read_text())]
 ATTRS_BY_CLASS = {s['class']: {a['name']: a for a in s['attrs']} for s in SHADERS}
-TREE_VERSION = 2  # bump when _build_tree changes: trees and the nodes using them are rebuilt on load
+TREE_VERSION = 3  # bump when _build_tree changes: trees and the nodes using them are rebuilt on load
 
 # Socket types: value attributes that can be bound to a map, and SceneObject attributes by interface kind.
 VALUE_SOCKETS = {'Float': 'NodeSocketFloat', 'Rgb': 'NodeSocketColor', 'Rgba': 'NodeSocketColor',
@@ -254,7 +281,7 @@ def _build_tree(cls):
         i = cls.SECTION_OF[a['name']]
         title = cls.SECTIONS[i] if i >= 0 else ''
         if i >= 0 and i not in panels:
-            panels[i] = it.new_panel(nice(title), default_closed=not cls.OPEN[i])
+            panels[i] = it.new_panel(nice(title), default_closed=True)
         s = it.new_socket(_label(a, title), description=a['comment'], in_out='INPUT', socket_type=_socket_type(a),
                           parent=panels.get(i))
         if cls.TOGGLES.get(i) == a['name']:
@@ -266,12 +293,16 @@ def _build_tree(cls):
                 s.dimensions = 2
             if a.get('filename'):
                 s.subtype = 'FILE_PATH'
+            if a['type'] == 'Float' and (a.get('min'), a.get('max')) == (0, 1):
+                s.subtype = 'FACTOR'
             if 'min' in a:
                 s.min_value = a['min']
             if 'max' in a:
                 s.max_value = a['max']
             if 'enum' not in a:  # menu items are known once a node uses the tree, see _menu_defaults()
                 _assign(s, a, _default(a))
+            if a['name'] == 'input_texture_coordinates':
+                s.hide_value = True  # only of use with a link
         created.append((a, s))
 
     gi, go, bundle = t.nodes.new('NodeGroupInput'), t.nodes.new('NodeGroupOutput'), t.nodes.new('NodeCombineBundle')
@@ -373,8 +404,8 @@ class MoonRayNode:
     """Mixed into the generated node classes. CLASS is the MoonRay class, ATTRS its shader_nodes.json attributes,
     SECTIONS its collapsible sections (MoonRay's attribute groups, panels of the inner tree), SECTION_OF attribute
     name -> section index (-1: not in a section), TOGGLES section index -> the show_* attribute in that section's
-    header, OPEN which sections start open, TREE the inner tree's name."""
-    bl_width_default = 200
+    header, TREE the inner tree's name."""
+    bl_width_default = 240
 
     @classmethod
     def poll(cls, ntree):
@@ -435,11 +466,11 @@ def _gates(b, n):
 
 
 def _sections(shader):
-    """(titles, attribute -> section index or -1, section index -> header toggle, open by default) for a shader.
+    """(titles, attribute -> section index or -1, section index -> header toggle) for a shader.
     Sections are MoonRay's attribute groups, titles as MoonRay names them (nice() for display). An ungrouped attribute
     named after a group joins it, the longest name winning (iridescence_colors -> Iridescence); EXTRA_SECTIONS go in
-    theirs; other ungrouped ones stay outside, always shown. A shader with a single group and nothing else gets no
-    sections."""
+    theirs; other ungrouped ones stay outside, always shown. node_layout.py then moves attributes and orders the
+    sections. A shader with a single group and nothing else gets no sections."""
     attrs = shader['attrs']
     titles = list(dict.fromkeys(a['group'] for a in attrs if a['group']))
     prefixes = [(t.lower().replace(' ', '_') + '_', i) for i, t in enumerate(titles)]
@@ -453,8 +484,14 @@ def _sections(shader):
                 if title not in titles:
                     titles.append(title)
                 section_of[a['name']] = titles.index(title)
+    wanted = [title for title, _ in shader['panels']]
+    title_of = {n: titles[i] if i >= 0 else None for n, i in section_of.items()}
+    title_of.update({n: None for n in shader['main']})
+    title_of.update({n: title for title, names in shader['panels'] for n in names})
+    titles = [t for t in wanted + [t for t in titles if t not in wanted] if t in title_of.values()]
+    section_of = {n: titles.index(t) if t else -1 for n, t in title_of.items()}
     if len(titles) == 1 and -1 not in section_of.values():
-        return [], {n: -1 for n in section_of}, {}, []
+        return [], {n: -1 for n in section_of}, {}
     # A bool in the section header: a show_* / *_show switch that other attributes of its section depend on, or one
     # that gates all of them (TMI_enabled, use_4D_noise). Not in Common or Advanced.
     toggles = {}
@@ -468,21 +505,16 @@ def _sections(shader):
             if dependents and (n.startswith('show_') or n.endswith('_show') or len(dependents) == len(members) - 1):
                 toggles[i] = n
                 break
-    by_name = {a['name']: a for a in attrs}
-    default = [i in toggles and bool(by_name[toggles[i]]['default']) for i in range(len(titles))]
-    if titles and -1 not in section_of.values() and not any(default):
-        default[0] = True  # nothing outside sections: start with the first one open
-    return titles, section_of, toggles, default
+    return titles, section_of, toggles
 
 
 def _node_class(shader):
-    titles, section_of, toggles, default = _sections(shader)
+    titles, section_of, toggles = _sections(shader)
     label = re.sub(r'(?<=[a-z0-9])(?=[A-Z])', ' ', shader['class']).replace('_', ' ')
     return type('MOONRAY_NODE_' + shader['class'], (MoonRayNode, bpy.types.ShaderNodeCustomGroup), {
         'bl_idname': 'MoonRay_' + shader['class'], 'bl_label': label,
-        'bl_width_default': 240 if shader['kind'] == 'material' else 200,
         'CLASS': shader['class'], 'KIND': shader['kind'], 'ATTRS': shader['attrs'],
-        'SECTIONS': titles, 'SECTION_OF': section_of, 'TOGGLES': toggles, 'OPEN': default,
+        'SECTIONS': titles, 'SECTION_OF': section_of, 'TOGGLES': toggles,
         'TREE': '.MoonRay ' + shader['class'], 'VERSION': _version(shader), 'COLOR_TAG': 'NONE'})
 
 
@@ -512,17 +544,18 @@ def _outdated(n):
 
 
 def _old_state(n):
-    """(attribute -> value with enums as keys, panel collapsed states or None) of an outdated node."""
+    """Attribute -> value (enums as keys) of an outdated node."""
     if isinstance(n, MoonRayNode):
-        values = {k: _get(s, n.ATTRS_BY_NAME[k], n.menu_names(n.ATTRS_BY_NAME[k]))
-                  for k, s in n.sockets().items() if hasattr(s, 'default_value')}
-        return values, [p.is_collapsed for p in n.panel_states]
+        return {k: _get(s, n.ATTRS_BY_NAME[k], n.menu_names(n.ATTRS_BY_NAME[k]))
+                for k, s in n.sockets().items() if hasattr(s, 'default_value') and k in n.ATTRS_BY_NAME}
     raw = n.bl_system_properties_get() or {}
     values = {s.identifier: _get(s, {}) for s in n.inputs if hasattr(s, 'default_value')}
     for a in n.NEW.ATTRS:
         v = raw.get('mr_' + a['name'])
-        if v is None:
-            continue  # never set: the default
+        if v is None:  # never set: the default it had then, MoonRay's
+            if 'moonray_default' in a and a['name'] not in values:
+                values[a['name']] = _default({**a, 'default': a['moonray_default']})
+            continue
         if 'enum' in a:  # stored as the item's index
             v = a['enum'][v][0] if isinstance(v, int) and 0 <= v < len(a['enum']) else None
         elif hasattr(v, 'to_list'):
@@ -531,8 +564,7 @@ def _old_state(n):
             v = bool(v)
         if v is not None:
             values[a['name']] = v
-    opened = raw.get('moonray_open')
-    return values, [not o for o in opened] if opened is not None else None
+    return values
 
 
 def _attr_of(n, socket):
@@ -546,7 +578,7 @@ def _replace(tree, old):
     new = {}
     for o in old:
         cls = o.NEW if isinstance(o, MoonRayLegacyNode) else type(o)
-        values, collapsed = _old_state(o)
+        values = _old_state(o)
         n = tree.nodes.new(cls.bl_idname)
         for p in ('parent', 'location', 'width', 'label', 'hide', 'mute', 'use_custom_color', 'color', 'select'):
             setattr(n, p, getattr(o, p))
@@ -558,8 +590,6 @@ def _replace(tree, old):
                     _assign(sockets[k], a, v)
                 except (TypeError, ValueError, KeyError) as e:
                     print(f"MoonRay: can't keep {cls.CLASS}.{k} = {v!r} ({e})")
-        for state, c in zip(n.panel_states, collapsed or ()):
-            state.is_collapsed = c
         new[o.name] = n
 
     def remap(node, socket, output):
@@ -668,10 +698,13 @@ def _category(cls, legacy):
     return next((t for t, _, prefixes in of_kind if prefixes and cls.CLASS.startswith(prefixes)), of_kind[-1][0])
 
 
+# Not in the menu: they project from a camera object, which shader nodes can't reference yet. Old files still load them.
+UNLISTED = {'ProjectCameraMap', 'ProjectCameraMap_v2', 'ProjectCameraNormalMap'}
 LEGACY = _legacy([c.CLASS for c in NODE_CLASSES])
 MENU_ITEMS = {}  # category title -> node classes
 for _c in NODE_CLASSES:
-    MENU_ITEMS.setdefault(_category(_c, LEGACY), []).append(_c)
+    if _c.CLASS not in UNLISTED:
+        MENU_ITEMS.setdefault(_category(_c, LEGACY), []).append(_c)
     _c.COLOR_TAG = COLOR_TAGS.get(_category(_c, ()), 'SHADER')
     _c.ATTRS_BY_NAME = ATTRS_BY_CLASS[_c.CLASS]
 

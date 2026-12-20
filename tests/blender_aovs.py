@@ -15,6 +15,7 @@ scene = bpy.context.scene
 scene.render.engine = 'HYDRA_MOONRAY'
 scene.render.resolution_x = scene.render.resolution_y = 256
 scene.moonray.pixel_samples = 4
+scene.moonray.denoise = False
 layer = scene.view_layers[0]
 for flag, *_ in moonray_hydra.BUILTIN_PASSES:
     setattr(layer, flag, True)

@@ -250,6 +250,7 @@ def pixels(f):
 
 
 def render(name, lit):
+    s.moonray.denoise = False
     s.moonray.pixel_samples, s.cycles.samples = (16, 64) if lit else (4, 4)
     tag = name.replace(':', '_')
     files = []

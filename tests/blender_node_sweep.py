@@ -17,7 +17,7 @@ s.camera.data.type = 'ORTHO'; s.camera.data.ortho_scale = 2
 w = bpy.data.worlds.new('W'); w.node_tree.nodes['Background'].inputs['Color'].default_value = (0, 0, 0, 1); s.world = w
 s.render.resolution_x = s.render.resolution_y = 48
 s.render.image_settings.file_format = 'OPEN_EXR'; s.view_settings.view_transform = 'Standard'
-s.moonray.pixel_samples = 1; s.cycles.samples = 4; s.cycles.use_denoising = False
+s.moonray.pixel_samples = 1; s.moonray.denoise = False; s.cycles.samples = 4; s.cycles.use_denoising = False
 nt = m.node_tree
 def build(kind, op):
     for n in list(nt.nodes):

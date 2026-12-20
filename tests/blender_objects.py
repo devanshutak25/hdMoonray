@@ -36,6 +36,7 @@ def reset():
     scene.render.image_settings.media_type = 'MULTI_LAYER_IMAGE'
     scene.render.film_transparent = True
     scene.moonray.pixel_samples = 4
+    scene.moonray.denoise = False
     cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam'))
     cam.data.type, cam.data.ortho_scale = 'ORTHO', 2
     cam.location = 0, 0, 10

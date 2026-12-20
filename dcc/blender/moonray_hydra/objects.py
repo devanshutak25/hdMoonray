@@ -565,10 +565,21 @@ FILTER_TYPES = [
     ('INTENSITY', "Intensity", "Scale or tint the light, optionally only for indirect light")]
 
 
+# Starting values that show each type's effect, where the shared properties' defaults don't: white changes nothing.
+FILTER_DEFAULTS = {'BLOCKER': {'color': (0, 0, 0)}, 'COLOR_RAMP': {'color_far': (1.0, 0.35, 0.1)}}
+
+
+def _filter_type_changed(self, context):
+    for field in ('color', 'color_far'):
+        self.property_unset(field)
+    for field, value in FILTER_DEFAULTS.get(self.type, {}).items():
+        setattr(self, field, value)
+
+
 class MoonRayLightFilter(bpy.types.PropertyGroup):
     name: P.StringProperty(name="Name", default="Filter")
     enabled: P.BoolProperty(name="Enabled", default=True)
-    type: P.EnumProperty(name="Type", default='GOBO', items=FILTER_TYPES)
+    type: P.EnumProperty(name="Type", default='GOBO', items=FILTER_TYPES, update=_filter_type_changed)
     target: P.PointerProperty(type=bpy.types.Object, name="Object", description="Object that places the filter")
     image: P.PointerProperty(type=bpy.types.Image, name="Image")
     angle: P.FloatProperty(name="Angle", default=math.radians(45), min=0.02, max=3.1, subtype='ANGLE',

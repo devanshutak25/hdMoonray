@@ -108,6 +108,7 @@ for case in cases:
             scene.world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.5
         scene.render.engine = engine
         scene.moonray.pixel_samples = 8
+        scene.moonray.denoise = False
         scene.cycles.samples, scene.cycles.use_denoising = 32, False
         scene.render.filepath = str(out_dir / f"world_{case}_{label}.png")
         bpy.ops.render.render(write_still=True)

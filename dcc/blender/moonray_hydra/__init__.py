@@ -6,9 +6,9 @@ import struct
 from pathlib import Path
 
 import bpy
-from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
+from bpy.props import EnumProperty
 
-from . import bake, camera, export, nodes, objects, panels, world
+from . import bake, camera, export, nodes, objects, panels, settings, world
 from .panels import Panel
 
 DELEGATE_ID = 'HdMoonrayRendererPlugin'
@@ -30,61 +30,9 @@ def _setup_runtime():
     Plug.Registry().RegisterPlugins([absp(paths['plugin_dir'])])
 
 
-# MoonRay SceneVariables shown in the Render tab, grouped into panels. Generated from MoonRay's class metadata by
-# scripts/gen_blender_settings.py, so names, defaults, enums and tooltips match MoonRay.
-SCENE_VARIABLES = json.loads((Path(__file__).parent / 'scene_variables.json').read_text())
-# Greyed out unless another setting has a given value.
-ACTIVE_IF = {'pixel_samples': ('sampling_mode', 'uniform'),
-             **{k: ('sampling_mode', 'adaptive')
-                for k in ('min_adaptive_samples', 'max_adaptive_samples', 'target_adaptive_error')},
-             'max_geometry_resolution': ('enable_max_geometry_resolution', True)}
-
-
-def _prop(a):
-    kw = dict(name=a['label'].title(), description=a['comment'])
-    if 'enum' in a:
-        default = next(k for k, v in a['enum'] if v == a['default'])
-        return EnumProperty(items=[(k, k.title(), "") for k, _ in a['enum']], default=default, **kw)
-    if a['type'] == 'Bool':
-        return BoolProperty(default=bool(a['default']), **kw)
-    prop = IntProperty if a['type'] == 'Int' else FloatProperty
-    return prop(default=a['default'], soft_min=0, **kw)
-
-
-def _settings_annotations():
-    ann = {a['name']: _prop(a) for g in SCENE_VARIABLES for a in g['attrs']}
-    # hdMoonray's own setting (not a scene variable): how MoonRay runs its integrator.
-    ann['execution_mode'] = EnumProperty(name="Execution Mode", default='auto', items=[
-        ('auto', "Auto", "Vectorized where supported"), ('vectorized', "Vectorized", "SIMD (ISPC) integrator"),
-        ('scalar', "Scalar", "Scalar integrator"),
-        ('xpu', "XPU", "GPU (OptiX) ray intersection, vectorized CPU shading; falls back to vectorized without a GPU")])
-    ann['viewport_samples'] = IntProperty(
-        name="Viewport Pixel Samples", default=0, min=0, soft_max=64,
-        description="Square root of the samples per pixel in the viewport; 0 uses the render's sampling")
-    ann['denoise'] = BoolProperty(name="Render", description="Denoise the final image (Combined pass)")
-    ann['viewport_denoise'] = BoolProperty(name="Viewport", description="Denoise the viewport while it refines")
-    ann['denoiser'] = EnumProperty(name="Denoiser", default='oidn', items=[
-        ('oidn', "OpenImageDenoise", "Intel's denoiser, on the GPU or CPU"),
-        ('optix', "OptiX", "NVIDIA's denoiser; needs an NVIDIA GPU")])
-    ann['use_deep'] = BoolProperty(name="Deep EXR", description="Also write a deep EXR of the beauty in final renders")
-    ann['deep_path'] = StringProperty(name="Deep File", subtype='FILE_PATH', default='//deep_####.exr',
-                                      description="#### is the frame number")
-    ann['use_rdla'] = BoolProperty(name="Export RDLA",
-                                   description="Write the scene of each final render as a MoonRay scene file")
-    ann['rdla_path'] = StringProperty(name="RDLA File", subtype='FILE_PATH', default='//scene_####.rdla',
-                                      description="#### is the frame number")
-    ann['bake_type'] = EnumProperty(name="Bake Type", items=[(k, v[0], "") for k, v in bake.TYPES.items()])
-    ann['bake_margin'] = IntProperty(name="Margin", default=16, min=0, soft_max=64, subtype='PIXEL',
-                                     description="Extend the result past the UV islands")
-    return ann
-
-
 def _frame_path(path, scene):
     path = re.sub('#+', lambda m: f'{scene.frame_current:0{len(m.group())}d}', path)
     return bpy.path.abspath(path).replace('\\', '/')
-
-
-MoonRaySettings = type('MoonRaySettings', (bpy.types.PropertyGroup,), {'__annotations__': _settings_annotations()})
 
 
 def _world_json(depsgraph):
@@ -133,8 +81,7 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
         scene = depsgraph.scene if self.is_preview and depsgraph is not None else bpy.context.scene
         s = scene.moonray
         # All values every time: Hydra keeps settings it was given, so a value reset to default must be sent too.
-        result = {f'moonray:sceneVariable:{a["name"]}': getattr(s, a['name'])
-                  for g in SCENE_VARIABLES for a in g['attrs']}
+        result = {f'moonray:sceneVariable:{name}': getattr(s, name) for name in settings.SCENE_VARIABLES}
         if self.is_preview:  # cheap, whatever the scene asks for: ~1 s for a 128 px preview
             result.update({'moonray:sceneVariable:sampling_mode': 'uniform', 'moonray:sceneVariable:pixel_samples': 8})
         viewport = engine_type == 'VIEWPORT'
@@ -374,46 +321,6 @@ class MoonRayAOV(bpy.types.PropertyGroup):
     state_variable: EnumProperty(name="Variable", items=[(k, k, f"{v} channel(s)") for k, v in STATE_VARIABLES.items()])
 
 
-def _settings_panel(index, group):
-    names = [a['name'] for a in group['attrs']]
-
-    def draw(self, context):
-        layout, s = self.setup(), context.scene.moonray
-        for n in names:
-            row = layout.row()
-            if n in ACTIVE_IF:
-                other, value = ACTIVE_IF[n]
-                row.active = getattr(s, other) == value
-            row.prop(s, n)
-
-    slug = group['group'].lower().replace(' ', '_')
-    return type(f'MOONRAY_RENDER_PT_{slug}', (Panel,), {
-        'bl_label': group['group'], 'bl_order': index, 'draw': draw,
-        # Sampling and Light Paths open; the rest closed, like Cycles.
-        'bl_options': set() if index < 2 else {'DEFAULT_CLOSED'}})
-
-
-class MOONRAY_RENDER_PT_performance(Panel):
-    bl_label = "Performance"
-    bl_options = {'DEFAULT_CLOSED'}
-    bl_order = 90  # before the built-in Color Management (100)
-
-    def draw(self, context):
-        layout, s = self.setup(), context.scene.moonray
-        layout.prop(s, 'execution_mode')
-        layout.prop(s, 'viewport_samples')
-        layout.operator('moonray.reload_textures')
-
-
-class MOONRAY_RENDER_PT_film(Panel):
-    bl_label = "Film"
-    bl_options = {'DEFAULT_CLOSED'}
-    bl_order = 50
-
-    def draw(self, context):
-        self.setup().prop(context.scene.render, 'film_transparent', text="Transparent Background")
-
-
 class MOONRAY_RENDER_PT_passes(Panel):
     bl_label = "Passes"
     bl_context = 'view_layer'
@@ -430,6 +337,35 @@ class MOONRAY_RENDER_PT_passes(Panel):
             col = layout.column(heading=heading, align=True)
             for f in flags:
                 col.prop(layer, f)
+
+
+class MOONRAY_RENDER_PT_cryptomatte(Panel):
+    bl_label = "Cryptomatte"
+    bl_parent_id = 'MOONRAY_RENDER_PT_passes'
+    bl_context = 'view_layer'
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        layout, layer = self.setup(), context.view_layer
+        col = layout.column(heading="Include", align=True)
+        for flag, name in CRYPTO_TYPES:
+            col.prop(layer, flag, text=name.removeprefix('Crypto'))
+        kind = _crypto_type(layer)
+        if sum(getattr(layer, flag) for flag, _ in CRYPTO_TYPES) > 1:
+            layout.label(text=f"MoonRay renders one type: {kind.removeprefix('Crypto')}", icon='INFO')
+        col = layout.column()
+        col.active = kind is not None
+        col.prop(layer, 'pass_cryptomatte_depth', text="Levels")
+        col.prop(context.scene.moonray, 'cryptomatte_multi_presence')
+
+
+class MOONRAY_RENDER_PT_override(Panel):
+    bl_label = "Override"
+    bl_context = 'view_layer'
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        self.setup().prop(context.view_layer, 'material_override')
 
 
 class MOONRAY_UL_aovs(bpy.types.UIList):
@@ -468,6 +404,7 @@ class MOONRAY_RENDER_PT_aovs(Panel):
     bl_label = "MoonRay AOVs"
     bl_parent_id = 'MOONRAY_RENDER_PT_passes'
     bl_context = 'view_layer'
+    bl_options = {'DEFAULT_CLOSED'}
 
     def draw(self, context):
         layout, layer = self.layout, context.view_layer
@@ -488,6 +425,7 @@ class MOONRAY_RENDER_PT_lightgroups(Panel):
     bl_label = "Light Groups"
     bl_parent_id = 'MOONRAY_RENDER_PT_passes'
     bl_context = 'view_layer'
+    bl_options = {'DEFAULT_CLOSED'}
 
     def draw(self, context):
         layer, row = context.view_layer, self.layout.row()
@@ -529,6 +467,8 @@ class MOONRAY_LIGHT_PT_light(Panel):
         col.prop(light, 'energy')
         col.prop(light, 'exposure')
         col.prop(light, 'normalize')
+        if light.type != 'SUN':
+            col.template_ID(light.moonray, 'texture', open='image.open', text="Texture")
         col.separator()
         if light.type == 'POINT':
             col.prop(light, 'shadow_soft_size', text="Radius")
@@ -551,15 +491,15 @@ class MOONRAY_LIGHT_PT_light(Panel):
             if light.shape in {'SQUARE', 'RECTANGLE'}:
                 col.prop(light, 'spread')
             col.prop(light.moonray, 'two_sided')
-        if light.type != 'SUN':
-            col.template_ID(light.moonray, 'texture', open='image.open', text="Texture")
 
 
 # Built-in panels: everything engine-agnostic ('BLENDER_RENDER'), minus what Hydra ignores or our own panels replace,
-# plus EEVEE's node-based material and world panels (Blender exports those node trees to Hydra).
+# plus EEVEE's node-based material and world panels (Blender exports those node trees to Hydra) and depth of field.
 _EXCLUDE = {'RENDER_PT_stamp', 'DATA_PT_light', 'DATA_PT_spot', 'NODE_DATA_PT_light', 'DATA_PT_falloff_curve',
             'RENDER_PT_post_processing', 'RENDER_PT_simplify', 'SCENE_PT_audio', 'RENDER_PT_freestyle'}
-_INCLUDE_EEVEE = {'EEVEE_MATERIAL_PT_context_material', 'EEVEE_MATERIAL_PT_surface', 'EEVEE_WORLD_PT_surface'}
+_INCLUDE_EEVEE = {'EEVEE_MATERIAL_PT_context_material', 'EEVEE_MATERIAL_PT_surface', 'EEVEE_MATERIAL_PT_volume',
+                  'EEVEE_MATERIAL_PT_displacement', 'MATERIAL_PT_preview', 'EEVEE_WORLD_PT_surface',
+                  'DATA_PT_camera_dof'}
 
 
 def _builtin_panels():
@@ -570,12 +510,10 @@ def _builtin_panels():
             yield p
 
 
-_classes = (MoonRaySettings, MoonRayAOV, MoonRayHydraRenderEngine,
-            *(_settings_panel(i, g) for i, g in enumerate(SCENE_VARIABLES)),
-            MOONRAY_RENDER_PT_film, MOONRAY_RENDER_PT_performance, MOONRAY_RENDER_PT_passes, MOONRAY_UL_aovs,
-            MOONRAY_OT_aov_add, MOONRAY_OT_aov_remove, MOONRAY_RENDER_PT_aovs, MOONRAY_RENDER_PT_lightgroups,
-            _lightgroup_panel('object', 'object'), _lightgroup_panel('world', 'world'), MOONRAY_LIGHT_PT_light,
-            *panels.CLASSES)
+_classes = (MoonRayAOV, MoonRayHydraRenderEngine, MOONRAY_RENDER_PT_passes, MOONRAY_UL_aovs,
+            MOONRAY_OT_aov_add, MOONRAY_OT_aov_remove, MOONRAY_RENDER_PT_cryptomatte, MOONRAY_RENDER_PT_lightgroups,
+            MOONRAY_RENDER_PT_aovs, MOONRAY_RENDER_PT_override, MOONRAY_LIGHT_PT_light, *panels.CLASSES,
+            _lightgroup_panel('object', 'object'), _lightgroup_panel('world', 'world'))
 
 
 def register():
@@ -583,8 +521,8 @@ def register():
     objects.register()  # before the panels: they show its properties
     for c in _classes:
         bpy.utils.register_class(c)
+    settings.register()
     nodes.register()
-    bpy.types.Scene.moonray = bpy.props.PointerProperty(type=MoonRaySettings)
     bpy.types.ViewLayer.moonray_aovs = bpy.props.CollectionProperty(type=MoonRayAOV)
     bpy.types.ViewLayer.moonray_aov_index = bpy.props.IntProperty()
     for p in _builtin_panels():
@@ -594,10 +532,10 @@ def register():
 def unregister():
     for p in _builtin_panels():
         p.COMPAT_ENGINES.discard(MoonRayHydraRenderEngine.bl_idname)
-    del bpy.types.Scene.moonray
     del bpy.types.ViewLayer.moonray_aovs
     del bpy.types.ViewLayer.moonray_aov_index
     nodes.unregister()
+    settings.unregister()
     for c in reversed(_classes):
         bpy.utils.unregister_class(c)
     objects.unregister()
