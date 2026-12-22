@@ -2,13 +2,14 @@
 # renders that never end. No window. Run it in hython with the environment of scripts/houdini_env.ps1:
 #   hython tests/hydra_edits.py OUT_DIR
 # HDMOONRAY_EXEC_MODE picks the mode. An error Hydra reports fails it too.
+import ctypes
 import os
 import sys
 import time
 
 import numpy as np
 from PIL import Image
-from pxr import Gf, Usd, UsdAppUtils, UsdGeom, UsdImagingGL, UsdLux
+from pxr import Gf, Plug, Sdf, Usd, UsdAppUtils, UsdGeom, UsdImagingGL, UsdLux, UsdShade, Vt
 
 RENDERER = 'HdMoonrayRendererPlugin'
 OUT = sys.argv[1]
@@ -51,6 +52,24 @@ def link(target):
     links.CreateIncludesRel().SetTargets([target] if target else [])
 
 
+def surface(shader_class, **inputs):
+    shader.CreateIdAttr(shader_class)
+    for name, value in inputs.items():
+        kind = Sdf.ValueTypeNames.Float if isinstance(value, float) else Sdf.ValueTypeNames.Color3f
+        shader.CreateInput(name, kind).Set(value)
+
+
+def creases(indices):
+    blob.CreateCreaseIndicesAttr(indices)
+    blob.CreateCreaseLengthsAttr([len(indices)] if indices else [])
+    blob.CreateCreaseSharpnessesAttr([10] if indices else [])
+
+
+def corners(indices):
+    blob.CreateCornerIndicesAttr(indices)
+    blob.CreateCornerSharpnessesAttr([10] * len(indices))
+
+
 cube('/world/floor', (0, -1, 0), (12, 0.2, 8))
 left, right = cube('/world/left', (-2, 0, 0)), cube('/world/right', (2, 0, 0))
 instancer = UsdGeom.PointInstancer.Define(stage, '/world/instancer')
@@ -59,6 +78,18 @@ instancer.CreatePrototypesRel().SetTargets(['/world/instancer/cube'])
 instancer.CreateProtoIndicesAttr()
 instancer.CreatePositionsAttr()
 instances(3)
+# A cube that is a subdivision surface, with a material
+blob = UsdGeom.Mesh.Define(stage, '/world/blob')
+blob.CreatePointsAttr([(x, y, z) for z in (-1, 1) for y in (-1, 1) for x in (-1, 1)])
+blob.CreateFaceVertexCountsAttr([4] * 6)
+blob.CreateFaceVertexIndicesAttr([0, 2, 3, 1, 4, 5, 7, 6, 0, 1, 5, 4, 2, 6, 7, 3, 0, 4, 6, 2, 1, 3, 7, 5])
+blob.AddTranslateOp().Set((0, 0.6, 1.5))
+material = UsdShade.Material.Define(stage, '/materials/skin')
+shader = UsdShade.Shader.Define(stage, '/materials/skin/shader')
+surface('UsdPreviewSurface', diffuseColor=(0.8, 0.6, 0.2))
+material.CreateSurfaceOutput().ConnectToSource(shader.CreateOutput('surface', Sdf.ValueTypeNames.Token))
+material.CreateDisplacementOutput().ConnectToSource(shader.CreateOutput('displacement', Sdf.ValueTypeNames.Token))
+UsdShade.MaterialBindingAPI.Apply(blob.GetPrim()).Bind(material)
 light('/lights/key', 3)
 red = light('/lights/red', -3, (1, 0.1, 0.1))
 
@@ -76,6 +107,21 @@ EDITS = {  # name: (edit, whether the image has to change)
     'hide': (lambda: UsdGeom.Imageable(right).MakeInvisible(), True),
     'show': (lambda: UsdGeom.Imageable(right).MakeVisible(), True),
     'color': (lambda: right.GetDisplayColorAttr().Set([(1, 0.5, 0)]), True),
+    'material color': (lambda: surface('UsdPreviewSurface', diffuseColor=(0.1, 0.3, 0.9)), True),
+    'displacement': (lambda: surface('UsdPreviewSurface', displacement=0.4), True),
+    'more displacement': (lambda: surface('UsdPreviewSurface', displacement=0.7), True),
+    'no displacement': (lambda: surface('UsdPreviewSurface', displacement=0.0), True),
+    'other shader class': (lambda: surface('DwaBaseMaterial', albedo=(0.1, 0.9, 0.1)), True),
+    'other shader': (lambda: surface('DwaBaseMaterial', albedo=(0.9, 0.1, 0.9)), True),
+    'first shader class': (lambda: surface('UsdPreviewSurface'), True),
+    'crease': (lambda: creases([0, 1, 3, 2, 0]), True),
+    'no crease': (lambda: creases([]), True),
+    'corner': (lambda: corners([5, 7]), True),
+    'no corner': (lambda: corners([]), True),
+    'unbind': (lambda: UsdShade.MaterialBindingAPI(blob).UnbindAllBindings(), True),
+    'bind': (lambda: UsdShade.MaterialBindingAPI(blob).Bind(material), True),
+    'delete': (lambda: stage.RemovePrim('/world/blob'), True),
+    'material without geometry': (lambda: surface('UsdPreviewSurface', diffuseColor=(1.0, 1.0, 1.0)), False),
     'shutter': (lambda: (camera.CreateShutterOpenAttr(0), camera.CreateShutterCloseAttr(1)), False),
     'camera': (lambda: camera.GetOrderedXformOps()[0].Set((2, 2, 8)), True),
     'no lights': (lambda: [stage.RemovePrim(p) for p in ('/lights/key', '/lights/red')], True),
@@ -88,6 +134,7 @@ def recorder():
     r.SetRendererPlugin(RENDERER)
     r.SetImageWidth(96)
     r.SetCameraLightEnabled(False)
+    r.SetComplexity(1.2)  # subdivision surfaces
     return r
 
 
@@ -133,6 +180,16 @@ steps += [(engine.SetRendererSetting, setting) for setting in (
     ('enableMotionBlur', False), ('executionMode', 'scalar'), ('executionMode', 'vectorized'),
     ('executionMode', 'scalar'), ('executionMode', 'vectorized'))]
 steps += [(size, s) for s in ((33, 17), (200, 120), (1, 1), (96, 64))]
+
+
+def during(*calls):
+    size(640, 480)  # enough to be still rendering at the calls
+    engine.Render(stage.GetPseudoRoot(), render)
+    for call in calls:
+        getattr(engine, call)()
+
+
+steps += [(during, calls) for calls in (('ResumeRenderer',), ('PauseRenderer', 'ResumeRenderer'))]
 for function, args in steps:
     function(*args)
     end = time.time() + 30
@@ -143,6 +200,41 @@ for function, args in steps:
     ok = engine.IsConverged()
     failed += not ok
     print(f"{'ok  ' if ok else 'FAIL'} {function.__name__}{args}", flush=True)
+
+# husk changes a setting before it reads a partial image: that must not start the frame again.
+size(1600, 1200)
+clock = []
+for value in (1, 2):
+    engine.Render(stage.GetPseudoRoot(), render)
+    time.sleep(1)
+    engine.Render(stage.GetPseudoRoot(), render)
+    clock.append(engine.GetRenderStats().get('totalClockTime', 0))  # only while it renders
+    engine.SetRendererSetting('husk:snapshot', value)
+ok = 0 < clock[0] < clock[1] - 0.9
+failed += not ok
+print(f"{'ok  ' if ok else 'FAIL'} a setting that isn't MoonRay's: {clock} s after the frame's start")
+
+# A frame that can't start (MoonRay takes 6 of these names) tells a host why, until the next one starts.
+plugin = ctypes.CDLL(Plug.Registry().GetPluginWithName('hd_moonray_debug').path)
+
+
+def error():
+    text = ctypes.create_string_buffer(200)
+    return plugin.hdMoonray_lastRenderError(0, text, len(text)), text.value.decode()
+
+
+size(96, 64)
+errors = []
+for names in ('abcdefg', 'a'):
+    engine.SetRendererSetting('moonray:sceneVariable:deep_id_attribute_names', Vt.StringArray(list(names)))
+    end = time.time() + 30
+    engine.Render(stage.GetPseudoRoot(), render)
+    while not engine.IsConverged() and time.time() < end:
+        engine.Render(stage.GetPseudoRoot(), render)
+    errors.append(error())
+ok = 'deep ID' in errors[0][1] and errors[0][0] == len(errors[0][1]) and errors[1] == (0, '')
+failed += not ok
+print(f"{'ok  ' if ok else 'FAIL'} the error of a frame that can't start: {errors}")
 
 # Two viewers drawing in turns, which share MoonRay's render driver: they restarted each other for ever.
 other = UsdImagingGL.Engine(parameters)

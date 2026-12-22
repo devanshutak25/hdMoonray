@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Mon, 7 Apr 2025 00:08:25 +1000
-Subject: [PATCH 01/38] microhttpd needs to link with DL
+Subject: [PATCH 01/39] microhttpd needs to link with DL
 
 (cherry picked from commit 185e5516445deba20d9139da9830f44fc679625d)
 ---
@@ -24,7 +24,7 @@ index 16a8c7abbbc40bcbd5bb1d625cf72c773d31deee..b75c339105e9b2a6e4914b09a343be99
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:09 +1000
-Subject: [PATCH 02/38] Windows/MSVC CMake configuration
+Subject: [PATCH 02/39] Windows/MSVC CMake configuration
 
 (cherry picked from commit 32a4abb073756d663d8418a7750306b38cbd5264)
 ---
@@ -615,7 +615,7 @@ index dd96b9dab4582f2522d1b8fef3cb81794819b469..14befca363a1e6d21a9daf3860a668d2
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:15 +1000
-Subject: [PATCH 03/38] rendering/shading - header guards needed on windows
+Subject: [PATCH 03/39] rendering/shading - header guards needed on windows
 
 (cherry picked from commit 3273f2438b148c20c9c717760280fc937fab4428)
 ---
@@ -1459,7 +1459,7 @@ index 2e6842066e279946fac9411ae2810eccdd2a5145..12c6ef3e4be59c106863e6432cb0c5a2
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:18 +1000
-Subject: [PATCH 04/38] rendering/pbr- header guards needed on windows
+Subject: [PATCH 04/39] rendering/pbr- header guards needed on windows
 
 (cherry picked from commit 0ccfeae5fc7c1afb4ce5e1a5e0a7ff2ac199fb7a)
 ---
@@ -1774,7 +1774,7 @@ index 08129403440e20f143a3999a21caa6d54c133678..984b7d8472471bf3b2a6a5746768122f
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:21 +1000
-Subject: [PATCH 05/38] rendering/geom - header guards needed for windows
+Subject: [PATCH 05/39] rendering/geom - header guards needed for windows
 
 (cherry picked from commit e5d689eab41bf3239f676cee9c2df29d61139985)
 ---
@@ -1844,7 +1844,7 @@ index 76eb907b15eeb51b635112cf944593cbb69a851e..77c143fb706660f3adc7574fb5727030
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:23 +1000
-Subject: [PATCH 06/38] common/mcrt_util windows changes
+Subject: [PATCH 06/39] common/mcrt_util windows changes
 
 (cherry picked from commit 41955acc15b9794a9e840b67fd7e9fd59dc6650c)
 ---
@@ -2878,7 +2878,7 @@ index b9930a80c2475fb6c7a9e2faf8c68e5c30eb1a0b..725513b453191dc48b94620a4d4432eb
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:25 +1000
-Subject: [PATCH 07/38] common/file_resource & time changes for windows
+Subject: [PATCH 07/39] common/file_resource & time changes for windows
 
 (cherry picked from commit 020f493b58265dcaf0b1074b0cab2523b6766eec)
 ---
@@ -2935,7 +2935,7 @@ index a4b66964413f2637f223ad64901efc054f2b1ed2..a74cd94c2d3dfb503b3ae5a8174dda3b
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:27 +1000
-Subject: [PATCH 08/38] deepfile - windows fix
+Subject: [PATCH 08/39] deepfile - windows fix
 
 (cherry picked from commit ea4be95a5688046d4ce55e7f88fce023fe80b745)
 ---
@@ -2961,7 +2961,7 @@ index fcb89e453bf1191e1c6d48ea402ca6b2d3b23cb1..f9d63244fb195e41eb171bdb5bdd0bb3
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:29 +1000
-Subject: [PATCH 09/38] rendering/geom windows support (no VLAs for MSVC C++)
+Subject: [PATCH 09/39] rendering/geom windows support (no VLAs for MSVC C++)
 
 (cherry picked from commit a74d189e387966d050aa9971abb0f31fef0f3a11)
 ---
@@ -3280,7 +3280,7 @@ index dc91070394e2e16318688f251e3f6d091b117fd0..9a3550473166778be8948e42dfaeeed4
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:31 +1000
-Subject: [PATCH 10/38] statistics - windows changes
+Subject: [PATCH 10/39] statistics - windows changes
 
 (cherry picked from commit 2f50ea549cf18830f675fc148554baed08018c48)
 ---
@@ -3360,7 +3360,7 @@ index 0a1f7947666df4d6c984bce23db4122c575922b6..351c808815c2d3c46f843085622a028a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:33 +1000
-Subject: [PATCH 11/38] std::filesystem implementation for UDIM texture
+Subject: [PATCH 11/39] std::filesystem implementation for UDIM texture
 
 (cherry picked from commit 0a904a358b9fda48bb88dd69d805f3b089cc9a49)
 ---
@@ -3423,7 +3423,7 @@ index 9af3ab09d650f7e559d70118615ea56263225dcd..52589dcb4da2d66a100fdeaf559bacdd
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:35 +1000
-Subject: [PATCH 12/38] rendering/shading - windows support
+Subject: [PATCH 12/39] rendering/shading - windows support
 
 (cherry picked from commit dc664c6151176a2d3be9513d1f32f5965b169bb1)
 ---
@@ -3490,7 +3490,7 @@ index 588ba32132c03ddd4f48e84c0e9ab0bf982cd13a..678dcc30a852a757719ce32c7fc481e5
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:37 +1000
-Subject: [PATCH 13/38] rendering/rt - windows support
+Subject: [PATCH 13/39] rendering/rt - windows support
 
 (cherry picked from commit f50d18cd9675770772ded5566f79d97fc943a75f)
 ---
@@ -3539,7 +3539,7 @@ index d45bb6883d625c52916b54aee636ec8e85a5e6ef..854a9da93f3b1266bd119ca0a9ad3318
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:39 +1000
-Subject: [PATCH 14/38] rendering/rndr/statistics - windows support
+Subject: [PATCH 14/39] rendering/rndr/statistics - windows support
 
 (cherry picked from commit 8e4c2f19072520e1e42c7bc79d8a48d14097310f)
 ---
@@ -3741,7 +3741,7 @@ index 3174a85c3795df8089e60bef2ebe1011c61d94b3..a66d71b5078c70bbc3148e9880ab8424
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:41 +1000
-Subject: [PATCH 15/38] std::filesystem for RenderOutputDriver
+Subject: [PATCH 15/39] std::filesystem for RenderOutputDriver
 
 (cherry picked from commit a9e42e1a3e11f269f047f975a770b0e6ab8f1a27)
 ---
@@ -3792,7 +3792,7 @@ index 4db394fbde33d44e0ea6a902e9b1544ca6d498a1..be92a9c467f401b669dddd3a41460d5a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:42 +1000
-Subject: [PATCH 16/38] std::chrono sleep functions
+Subject: [PATCH 16/39] std::chrono sleep functions
 
 (cherry picked from commit 99404c020583b01aecebeec298b47f7624a316d8)
 ---
@@ -3998,7 +3998,7 @@ index 6f7b81514bfb312b9734fc8aaf6e028229d27b4b..5adb15baf16d5b150dcb24673cb53f3d
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:44 +1000
-Subject: [PATCH 17/38] rendering/lpe - preprocessor define fixes for MSVC,
+Subject: [PATCH 17/39] rendering/lpe - preprocessor define fixes for MSVC,
  cannot have an empty input so `EVENT` and `LPE_EVENT` are now passed through
 
 (cherry picked from commit d1abc52f4cbb7326f8dbf9df35b4d6e4f87902e8)
@@ -4092,7 +4092,7 @@ index c6ef9a7fbd8e57e8565d43d11587a8f8ce405768..c7a50b381d2c65322e07d5a3692ecc27
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:46 +1000
-Subject: [PATCH 18/38] rendering/rndr - windows support
+Subject: [PATCH 18/39] rendering/rndr - windows support
 
 (cherry picked from commit 688c7feadd2b99bf021aca0b2a15a519b1fe176b)
 ---
@@ -4484,7 +4484,7 @@ index e94728ddbf74abc370d70fa0a5f5feb4726b0816..df57803c25392da28ab99c3a6852f6bc
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:48 +1000
-Subject: [PATCH 19/38] rendering/pbr - windows support
+Subject: [PATCH 19/39] rendering/pbr - windows support
 
 (cherry picked from commit f9cc79d9c242a5f0f70d29782e5948beda305946)
 ---
@@ -4818,7 +4818,7 @@ index 5b5b1d6cd275e8e6a876b7ebdc827c7f0c02ac47..89892bb141a562e274af67107c006ad7
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:50 +1000
-Subject: [PATCH 20/38] rendering/mcrt_common - boost::stacktrace on windows
+Subject: [PATCH 20/39] rendering/mcrt_common - boost::stacktrace on windows
 
 (cherry picked from commit afe27da1cbce6fca5a19a4d8c944334303cc46d4)
 ---
@@ -4914,7 +4914,7 @@ index 7b6cc82eeec2c85bbd4eff4afa84d569b49e12e6..48e2c07999e895cb82da229b29c33809
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:52 +1000
-Subject: [PATCH 21/38] rendering/mcrt_common - macro tweaks to get around MSVC
+Subject: [PATCH 21/39] rendering/mcrt_common - macro tweaks to get around MSVC
  not allowing a 0-sized pad array
 
 (cherry picked from commit cd9a846268aab6e8a07d1ef2a1cd8bb2b83df939)
@@ -4953,7 +4953,7 @@ index a6efb0329030c59398d2dc5a1da2c5f29409e093..86c307d1f98891de408153103739d6f0
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:54 +1000
-Subject: [PATCH 22/38] rendering/mcrt_common - std::chrono clock
+Subject: [PATCH 22/39] rendering/mcrt_common - std::chrono clock
  implementation
 
 (cherry picked from commit 871ab6e2594449687228ed115fb610bf4bfc7dc3)
@@ -5040,7 +5040,7 @@ index 34bdff66fc6c396b395be52d2cfcf885094a094b..5ac5ab1d2ab3d18231029eba8798987e
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:56 +1000
-Subject: [PATCH 23/38] rendering/bvh - windows support
+Subject: [PATCH 23/39] rendering/bvh - windows support
 
 (cherry picked from commit e425507090a13fc5a0da9845b6cbd6ce953b8c96)
 ---
@@ -5230,7 +5230,7 @@ index f4c98ed1c0d12c6702c183dbc5df04011fd7c2f6..c928297f9545932979b3e6310c5e1666
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 00:23:42 +0530
-Subject: [PATCH 24/38] mcrt_common/Util.cc: Windows thread id, sleep and
+Subject: [PATCH 24/39] mcrt_common/Util.cc: Windows thread id, sleep and
  stacktrace on top of upstream
 
 Replaces the cherry-picked Moonraker version, which reverted upstream's
@@ -5347,7 +5347,7 @@ index 48e2c07999e895cb82da229b29c3380908203940..ec7e00de9f815a129bdf35ceadb12f31
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 03:29:40 +0530
-Subject: [PATCH 25/38] Windows: build and render with MSVC
+Subject: [PATCH 25/39] Windows: build and render with MSVC
 
 - Ray/RayState: explicit padding so ISPC layouts match MSVC (no base tail-padding reuse)
 - Aov.hh: MSVC STL sizes for ISPC too (__WIN32__)
@@ -6512,7 +6512,7 @@ index 14befca363a1e6d21a9daf3860a668d20fdb342c..e5eacfdb671e6d73e777a8a541f4d718
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 04:05:17 +0530
-Subject: [PATCH 26/38] Windows: clean process exit, config fixes
+Subject: [PATCH 26/39] Windows: clean process exit, config fixes
 
 - ~RenderDriver: skip the render-thread handshake while the process is exiting (Windows kills
   other threads before DLL static destructors run)
@@ -6588,7 +6588,7 @@ index 7a2d750f4a4692288f4a7feac674c218d18f77ad..be50b46c17d720f1ff220f51f3b36429
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 05:00:29 +0530
-Subject: [PATCH 27/38] ImageDistribution: keep a 1x1 base level
+Subject: [PATCH 27/39] ImageDistribution: keep a 1x1 base level
 
 Hosts such as Blender write constant-color environment maps as 1x1 images.
 Skipping every 1x1 level left no levels and threw 'Cannot seek into image
@@ -6618,7 +6618,7 @@ index e0af929b065646e2c48a48f770880272d8f24a90..b7523d4668cbb8c5030f8bc0873bdfdc
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 17:27:30 +0530
-Subject: [PATCH 28/38] ProjectiveCamera: per-instance attribute keys
+Subject: [PATCH 28/39] ProjectiveCamera: per-instance attribute keys
 
 The keys were static and taken from the first camera class seen. PerspectiveCamera
 and OrthographicCamera declare these attributes at different offsets, so a process
@@ -6711,7 +6711,7 @@ index 2e423976a67ce911b7a08f4cfc3a7a9ab21c0878..c1f9856c3221d922cb7cbde3f0fbc7cb
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 18:28:22 +0530
-Subject: [PATCH 29/38] MeshLight: map shaders at the light's hit point; meshes
+Subject: [PATCH 29/39] MeshLight: map shaders at the light's hit point; meshes
  without attributes
 
 - MeshLight::eval sampled its map_shader at the shading point p, not at the hit
@@ -6808,7 +6808,7 @@ index 77af54111d77e1984988653472f6854b5aa2abaa..dcdc014d4895348e6f523ac00042e18e
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 21:00:03 +0530
-Subject: [PATCH 30/38] RenderContext: join DSO paths with ';' on Windows
+Subject: [PATCH 30/39] RenderContext: join DSO paths with ';' on Windows
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
@@ -6835,7 +6835,7 @@ index 32493804b4480290bbd7be0abf8ed7e5b6a7bcc5..c648aaeef5469d62e914ef6bb459066a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 29 Nov 2026 22:20:13 +0530
-Subject: [PATCH 31/38] Windows render stats: process times and absolute scene
+Subject: [PATCH 31/39] Windows render stats: process times and absolute scene
  paths
 
 getProcessUtilization had an empty Windows branch (uninitialized user/prep times);
@@ -6922,7 +6922,7 @@ index 3bb598940dfeac5aebc621e14ad7c2138d8f7818..f640abaa8d47ffabb959c37900819330
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 29 Nov 2026 22:20:13 +0530
-Subject: [PATCH 32/38] XPU on Windows: OptiX 8, static cudart, PTX next to
+Subject: [PATCH 32/39] XPU on Windows: OptiX 8, static cudart, PTX next to
  rendering_rt.dll
 
 Driver check via cudaDriverGetVersion, checked cudaFree(0), optixModuleCreate and
@@ -7062,7 +7062,7 @@ index 01d5ef85457f6e0455471076d9ea4de58bdc4594..1536cda8f5786b71cf895db67ec27e9a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 29 Nov 2026 22:20:14 +0530
-Subject: [PATCH 33/38] Fix camera-visible lights in vectorized LPEs;
+Subject: [PATCH 33/39] Fix camera-visible lights in vectorized LPEs;
  MeshLights after frame 1
 
 Shadowed hitLight/lpeStateId locals meant camera rays hitting a light never
@@ -7185,7 +7185,7 @@ index c648aaeef5469d62e914ef6bb459066a2e458409..99cb4f3b68e91589a9e6f6fc492ee58e
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 30 Nov 2026 00:23:16 +0530
-Subject: [PATCH 34/38] XPU: pinned ray staging, chunked post-intersect
+Subject: [PATCH 34/39] XPU: pinned ray staging, chunked post-intersect
  routing, drop dead copy
 
 - OptiX queues fill a per-thread pinned host buffer (getGPURaysBufUMA), and launch
@@ -7723,7 +7723,7 @@ index 06deba16ea6da9936b9fb8bfe3377a119b01c545..bb0524bd5c8d2af335f081a606b9cc67
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 20 Dec 2026 13:15:19 +0530
-Subject: [PATCH 35/38] Fix orthographic camera motion blur and BakeCamera
+Subject: [PATCH 35/39] Fix orthographic camera motion blur and BakeCamera
  crash
 
 OrthographicCamera transformed ray directions as points, so a moving
@@ -7789,7 +7789,7 @@ index a2a971773bbf0e1d86ff182e462b0289e9b19554..ac42139586625fbbf421907f55be8e57
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 21 Dec 2026 01:31:21 +0530
-Subject: [PATCH 36/38] BsdfOneSampler: return the color through a parameter
+Subject: [PATCH 36/39] BsdfOneSampler: return the color through a parameter
 
 ispc returns a struct in registers, MSVC passes a hidden pointer for it, so
 on Windows every argument of BsdfOneSamplerv_eval/sample was off by one.
@@ -7914,7 +7914,7 @@ index 5a1bc6ebbe7e4e36214b34b3860f0f26bfc50fe1..fd734d808c47a3396e4058f8ca894119
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 22 Dec 2026 20:59:16 +0530
-Subject: [PATCH 37/38] Second motion sample for instances, shadow and
+Subject: [PATCH 37/39] Second motion sample for instances, shadow and
  checkpoint state fixes
 
 RdlInstancerGeometry has xform_list_1, the instances' transforms at the
@@ -8523,7 +8523,7 @@ index f770e6c8dd9a91101bc94aefc91511b826ad9ae1..b7b94294508087268d3cab04f7189f71
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 01:16:54 +0530
-Subject: [PATCH 38/38] Races, state kept between frames, mirrored and emissive
+Subject: [PATCH 38/39] Races, state kept between frames, mirrored and emissive
  volumes
 
 - The beauty and alpha AOVs, which display filters read, could miss a sample
@@ -9439,3 +9439,61 @@ index 043ea037df030d123a7ad3d2529c7887c87f5aee..0356324c093ac32bed19d56067d4479b
                  }
              }
          }
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Wed, 23 Dec 2026 04:18:38 +0530
+Subject: [PATCH 39/39] Textures: names are UTF-8, also in hosts with another
+ code page
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ lib/rendering/shading/UdimTexture.cc              | 6 +++---
+ lib/rendering/texturing/sampler/TextureSampler.cc | 4 ++--
+ 2 files changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/lib/rendering/shading/UdimTexture.cc b/lib/rendering/shading/UdimTexture.cc
+index 0356324c093ac32bed19d56067d4479bd6c2cfa5..372f833bdceb902e6524ce8847b399808bf0ddb8 100644
+--- a/lib/rendering/shading/UdimTexture.cc
++++ b/lib/rendering/shading/UdimTexture.cc
+@@ -100,15 +100,15 @@ getUdimFilenames(const std::string& filename,
+ {
+     size_t udimPos = filename.find("<UDIM>");
+     if (udimPos != std::string::npos) {
+-        const std::filesystem::path path(filename);
++        const std::filesystem::path path = std::filesystem::u8path(filename);
+         // The tiles are found again by their path, so spell the folder like the pattern: directory_iterator puts the
+         // platform's separator before the name, where the pattern may have a '/'.
+-        const std::string name = path.filename().string();
++        const std::string name = path.filename().u8string();
+         const std::string folder = filename.substr(0, filename.size() - name.size());
+         const std::string baseFileName = name.substr(0, name.find("<UDIM>"));
+         for (const auto& d : std::filesystem::directory_iterator(path.parent_path())) {
+             if (std::filesystem::is_regular_file(d.status()) || std::filesystem::is_symlink(d.status())) {
+-                const std::string found = d.path().filename().string();
++                const std::string found = d.path().filename().u8string();
+                 if (found.compare(0, baseFileName.size(), baseFileName) == 0) {
+                     filenames.push_back(folder + found);
+                 }
+diff --git a/lib/rendering/texturing/sampler/TextureSampler.cc b/lib/rendering/texturing/sampler/TextureSampler.cc
+index 3961fd0d84a1491194e9e03370b760a7ae1c6610..16522ce145ad1cccc075b5046c2bfb50429e8b7c 100644
+--- a/lib/rendering/texturing/sampler/TextureSampler.cc
++++ b/lib/rendering/texturing/sampler/TextureSampler.cc
+@@ -19,7 +19,7 @@
+ #include <algorithm> // min, max
+ #include <cerrno>
+ #include <cstring>
+-#include <filesystem>
++#include <OpenImageIO/filesystem.h>
+ #include <sys/stat.h>
+ 
+ namespace {
+@@ -90,7 +90,7 @@ TextureSampler::getHandle(const std::string& fileName,
+     MNRY_ASSERT(mTextureSystem);
+     MNRY_ASSERT(perThread == mTextureSystem->get_perthread_info());
+ 
+-    if (!std::filesystem::exists(fileName)) {
++    if (!OIIO::Filesystem::exists(fileName)) {
+         return nullptr;
+     }
+ 
