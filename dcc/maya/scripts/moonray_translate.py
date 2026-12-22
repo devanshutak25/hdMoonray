@@ -13,6 +13,13 @@ import traceback
 from pxr import CameraUtil, Gf, Usd, UsdGeom, UsdImagingGL, UsdShade
 
 RENDERER = 'HdMoonrayRendererPlugin'
+# Channels of an image with AOVs, which has its own copy of the beauty.
+BEAUTY = {'beauty': '["result"] = "beauty"', 'alpha': '["result"] = "alpha", ["channel_name"] = "A"'}
+AOVS = {
+    'depth': '["result"] = "depth", ["channel_name"] = "Z", ["math_filter"] = "min"',
+    'normal': '["result"] = "state variable", ["state_variable"] = "N", ["channel_name"] = "N", '
+              '["channel_suffix_mode"] = "xyz"',
+}
 
 
 def find_camera(stage, path):
@@ -26,7 +33,7 @@ def find_camera(stage, path):
 
 
 def drop_empty_materials(stage):
-    """Maya exports what it can't convert, its default material too, without a shader. MoonRay would show its magenta
+    """Maya exports what it can't convert without a shader. MoonRay would show its magenta
     error material on what is bound to them; unbound, it is the default grey."""
     empty = {p.GetPath() for p in stage.Traverse() if p.IsA(UsdShade.Material) and not any(
         output.HasConnectedSource() for output in UsdShade.Material(p).GetOutputs())}
@@ -51,15 +58,13 @@ def translate(job):
         raise RuntimeError(f'{RENDERER} did not load; found: {engine.GetRendererPlugins()}')
     for name, value in job['settings'].items():
         engine.SetRendererSetting(name, value)
-    # The export holds one time sample; its camera's shutter would still turn motion blur on.
-    engine.SetRendererSetting('enableMotionBlur', False)
+    engine.SetRendererSetting('enableMotionBlur', job['motion_blur'])
     # No extension: large arrays go to a binary .rdlb, the rest to a readable .rdla.
     engine.SetRendererSetting('rdlOutput', job['rdl'])
 
     engine.SetRenderBufferSize(Gf.Vec2i(width, height))
     engine.SetFraming(CameraUtil.Framing(Gf.Range2f(Gf.Vec2f(0, 0), Gf.Vec2f(width, height)),
                                          Gf.Rect2i(Gf.Vec2i(0, 0), width, height)))
-    engine.SetWindowPolicy(getattr(CameraUtil, job['window_policy']))
     engine.SetCameraPath(camera.GetPath())
 
     params = UsdImagingGL.RenderParams()
@@ -67,8 +72,7 @@ def translate(job):
     params.complexity = 1.2  # subdivision level 2, for meshes that Maya shows smoothed
     params.showProxy = False
     params.showRender = True
-    # shortcut: this first pass writes the RDL, but also starts a render on all threads, which ends with this
-    # process. It costs a second geometry build; give the delegate "disableRender" when it can come from outside.
+    # The first pass writes the RDL. HDMOONRAY_DISABLE_RENDER keeps the delegate from starting to render too.
     engine.Render(stage.GetPseudoRoot(), params)
 
     # Hydra's extra AOVs (depth, ids) came along as RenderOutputs; moonray.exe would write each to its own file.
@@ -76,6 +80,12 @@ def translate(job):
         outputs = re.findall(r'^RenderOutput\("((?:[^"\\]|\\.)*)"\)', f.read(), re.M)
     with open(job['rdl'] + '_outputs.rdla', 'w', encoding='utf-8') as f:
         f.writelines(f'RenderOutput("{name}") {{\n    ["active"] = false,\n}}\n' for name in outputs)
+        if job['aovs']:
+            # Two-stage output writes to /tmp first, which Windows doesn't have.
+            f.write('SceneVariables {\n    ["two_stage_output"] = false,\n}\n')
+            for name, attributes in {**BEAUTY, **{a: AOVS[a] for a in job['aovs']}}.items():
+                f.write(f'RenderOutput("maya_{name}") {{\n    ["file_name"] = "aovs.exr", '
+                        f'["channel_format"] = "float", {attributes},\n}}\n')
 
 
 if __name__ == '__main__':

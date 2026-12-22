@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Mon, 7 Apr 2025 00:08:25 +1000
-Subject: [PATCH 01/37] microhttpd needs to link with DL
+Subject: [PATCH 01/38] microhttpd needs to link with DL
 
 (cherry picked from commit 185e5516445deba20d9139da9830f44fc679625d)
 ---
@@ -24,7 +24,7 @@ index 16a8c7abbbc40bcbd5bb1d625cf72c773d31deee..b75c339105e9b2a6e4914b09a343be99
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:09 +1000
-Subject: [PATCH 02/37] Windows/MSVC CMake configuration
+Subject: [PATCH 02/38] Windows/MSVC CMake configuration
 
 (cherry picked from commit 32a4abb073756d663d8418a7750306b38cbd5264)
 ---
@@ -615,7 +615,7 @@ index dd96b9dab4582f2522d1b8fef3cb81794819b469..14befca363a1e6d21a9daf3860a668d2
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:15 +1000
-Subject: [PATCH 03/37] rendering/shading - header guards needed on windows
+Subject: [PATCH 03/38] rendering/shading - header guards needed on windows
 
 (cherry picked from commit 3273f2438b148c20c9c717760280fc937fab4428)
 ---
@@ -1459,7 +1459,7 @@ index 2e6842066e279946fac9411ae2810eccdd2a5145..12c6ef3e4be59c106863e6432cb0c5a2
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:18 +1000
-Subject: [PATCH 04/37] rendering/pbr- header guards needed on windows
+Subject: [PATCH 04/38] rendering/pbr- header guards needed on windows
 
 (cherry picked from commit 0ccfeae5fc7c1afb4ce5e1a5e0a7ff2ac199fb7a)
 ---
@@ -1774,7 +1774,7 @@ index 08129403440e20f143a3999a21caa6d54c133678..984b7d8472471bf3b2a6a5746768122f
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:21 +1000
-Subject: [PATCH 05/37] rendering/geom - header guards needed for windows
+Subject: [PATCH 05/38] rendering/geom - header guards needed for windows
 
 (cherry picked from commit e5d689eab41bf3239f676cee9c2df29d61139985)
 ---
@@ -1844,7 +1844,7 @@ index 76eb907b15eeb51b635112cf944593cbb69a851e..77c143fb706660f3adc7574fb5727030
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:23 +1000
-Subject: [PATCH 06/37] common/mcrt_util windows changes
+Subject: [PATCH 06/38] common/mcrt_util windows changes
 
 (cherry picked from commit 41955acc15b9794a9e840b67fd7e9fd59dc6650c)
 ---
@@ -2878,7 +2878,7 @@ index b9930a80c2475fb6c7a9e2faf8c68e5c30eb1a0b..725513b453191dc48b94620a4d4432eb
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:25 +1000
-Subject: [PATCH 07/37] common/file_resource & time changes for windows
+Subject: [PATCH 07/38] common/file_resource & time changes for windows
 
 (cherry picked from commit 020f493b58265dcaf0b1074b0cab2523b6766eec)
 ---
@@ -2935,7 +2935,7 @@ index a4b66964413f2637f223ad64901efc054f2b1ed2..a74cd94c2d3dfb503b3ae5a8174dda3b
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:27 +1000
-Subject: [PATCH 08/37] deepfile - windows fix
+Subject: [PATCH 08/38] deepfile - windows fix
 
 (cherry picked from commit ea4be95a5688046d4ce55e7f88fce023fe80b745)
 ---
@@ -2961,7 +2961,7 @@ index fcb89e453bf1191e1c6d48ea402ca6b2d3b23cb1..f9d63244fb195e41eb171bdb5bdd0bb3
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:29 +1000
-Subject: [PATCH 09/37] rendering/geom windows support (no VLAs for MSVC C++)
+Subject: [PATCH 09/38] rendering/geom windows support (no VLAs for MSVC C++)
 
 (cherry picked from commit a74d189e387966d050aa9971abb0f31fef0f3a11)
 ---
@@ -3280,7 +3280,7 @@ index dc91070394e2e16318688f251e3f6d091b117fd0..9a3550473166778be8948e42dfaeeed4
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:31 +1000
-Subject: [PATCH 10/37] statistics - windows changes
+Subject: [PATCH 10/38] statistics - windows changes
 
 (cherry picked from commit 2f50ea549cf18830f675fc148554baed08018c48)
 ---
@@ -3360,7 +3360,7 @@ index 0a1f7947666df4d6c984bce23db4122c575922b6..351c808815c2d3c46f843085622a028a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:33 +1000
-Subject: [PATCH 11/37] std::filesystem implementation for UDIM texture
+Subject: [PATCH 11/38] std::filesystem implementation for UDIM texture
 
 (cherry picked from commit 0a904a358b9fda48bb88dd69d805f3b089cc9a49)
 ---
@@ -3423,7 +3423,7 @@ index 9af3ab09d650f7e559d70118615ea56263225dcd..52589dcb4da2d66a100fdeaf559bacdd
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:35 +1000
-Subject: [PATCH 12/37] rendering/shading - windows support
+Subject: [PATCH 12/38] rendering/shading - windows support
 
 (cherry picked from commit dc664c6151176a2d3be9513d1f32f5965b169bb1)
 ---
@@ -3490,7 +3490,7 @@ index 588ba32132c03ddd4f48e84c0e9ab0bf982cd13a..678dcc30a852a757719ce32c7fc481e5
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:37 +1000
-Subject: [PATCH 13/37] rendering/rt - windows support
+Subject: [PATCH 13/38] rendering/rt - windows support
 
 (cherry picked from commit f50d18cd9675770772ded5566f79d97fc943a75f)
 ---
@@ -3539,7 +3539,7 @@ index d45bb6883d625c52916b54aee636ec8e85a5e6ef..854a9da93f3b1266bd119ca0a9ad3318
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:39 +1000
-Subject: [PATCH 14/37] rendering/rndr/statistics - windows support
+Subject: [PATCH 14/38] rendering/rndr/statistics - windows support
 
 (cherry picked from commit 8e4c2f19072520e1e42c7bc79d8a48d14097310f)
 ---
@@ -3741,7 +3741,7 @@ index 3174a85c3795df8089e60bef2ebe1011c61d94b3..a66d71b5078c70bbc3148e9880ab8424
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:41 +1000
-Subject: [PATCH 15/37] std::filesystem for RenderOutputDriver
+Subject: [PATCH 15/38] std::filesystem for RenderOutputDriver
 
 (cherry picked from commit a9e42e1a3e11f269f047f975a770b0e6ab8f1a27)
 ---
@@ -3792,7 +3792,7 @@ index 4db394fbde33d44e0ea6a902e9b1544ca6d498a1..be92a9c467f401b669dddd3a41460d5a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:42 +1000
-Subject: [PATCH 16/37] std::chrono sleep functions
+Subject: [PATCH 16/38] std::chrono sleep functions
 
 (cherry picked from commit 99404c020583b01aecebeec298b47f7624a316d8)
 ---
@@ -3998,7 +3998,7 @@ index 6f7b81514bfb312b9734fc8aaf6e028229d27b4b..5adb15baf16d5b150dcb24673cb53f3d
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:44 +1000
-Subject: [PATCH 17/37] rendering/lpe - preprocessor define fixes for MSVC,
+Subject: [PATCH 17/38] rendering/lpe - preprocessor define fixes for MSVC,
  cannot have an empty input so `EVENT` and `LPE_EVENT` are now passed through
 
 (cherry picked from commit d1abc52f4cbb7326f8dbf9df35b4d6e4f87902e8)
@@ -4092,7 +4092,7 @@ index c6ef9a7fbd8e57e8565d43d11587a8f8ce405768..c7a50b381d2c65322e07d5a3692ecc27
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:46 +1000
-Subject: [PATCH 18/37] rendering/rndr - windows support
+Subject: [PATCH 18/38] rendering/rndr - windows support
 
 (cherry picked from commit 688c7feadd2b99bf021aca0b2a15a519b1fe176b)
 ---
@@ -4484,7 +4484,7 @@ index e94728ddbf74abc370d70fa0a5f5feb4726b0816..df57803c25392da28ab99c3a6852f6bc
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:48 +1000
-Subject: [PATCH 19/37] rendering/pbr - windows support
+Subject: [PATCH 19/38] rendering/pbr - windows support
 
 (cherry picked from commit f9cc79d9c242a5f0f70d29782e5948beda305946)
 ---
@@ -4818,7 +4818,7 @@ index 5b5b1d6cd275e8e6a876b7ebdc827c7f0c02ac47..89892bb141a562e274af67107c006ad7
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:50 +1000
-Subject: [PATCH 20/37] rendering/mcrt_common - boost::stacktrace on windows
+Subject: [PATCH 20/38] rendering/mcrt_common - boost::stacktrace on windows
 
 (cherry picked from commit afe27da1cbce6fca5a19a4d8c944334303cc46d4)
 ---
@@ -4914,7 +4914,7 @@ index 7b6cc82eeec2c85bbd4eff4afa84d569b49e12e6..48e2c07999e895cb82da229b29c33809
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:52 +1000
-Subject: [PATCH 21/37] rendering/mcrt_common - macro tweaks to get around MSVC
+Subject: [PATCH 21/38] rendering/mcrt_common - macro tweaks to get around MSVC
  not allowing a 0-sized pad array
 
 (cherry picked from commit cd9a846268aab6e8a07d1ef2a1cd8bb2b83df939)
@@ -4953,7 +4953,7 @@ index a6efb0329030c59398d2dc5a1da2c5f29409e093..86c307d1f98891de408153103739d6f0
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:54 +1000
-Subject: [PATCH 22/37] rendering/mcrt_common - std::chrono clock
+Subject: [PATCH 22/38] rendering/mcrt_common - std::chrono clock
  implementation
 
 (cherry picked from commit 871ab6e2594449687228ed115fb610bf4bfc7dc3)
@@ -5040,7 +5040,7 @@ index 34bdff66fc6c396b395be52d2cfcf885094a094b..5ac5ab1d2ab3d18231029eba8798987e
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:56 +1000
-Subject: [PATCH 23/37] rendering/bvh - windows support
+Subject: [PATCH 23/38] rendering/bvh - windows support
 
 (cherry picked from commit e425507090a13fc5a0da9845b6cbd6ce953b8c96)
 ---
@@ -5230,7 +5230,7 @@ index f4c98ed1c0d12c6702c183dbc5df04011fd7c2f6..c928297f9545932979b3e6310c5e1666
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 00:23:42 +0530
-Subject: [PATCH 24/37] mcrt_common/Util.cc: Windows thread id, sleep and
+Subject: [PATCH 24/38] mcrt_common/Util.cc: Windows thread id, sleep and
  stacktrace on top of upstream
 
 Replaces the cherry-picked Moonraker version, which reverted upstream's
@@ -5347,7 +5347,7 @@ index 48e2c07999e895cb82da229b29c3380908203940..ec7e00de9f815a129bdf35ceadb12f31
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 03:29:40 +0530
-Subject: [PATCH 25/37] Windows: build and render with MSVC
+Subject: [PATCH 25/38] Windows: build and render with MSVC
 
 - Ray/RayState: explicit padding so ISPC layouts match MSVC (no base tail-padding reuse)
 - Aov.hh: MSVC STL sizes for ISPC too (__WIN32__)
@@ -6512,7 +6512,7 @@ index 14befca363a1e6d21a9daf3860a668d20fdb342c..e5eacfdb671e6d73e777a8a541f4d718
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 04:05:17 +0530
-Subject: [PATCH 26/37] Windows: clean process exit, config fixes
+Subject: [PATCH 26/38] Windows: clean process exit, config fixes
 
 - ~RenderDriver: skip the render-thread handshake while the process is exiting (Windows kills
   other threads before DLL static destructors run)
@@ -6588,7 +6588,7 @@ index 7a2d750f4a4692288f4a7feac674c218d18f77ad..be50b46c17d720f1ff220f51f3b36429
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 05:00:29 +0530
-Subject: [PATCH 27/37] ImageDistribution: keep a 1x1 base level
+Subject: [PATCH 27/38] ImageDistribution: keep a 1x1 base level
 
 Hosts such as Blender write constant-color environment maps as 1x1 images.
 Skipping every 1x1 level left no levels and threw 'Cannot seek into image
@@ -6618,7 +6618,7 @@ index e0af929b065646e2c48a48f770880272d8f24a90..b7523d4668cbb8c5030f8bc0873bdfdc
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 17:27:30 +0530
-Subject: [PATCH 28/37] ProjectiveCamera: per-instance attribute keys
+Subject: [PATCH 28/38] ProjectiveCamera: per-instance attribute keys
 
 The keys were static and taken from the first camera class seen. PerspectiveCamera
 and OrthographicCamera declare these attributes at different offsets, so a process
@@ -6711,7 +6711,7 @@ index 2e423976a67ce911b7a08f4cfc3a7a9ab21c0878..c1f9856c3221d922cb7cbde3f0fbc7cb
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 18:28:22 +0530
-Subject: [PATCH 29/37] MeshLight: map shaders at the light's hit point; meshes
+Subject: [PATCH 29/38] MeshLight: map shaders at the light's hit point; meshes
  without attributes
 
 - MeshLight::eval sampled its map_shader at the shading point p, not at the hit
@@ -6808,7 +6808,7 @@ index 77af54111d77e1984988653472f6854b5aa2abaa..dcdc014d4895348e6f523ac00042e18e
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 21:00:03 +0530
-Subject: [PATCH 30/37] RenderContext: join DSO paths with ';' on Windows
+Subject: [PATCH 30/38] RenderContext: join DSO paths with ';' on Windows
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
@@ -6835,7 +6835,7 @@ index 32493804b4480290bbd7be0abf8ed7e5b6a7bcc5..c648aaeef5469d62e914ef6bb459066a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 29 Nov 2026 22:20:13 +0530
-Subject: [PATCH 31/37] Windows render stats: process times and absolute scene
+Subject: [PATCH 31/38] Windows render stats: process times and absolute scene
  paths
 
 getProcessUtilization had an empty Windows branch (uninitialized user/prep times);
@@ -6922,7 +6922,7 @@ index 3bb598940dfeac5aebc621e14ad7c2138d8f7818..f640abaa8d47ffabb959c37900819330
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 29 Nov 2026 22:20:13 +0530
-Subject: [PATCH 32/37] XPU on Windows: OptiX 8, static cudart, PTX next to
+Subject: [PATCH 32/38] XPU on Windows: OptiX 8, static cudart, PTX next to
  rendering_rt.dll
 
 Driver check via cudaDriverGetVersion, checked cudaFree(0), optixModuleCreate and
@@ -7062,7 +7062,7 @@ index 01d5ef85457f6e0455471076d9ea4de58bdc4594..1536cda8f5786b71cf895db67ec27e9a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 29 Nov 2026 22:20:14 +0530
-Subject: [PATCH 33/37] Fix camera-visible lights in vectorized LPEs;
+Subject: [PATCH 33/38] Fix camera-visible lights in vectorized LPEs;
  MeshLights after frame 1
 
 Shadowed hitLight/lpeStateId locals meant camera rays hitting a light never
@@ -7185,7 +7185,7 @@ index c648aaeef5469d62e914ef6bb459066a2e458409..99cb4f3b68e91589a9e6f6fc492ee58e
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 30 Nov 2026 00:23:16 +0530
-Subject: [PATCH 34/37] XPU: pinned ray staging, chunked post-intersect
+Subject: [PATCH 34/38] XPU: pinned ray staging, chunked post-intersect
  routing, drop dead copy
 
 - OptiX queues fill a per-thread pinned host buffer (getGPURaysBufUMA), and launch
@@ -7723,7 +7723,7 @@ index 06deba16ea6da9936b9fb8bfe3377a119b01c545..bb0524bd5c8d2af335f081a606b9cc67
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 20 Dec 2026 13:15:19 +0530
-Subject: [PATCH 35/37] Fix orthographic camera motion blur and BakeCamera
+Subject: [PATCH 35/38] Fix orthographic camera motion blur and BakeCamera
  crash
 
 OrthographicCamera transformed ray directions as points, so a moving
@@ -7789,7 +7789,7 @@ index a2a971773bbf0e1d86ff182e462b0289e9b19554..ac42139586625fbbf421907f55be8e57
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 21 Dec 2026 01:31:21 +0530
-Subject: [PATCH 36/37] BsdfOneSampler: return the color through a parameter
+Subject: [PATCH 36/38] BsdfOneSampler: return the color through a parameter
 
 ispc returns a struct in registers, MSVC passes a hidden pointer for it, so
 on Windows every argument of BsdfOneSamplerv_eval/sample was off by one.
@@ -7914,7 +7914,7 @@ index 5a1bc6ebbe7e4e36214b34b3860f0f26bfc50fe1..fd734d808c47a3396e4058f8ca894119
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 22 Dec 2026 20:59:16 +0530
-Subject: [PATCH 37/37] Second motion sample for instances, shadow and
+Subject: [PATCH 37/38] Second motion sample for instances, shadow and
  checkpoint state fixes
 
 RdlInstancerGeometry has xform_list_1, the instances' transforms at the
@@ -8519,3 +8519,923 @@ index f770e6c8dd9a91101bc94aefc91511b826ad9ae1..b7b94294508087268d3cab04f7189f71
              const_cast<geom::Procedural *>(procedural)->forEachPrimitive(shadowLinkingSetter);
          }
      }
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Wed, 23 Dec 2026 01:16:54 +0530
+Subject: [PATCH 38/38] Races, state kept between frames, mirrored and emissive
+ volumes
+
+- The beauty and alpha AOVs, which display filters read, could miss a sample
+  in vectorized and XPU mode: they were copied from the render buffer while
+  other threads added to it
+- Finished frames could be shown with unsampled pixels filled in
+- Render space follows the camera when the geometry is loaded again, or in
+  every frame if the host asks for it (setRenderSpaceFollowsCamera)
+- The film is made again when an output's filter or type changes, DeepBuffer
+  copies the AOV schema, the GPU accelerator follows edits made in other modes
+- Material ids are never used again, and queues of materials first rendered
+  in scalar mode are allocated
+- BVHHandle keeps its Embree scene alive
+- Resumed frames whose size isn't a multiple of 8 ended early
+- Checkpoints are written next to the previous one, then replace it
+- Mirrored volumes, emission by the shader of a VDB without an emission grid,
+  and too much emission in dense volumes
+- Instances that don't move blur with their moving reference
+- UDIM tiles are found when the path has forward slashes
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ lib/rendering/geom/InstanceProceduralLeaf.cc  |  5 +++
+ lib/rendering/geom/prim/BVHHandle.h           |  6 ++-
+ lib/rendering/geom/prim/VdbVolume.cc          | 14 +++++--
+ lib/rendering/geom/prim/VdbVolume.h           |  5 ---
+ .../geom/prim/VolumeAssignmentTable.cc        |  2 +-
+ lib/rendering/pbr/core/DeepBuffer.cc          | 12 +++---
+ lib/rendering/pbr/core/DeepBuffer.h           |  2 +-
+ lib/rendering/pbr/core/Scene.cc               |  9 ++++-
+ .../pbr/integrator/PathIntegratorVolume.cc    | 33 ++++++++++++-----
+ lib/rendering/rndr/Film.cc                    | 16 ++++----
+ lib/rendering/rndr/Film.h                     |  2 +-
+ lib/rendering/rndr/RenderContext.cc           | 36 +++++++++++++++---
+ lib/rendering/rndr/RenderContext.h            |  9 +++++
+ lib/rendering/rndr/RenderDriver.cc            | 16 ++++++--
+ lib/rendering/rndr/RenderDriver.h             |  2 +-
+ .../rndr/RenderFrameCheckpointResume.cc       |  8 +++-
+ lib/rendering/rndr/RenderOutputWriter.cc      | 26 +++++++++++++
+ lib/rendering/rndr/RenderTimingRecord.cc      |  4 +-
+ lib/rendering/rndr/RenderTimingRecord.h       |  2 +-
+ .../rndr/adaptive/AdaptiveRegions.cc          |  3 +-
+ lib/rendering/rt/GeometryManager.cc           | 10 ++---
+ lib/rendering/shading/Material.cc             | 37 ++++++-------------
+ lib/rendering/shading/Material.h              |  5 ---
+ lib/rendering/shading/RootShader.h            |  6 +--
+ lib/rendering/shading/UdimTexture.cc          | 12 ++++--
+ 25 files changed, 185 insertions(+), 97 deletions(-)
+
+diff --git a/lib/rendering/geom/InstanceProceduralLeaf.cc b/lib/rendering/geom/InstanceProceduralLeaf.cc
+index acc72c2d462c3e3f77927df8f54bd8865572ac61..d10c1f27253f16558b95fd595fafce6ecb8306e4 100644
+--- a/lib/rendering/geom/InstanceProceduralLeaf.cc
++++ b/lib/rendering/geom/InstanceProceduralLeaf.cc
+@@ -488,6 +488,11 @@ InstanceProceduralLeaf::instanceWithXforms(const GenerateContext& generateContex
+             }
+ 
+             if (useRefXforms) {
++                // an instance that doesn't move by itself still moves with its reference
++                if (xform.size() == 1 && generateContext.isMotionBlurOn() &&
++                    refXforms[index][0] != refXforms[index][1]) {
++                    xform.push_back(xform[0]);
++                }
+                 for (size_t j = 0; j < xform.size(); ++j) {
+                     xform[j] = refXforms[index][j] * xform[j];
+                 }
+diff --git a/lib/rendering/geom/prim/BVHHandle.h b/lib/rendering/geom/prim/BVHHandle.h
+index 3338b4c11e55d642d3ac1b5d7eda61075bda16ab..84465023614767f7154c7432ee1c20cf4a6a8afa 100644
+--- a/lib/rendering/geom/prim/BVHHandle.h
++++ b/lib/rendering/geom/prim/BVHHandle.h
+@@ -24,13 +24,17 @@ public:
+     BVHHandle(RTCScene& parentScene,
+               uint32_t geomID):
+               mParentScene(parentScene),
+-              mGeomID(geomID) {}
++              mGeomID(geomID) {
++        // A rebuild gives an instanced primitive a new scene and releases the old one, before this leaves it.
++        if (mParentScene != nullptr) rtcRetainScene(mParentScene);
++    }
+ 
+     ~BVHHandle() {
+         if (mParentScene != nullptr && mGeomID != RTC_INVALID_GEOMETRY_ID) {
+             rtcDetachGeometry(mParentScene, mGeomID);
+             rtcReleaseGeometry(rtcGetGeometry(mParentScene, mGeomID));
+         }
++        if (mParentScene != nullptr) rtcReleaseScene(mParentScene);
+         mParentScene = nullptr;
+         mGeomID = RTC_INVALID_GEOMETRY_ID;
+     }
+diff --git a/lib/rendering/geom/prim/VdbVolume.cc b/lib/rendering/geom/prim/VdbVolume.cc
+index 011b58059dd158493c56cc4df8182cea2b5d0569..09e0ee33991ce678f0fae08119277125cd21eaeb 100644
+--- a/lib/rendering/geom/prim/VdbVolume.cc
++++ b/lib/rendering/geom/prim/VdbVolume.cc
+@@ -775,7 +775,10 @@ VdbVolume::evalVolumeCoefficients(mcrt_common::ThreadLocalState* tls,
+                                              p,
+                                              mode));
+     *albedo = Color(1.0f);
+-    if (temperature) {
++    if (temperature && !mHasEmissionField) {
++        // The shader emits by itself, as in other primitives, in the voxels that have any density.
++        *temperature = evalTemperature(tls, volumeId, pSample);
++    } else if (temperature) {
+         const auto colorVector = mEmissionSampler.eval(tls,
+                                                        volumeId,
+                                                        p,
+@@ -796,6 +799,11 @@ VdbVolume::evalTemperature(mcrt_common::ThreadLocalState* tls,
+                            uint32_t volumeId,
+                            const Vec3f& pSample) const
+ {
++    if (!mHasEmissionField) {
++        const openvdb::Vec3d p(pSample[0], pSample[1], pSample[2]);
++        return Color(mDensitySampler.eval(tls, volumeId, p, Interpolation::POINT) > 0.0f ? 1.0f : 0.0f);
++    }
++
+     const openvdb::Vec3d p(pSample[0],
+                            pSample[1],
+                            pSample[2]);
+@@ -1259,7 +1267,7 @@ VdbVolume::initializePhase2(const scene_rdl2::rdl2::Geometry& rdlGeometry,
+                                       mLinearTransform[1]->mIndexToRender,
+                                       0.5f);
+ 
+-        mFeatureSize = cbrt(indexToRenderMid.det());
++        mFeatureSize = cbrt(scene_rdl2::math::abs(indexToRenderMid.det())); // negative when mirrored
+ 
+         // vdb ray intersector does not support grids with non-uniform voxels
+         if (mHasUniformVoxels) {
+@@ -1284,7 +1292,7 @@ VdbVolume::initializePhase2(const scene_rdl2::rdl2::Geometry& rdlGeometry,
+                                      mPrimToRender[1],
+                                      0.5f);
+ 
+-        mFeatureSize = mTopologyGrid->voxelSize().z() * cbrt(primToRenderMid.det());
++        mFeatureSize = mTopologyGrid->voxelSize().z() * cbrt(scene_rdl2::math::abs(primToRenderMid.det()));
+     }
+ 
+     // Set feature sizes for each instance of this volume.
+diff --git a/lib/rendering/geom/prim/VdbVolume.h b/lib/rendering/geom/prim/VdbVolume.h
+index 347fbf440f1141df6c11d8ea378e08f88db664cc..c002025e5c999401135ebcd844e88f640c3abb0a 100644
+--- a/lib/rendering/geom/prim/VdbVolume.h
++++ b/lib/rendering/geom/prim/VdbVolume.h
+@@ -395,11 +395,6 @@ public:
+         return mHasUniformVoxels;
+     }
+ 
+-    bool hasEmissionField() const
+-    {
+-        return mHasEmissionField;
+-    }
+-
+     // we'll be empty if the vdb file is missing or contains no grids
+     bool isEmpty() const
+     {
+diff --git a/lib/rendering/geom/prim/VolumeAssignmentTable.cc b/lib/rendering/geom/prim/VolumeAssignmentTable.cc
+index 1ae3eead5f2a9e52f00ed6d0bc768db66693ecf8..99e1ca5e8df45eb8abdada2b68822185a3fa0a63 100644
+--- a/lib/rendering/geom/prim/VolumeAssignmentTable.cc
++++ b/lib/rendering/geom/prim/VolumeAssignmentTable.cc
+@@ -552,7 +552,7 @@ VolumeAssignmentTable::setFeatureSizes(geom::internal::Primitive* prim,
+                              0, // time
+                              primToRender);
+ 
+-        const float det = primToRender.l.det();
++        const float det = scene_rdl2::math::abs(primToRender.l.det()); // negative when mirrored
+         MNRY_ASSERT(det > 0.f);
+         if (!scene_rdl2::math::isEqual(det, 1.0f)) {
+             const float newFs = fs * cbrt(det);
+diff --git a/lib/rendering/pbr/core/DeepBuffer.cc b/lib/rendering/pbr/core/DeepBuffer.cc
+index ab7a641b9886651a71fb5547a52da4b1cc9a1b1b..026996d98a8e18ddd3da4697bcec60b20c4ff546 100644
+--- a/lib/rendering/pbr/core/DeepBuffer.cc
++++ b/lib/rendering/pbr/core/DeepBuffer.cc
+@@ -27,7 +27,6 @@ const unsigned DeepBuffer::VolumePixelBuffer::mMaxPixelSamples;
+ DeepBuffer::DeepBuffer() :
+     mWidth(0),
+     mHeight(0),
+-    mAovSchema(nullptr),
+     mNumChannels(0),
+     mCurvatureTolerance(1.f),
+     mZTolerance(2.f),
+@@ -90,6 +89,9 @@ DeepBuffer::initDeep(unsigned width, unsigned height,
+                      const std::vector<std::string>& deepIDChannels,
+                      int maxLayers)
+ {
++    clear(); // the segments of an earlier frame, by its size
++    mChannelsPerAOV.clear();
++
+     mWidth = width;
+     mHeight = height;
+     mFormat = format;
+@@ -97,7 +99,7 @@ DeepBuffer::initDeep(unsigned width, unsigned height,
+     mSamplesPerPixel = 64;
+     mDeepIDChannels = deepIDChannels;
+     mNumRenderThreads = numRenderThreads;
+-    mAovSchema = &aovSchema;
++    mAovSchema = aovSchema;
+     mMaxLayers = maxLayers;
+ 
+     mNumChannels = 3;  // Beauty RGB is always channels 0-2
+@@ -1173,7 +1175,7 @@ DeepBuffer::writeVolumeSegments(VolumeOutputSegment* outputSegments,
+ 
+         // Copy the RGB beauty values (channels[0-2]) to the appropriate aov channels.
+         int destChannel = 3;
+-        for (const auto &entry: (*mAovSchema)) {
++        for (const auto &entry: mAovSchema) {
+             if (entry.type() == pbr::AOV_TYPE_BEAUTY) {
+                 vs->mChannels[destChannel] = vs->mChannels[0];
+                 vs->mChannels[destChannel + 1] = vs->mChannels[1];
+@@ -1234,7 +1236,7 @@ DeepBuffer::writeHardSurfaceSegments(int idx,
+             // This copying is similar to what happens in the flat render output code,
+             // see pbr/core/Aov.cc::aovSetBeautyAndAlpha().
+             int destChannel = 3;
+-            for (const auto &entry: (*mAovSchema)) {
++            for (const auto &entry: mAovSchema) {
+                 if (entry.type() == pbr::AOV_TYPE_BEAUTY) {
+                     setChannel(hs, destChannel, getChannel(hs, 0));
+                     setChannel(hs, destChannel + 1, getChannel(hs, 1));
+@@ -1375,7 +1377,7 @@ DeepBuffer::writeHardSurfaceSegmentsNoMask(int idx,
+ 
+             // Copy the RGB beauty values (channels[0-2]) to the appropriate aov channels.
+             int destChannel = 3;
+-            for (const auto &entry: (*mAovSchema)) {
++            for (const auto &entry: mAovSchema) {
+                 if (entry.type() == pbr::AOV_TYPE_BEAUTY) {
+                     setChannel(hs, destChannel, getChannel(hs, 0));
+                     setChannel(hs, destChannel + 1, getChannel(hs, 1));
+diff --git a/lib/rendering/pbr/core/DeepBuffer.h b/lib/rendering/pbr/core/DeepBuffer.h
+index 52cb8ff8ac28e85d304cc1c73114d55fe488a85c..efb7ac8a0679a7d94650d6395d0d8dfe5fbb84cb 100644
+--- a/lib/rendering/pbr/core/DeepBuffer.h
++++ b/lib/rendering/pbr/core/DeepBuffer.h
+@@ -433,7 +433,7 @@ private:
+     unsigned mWidth;
+     unsigned mHeight;
+ 
+-    const pbr::AovSchema *mAovSchema;
++    pbr::AovSchema mAovSchema; // a copy: this buffer outlives the frame's
+ 
+     // the names of the deep ID channels
+     std::vector<std::string> mDeepIDChannels;
+diff --git a/lib/rendering/pbr/core/Scene.cc b/lib/rendering/pbr/core/Scene.cc
+index 7b3d87a09eccd08616ed33b5ec036aede88c4164..b23cce979d96cff76272dd7a4d200d79954b1607 100644
+--- a/lib/rendering/pbr/core/Scene.cc
++++ b/lib/rendering/pbr/core/Scene.cc
+@@ -243,9 +243,14 @@ Scene::preFrame(const LightAovs &lightAovs, mcrt_common::ExecutionMode execution
+     // Update light-list
+     // Updating lights needs to happen after the mCamera->update() above
+     // All lights are updated as well
+-    // Lights needs to be updated if there is a frame change or motion blur is toggled.
++    // Lights needs to be updated if there is a frame change or motion blur is toggled, or another variable they keep
++    // the value of.
+     bool updateLights = mRdlLayer->lightSetsChanged() || vars.hasChanged(rdl2::SceneVariables::sFrameKey) ||
+-        vars.hasChanged(rdl2::SceneVariables::sEnableMotionBlur);
++        vars.hasChanged(rdl2::SceneVariables::sEnableMotionBlur) ||
++        vars.hasChanged(rdl2::SceneVariables::sLightsVisibleInCameraKey) ||
++        vars.hasChanged(rdl2::SceneVariables::sEnablePresenceShadows) ||
++        vars.hasChanged(rdl2::SceneVariables::sSceneScaleKey) ||
++        forceMeshLightGeneration; // render space may have changed
+     if (updateLights) {
+         updateLightList(executionMode);
+     } else {
+diff --git a/lib/rendering/pbr/integrator/PathIntegratorVolume.cc b/lib/rendering/pbr/integrator/PathIntegratorVolume.cc
+index 2626266f9361740f5e4f10624cc949f31d96c7a1..6e09cff8d1ffbe4b129a2e7297e8e0af0e18f6e0 100644
+--- a/lib/rendering/pbr/integrator/PathIntegratorVolume.cc
++++ b/lib/rendering/pbr/integrator/PathIntegratorVolume.cc
+@@ -40,6 +40,17 @@
+ namespace moonray {
+ namespace pbr {
+ 
++// The integral of the transmittance over a step: what the emission of the step is multiplied with. The step's length
++// alone gives too much light where the volume is dense for the step size, 1.45 times for an optical depth of 0.8.
++static scene_rdl2::math::Color
++emittingLength(const scene_rdl2::math::Color& sigmaT, float delta)
++{
++    const auto channel = [delta](float s) {
++        return s * delta > 1e-4f ? (1.0f - scene_rdl2::math::exp(-s * delta)) / s : delta;
++    };
++    return scene_rdl2::math::Color(channel(sigmaT.r), channel(sigmaT.g), channel(sigmaT.b));
++}
++
+ static size_t
+ estimateStepCountSubinterval(const geom::internal::VolumeRegions& volumeRegions,
+         int* volumeIds,
+@@ -1831,7 +1842,7 @@ PathIntegrator::computeEmissiveVolumeIntegralSubInterval(pbr::TLState *pbrTls,
+                 scene_rdl2::math::Color emission = volumeShader->emission(
+                     shadingTls, state,
+                     prim->evalTemperature(tls, emissiveVolumeId, evalP));
+-                LVe += transmittance * emission * delta;
++                LVe += transmittance * emission * emittingLength(sigmaT, delta);
+             }
+             transmittance *= exp(-sigmaT * delta);
+             tStart = t;
+@@ -1867,7 +1878,7 @@ PathIntegrator::computeEmissiveVolumeIntegralSubInterval(pbr::TLState *pbrTls,
+                 scene_rdl2::math::Color emission = volumeShader->emission(
+                     shadingTls, state,
+                     prim->evalTemperature(tls, emissiveVolumeId, evalP));
+-                LVe += transmittance * emission * delta;
++                LVe += transmittance * emission * emittingLength(sigmaT, delta);
+             }
+             transmittance *= exp(-sigmaT * delta);
+         }
+@@ -2714,6 +2725,7 @@ PathIntegrator::decoupledRayMarching(pbr::TLState *pbrTls,
+                 &sigmaT, &sigmaS, &sigmaTh, &sigmaSh,
+                 &surfaceOpacityThreshold, &g, emissions, &volumeIdSampled, -1);
+             float delta = t - tStart;
++            const scene_rdl2::math::Color length = emittingLength(sigmaT + sigmaTh, delta);
+             int assignmentId = volumeRayState.getAssignmentId(volumeIdSampled);
+             volumeProperties[marchingStepsCount++] = VolumeProperties(
+                 sigmaT, sigmaS, sigmaTh, sigmaSh, vt.mTransmittanceE, vt.mTransmittanceH,
+@@ -2722,7 +2734,7 @@ PathIntegrator::decoupledRayMarching(pbr::TLState *pbrTls,
+                 if (mVolumeOverlapMode == VolumeOverlapMode::SUM) {
+                     for (int i = 0; i < volumeRegionsCount; ++i) {
+                         const scene_rdl2::math::Color& emission = emissions[volumeIds[i]];
+-                        perVolumeLVe[volumeIds[i]] += vt.transmittance() * emission * delta;
++                        perVolumeLVe[volumeIds[i]] += vt.transmittance() * emission * length;
+ 
+                         if (deepParams) {
+                             deepParams->mDeepBuffer->addVolumeSample(
+@@ -2731,7 +2743,7 @@ PathIntegrator::decoupledRayMarching(pbr::TLState *pbrTls,
+                                 deepParams->mPixelY,
+                                 t,
+                                 vt.transmittance(),
+-                                emission * delta,
++                                emission * length,
+                                 nullptr);
+                         }
+                     }
+@@ -2740,7 +2752,7 @@ PathIntegrator::decoupledRayMarching(pbr::TLState *pbrTls,
+                     // properly to compensate for only one volume emitting at a time.
+                     MNRY_ASSERT(volumeIdSampled != -1);
+                     const scene_rdl2::math::Color& emission = emissions[0];
+-                    perVolumeLVe[volumeIdSampled] += vt.transmittance() * emission * delta;
++                    perVolumeLVe[volumeIdSampled] += vt.transmittance() * emission * length;
+ 
+                     if (deepParams) {
+                         deepParams->mDeepBuffer->addVolumeSample(
+@@ -2749,7 +2761,7 @@ PathIntegrator::decoupledRayMarching(pbr::TLState *pbrTls,
+                             deepParams->mPixelY,
+                             t,
+                             vt.transmittance(),
+-                            emission * delta,
++                            emission * length,
+                             nullptr);
+                     }
+                 }
+@@ -2788,11 +2800,12 @@ PathIntegrator::decoupledRayMarching(pbr::TLState *pbrTls,
+                 &sigmaT, &sigmaS, &sigmaTh, &sigmaSh,
+                 &surfaceOpacityThreshold, &g, emissions, &volumeIdSampled, -1);
+             float delta = t1 - tStart;
++            const scene_rdl2::math::Color length = emittingLength(sigmaT + sigmaTh, delta);
+             if (sampleEmission) {
+                 if (mVolumeOverlapMode == VolumeOverlapMode::SUM) {
+                     for (int i = 0; i < volumeRegionsCount; ++i) {
+                         const scene_rdl2::math::Color& emission = emissions[volumeIds[i]];
+-                        perVolumeLVe[volumeIds[i]] += vt.transmittance() * emission * delta;
++                        perVolumeLVe[volumeIds[i]] += vt.transmittance() * emission * length;
+ 
+                         if (deepParams) {
+                             deepParams->mDeepBuffer->addVolumeSample(
+@@ -2801,14 +2814,14 @@ PathIntegrator::decoupledRayMarching(pbr::TLState *pbrTls,
+                                 deepParams->mPixelY,
+                                 t,
+                                 vt.transmittance(),
+-                                emission * delta,
++                                emission * length,
+                                 nullptr);
+                         }
+                     }
+                 } else {
+                     MNRY_ASSERT(volumeIdSampled != -1);
+                     const scene_rdl2::math::Color& emission = emissions[0];
+-                    perVolumeLVe[volumeIdSampled] += vt.transmittance() * emission * delta;
++                    perVolumeLVe[volumeIdSampled] += vt.transmittance() * emission * length;
+ 
+                     if (deepParams) {
+                         deepParams->mDeepBuffer->addVolumeSample(
+@@ -2817,7 +2830,7 @@ PathIntegrator::decoupledRayMarching(pbr::TLState *pbrTls,
+                             deepParams->mPixelY,
+                             t,
+                             vt.transmittance(),
+-                            emission * delta,
++                            emission * length,
+                             nullptr);
+                     }
+                 }
+diff --git a/lib/rendering/rndr/Film.cc b/lib/rendering/rndr/Film.cc
+index 1b989dc13b7a50673d09aaa6f610178d48052b99..f6ae6773ed02a516d0641c6091e1a83d839bc604 100644
+--- a/lib/rendering/rndr/Film.cc
++++ b/lib/rendering/rndr/Film.cc
+@@ -701,27 +701,29 @@ Film::addTileSamplesToDisplayFilterBuffer(scene_rdl2::fb_util::VariablePixelBuff
+ 
+ // Corresponds to Aov.cc::aovSetBeautyAndAlpha()
+ inline void
+-Film::addBeautyAndAlphaSamplesToBuffer(unsigned px, unsigned py, const scene_rdl2::fb_util::RenderColor& color)
++Film::addBeautyAndAlphaSamplesToBuffer(unsigned px, unsigned py, const scene_rdl2::fb_util::RenderColor& accSamples)
+ {
+     // Multi-camera beauty output in vectorized mode doesn't work because
+-    // the color comes from the Film's render buffer which is not multi-camera aware.
++    // the color is the one added to the Film's render buffer, which is not multi-camera aware.
+     // (See addSampleBundleHandler()).
+     // It works in scalar mode because Aov.cc::aovSetBeautyAndAlpha() takes the
+     // radiance directly from the integrator to populate the AOVs, bypassing the
+     // Film's render buffer.
++    // Added, not copied from the render buffer: threads that finish samples of the same pixel at once could leave an
++    // older total here.
+     for (size_t b = 0; b < mAovBeautyBufIdx.size(); ++b) {
+         scene_rdl2::fb_util::VariablePixelBuffer &buf = mAovBuf[mAovBeautyBufIdx[b]];
+         MNRY_ASSERT(buf.getFormat() == scene_rdl2::fb_util::VariablePixelBuffer::FLOAT3);
+         scene_rdl2::math::Vec3f &val = buf.getFloat3Buffer().getPixel(px, py);
+-        util::atomicAssignFloat(&val.x, color[0]);
+-        util::atomicAssignFloat(&val.y, color[1]);
+-        util::atomicAssignFloat(&val.z, color[2]);
++        util::atomicAdd(&val.x, accSamples[0]);
++        util::atomicAdd(&val.y, accSamples[1]);
++        util::atomicAdd(&val.z, accSamples[2]);
+     }
+     for (size_t b = 0; b < mAovAlphaBufIdx.size(); ++b) {
+         scene_rdl2::fb_util::VariablePixelBuffer &buf = mAovBuf[mAovAlphaBufIdx[b]];
+         MNRY_ASSERT(buf.getFormat() == scene_rdl2::fb_util::VariablePixelBuffer::FLOAT);
+         float &val = buf.getFloatBuffer().getPixel(px, py);
+-        util::atomicAssignFloat(&val, color[3]);
++        util::atomicAdd(&val, accSamples[3]);
+     }
+ 
+     updateFilmActivity();
+@@ -1079,7 +1081,7 @@ Film::addSampleBundleHandlerHelper(mcrt_common::ThreadLocalState *tls,
+                 util::atomicAdd(&dstColorHalf->w, accSamplesHalf.w);
+             }
+         }
+-        film.addBeautyAndAlphaSamplesToBuffer(px, py, *dstColor);
++        film.addBeautyAndAlphaSamplesToBuffer(px, py, accSamples);
+ 
+         MNRY_ASSERT(entriesRemaining >= numLocalSamples);
+         entriesRemaining -= numLocalSamples;
+diff --git a/lib/rendering/rndr/Film.h b/lib/rendering/rndr/Film.h
+index fafb62f00b9c75381a4107498de5e202628840fb..f6b19c536b4550ac83a4c93b0032eb21a675108c 100644
+--- a/lib/rendering/rndr/Film.h
++++ b/lib/rendering/rndr/Film.h
+@@ -177,7 +177,7 @@ private:
+                                                     const uint8_t *values);
+ 
+ public:
+-    void addBeautyAndAlphaSamplesToBuffer(unsigned px, unsigned py, const scene_rdl2::fb_util::RenderColor& color);
++    void addBeautyAndAlphaSamplesToBuffer(unsigned px, unsigned py, const scene_rdl2::fb_util::RenderColor& accSamples);
+ 
+     inline void setPixelInfo(unsigned px, unsigned py, const scene_rdl2::fb_util::PixelInfo &data);
+ 
+diff --git a/lib/rendering/rndr/RenderContext.cc b/lib/rendering/rndr/RenderContext.cc
+index 65b608db70ce440f0b003cfe19e6907837be75ba..53e4c5bb792a2de15d534792c173c1ef810667e1 100644
+--- a/lib/rendering/rndr/RenderContext.cc
++++ b/lib/rendering/rndr/RenderContext.cc
+@@ -518,6 +518,25 @@ RenderContext::initActiveCamera(const scene_rdl2::rdl2::Camera *camera)
+ }
+ 
+ 
++// Render space is the camera's when it was last set, and outputs such as positions and normals are in render space. When
++// the geometry has to be loaded again anyway, bring it up to date, and the shaders, which keep matrices of it. Returns
++// true if it changed.
++bool
++RenderContext::updateRenderSpace()
++{
++    using scene_rdl2::rdl2::SceneVariables;
++    const SceneVariables& sv = mSceneContext->getSceneVariables();
++    if (!mRenderSpaceFollowsCamera && !sv.hasChanged(SceneVariables::sFrameKey) &&
++        !sv.hasChanged(SceneVariables::sCamera)) return false;
++    const scene_rdl2::rdl2::Camera* camera = mSceneContext->getActiveCameras()[0];
++    if (camera->get(scene_rdl2::rdl2::Node::sNodeXformKey) == mPbrScene->getRender2World()) return false;
++    mPbrScene->updateActiveCamera(camera);
++    for (auto it = mSceneContext->beginSceneObject(); it != mSceneContext->endSceneObject(); ++it) {
++        if (it->second->isA<scene_rdl2::rdl2::Shader>()) it->second->requestUpdate();
++    }
++    return true;
++}
++
+ RenderContext::~RenderContext()
+ {
+     if (RenderContextConsoleDriver::get()) {
+@@ -1042,14 +1061,11 @@ RenderContext::startFrame(const bool simulationMode)
+ 
+     // In bundled vectorized and xpu mode we lazily allocate queues for any new
+     // Primitives and Materials introduced into the scene since the previous frame.
+-    // In scalar mode we only set the id for each material.
+     if (frameState.mExecutionMode == mcrt_common::ExecutionMode::VECTORIZED ||
+         frameState.mExecutionMode == mcrt_common::ExecutionMode::XPU) {
+         unsigned shadeQueueSize = mcrt_common::getTLSInitParams().mShadeQueueSize;
+         MNRY_ASSERT(shadeQueueSize);
+         shading::Material::allocShadeQueues(shadeQueueSize, pbr::shadeBundleHandler);
+-    } else {
+-        shading::Material::initMaterialIds();
+     }
+ 
+     // Setup RenderContext pointer into frame state
+@@ -1954,6 +1970,8 @@ RenderContext::renderPrep(bool allowUnsupportedXPUFeatures, const bool simulatio
+         }
+         mFirstFrame = false;
+     } else if (mSceneUpdated) {
++        const bool renderSpaceChanged = updateRenderSpace();
++
+         // Call update() on all SceneObjects. Flag the shaders in the layer that have been updated and save to 
+         // mChangedRootShaders. We will use these changed shaders to build the attribute tables below. Also flag the 
+         // associated geometry so that we can update it in loadGeometries.
+@@ -1998,7 +2016,8 @@ RenderContext::renderPrep(bool allowUnsupportedXPUFeatures, const bool simulatio
+             sv.hasChanged(scene_rdl2::rdl2::SceneVariables::sEnableMaxGeomResolution) ||
+             sv.hasChanged(scene_rdl2::rdl2::SceneVariables::sMaxGeomResolution);
+ 
+-        loadAllGeometries = frameChanged || motionBlurChanged || globalToggleChanged || cameraChanged;
++        loadAllGeometries = frameChanged || motionBlurChanged || globalToggleChanged || cameraChanged ||
++                            renderSpaceChanged;
+ 
+         geomChangeFlag = loadAllGeometries ?
+             rt::ChangeFlag::ALL :
+@@ -2064,10 +2083,15 @@ RenderContext::renderPrep(bool allowUnsupportedXPUFeatures, const bool simulatio
+     mRenderPrepTimingStats->recTimeEnd(RenderPrepTimingStats::RenderPrepTag::WHOLE);
+ 
+     // Update XPU
++    // In the other modes too: the mode may change to XPU later, when the geometry doesn't.
++    if (geomChangeFlag == rt::ChangeFlag::ALL ||
++        (geomChangeFlag == rt::ChangeFlag::UPDATE && !mLayer->getChangedOrDeformedGeometries().empty())) {
++        mGPUAcceleratorOutdated = true;
++    }
+     if (mExecutionMode == mcrt_common::ExecutionMode::XPU) {
+         // Any update to the scene causes render prep to re-run which resets mExecutionMode.
+-        if (geomChangeFlag == rt::ChangeFlag::ALL ||
+-            (geomChangeFlag == rt::ChangeFlag::UPDATE && !mLayer->getChangedOrDeformedGeometries().empty())) {
++        if (mGPUAcceleratorOutdated) {
++            mGPUAcceleratorOutdated = false;
+             // We must recreate the GPU accelerator to sync up with any scene changes and to
+             // fall back properly if there is a problem.  E.g. what if we were running in XPU mode and
+             // then a delta was applied that contained something incompatible with XPU?
+diff --git a/lib/rendering/rndr/RenderContext.h b/lib/rendering/rndr/RenderContext.h
+index 564a939f48636a30b79af2d278f9aad9efa4de76..272839f832488ee9aa2e692bab3ad9589e683574 100644
+--- a/lib/rendering/rndr/RenderContext.h
++++ b/lib/rendering/rndr/RenderContext.h
+@@ -462,6 +462,12 @@ public:
+     int getCurrentFrame() const;
+ 
+     RenderMode getRenderMode() const    { return mOptions.getRenderMode(); }
++    /**
++     * Whether render space, and with it the space of positions and normals in outputs, is the camera's in every frame.
++     * This loads the geometry again when the camera moves. Otherwise it only changes with the frame number.
++     */
++    void setRenderSpaceFollowsCamera(bool on) { mRenderSpaceFollowsCamera = on; }
++
+     void setRenderMode(RenderMode mode) { mOptions.setRenderMode(mode); }
+ 
+     FastRenderMode getFastRenderMode() const    { return mOptions.getFastRenderMode(); }
+@@ -741,6 +747,9 @@ private:
+     std::atomic_bool mRenderPrepRun;
+     bool mRendering; // Are we actively rendering?
+     bool mFirstFrame; // Is this the first frame the context has rendered?
++    bool mGPUAcceleratorOutdated {true}; // the geometry changed since the GPU accelerator was built
++    bool mRenderSpaceFollowsCamera {false};
++    bool updateRenderSpace();
+     bool mSceneUpdated; // Has the scene been updated since the last render?
+     bool mHasBeenInit; // Has the scene been initialized?
+     bool mSceneLoaded; // Has the scene been loaded?
+diff --git a/lib/rendering/rndr/RenderDriver.cc b/lib/rendering/rndr/RenderDriver.cc
+index f236e5e6f1bb043d283dfb6870eb0d81eb862b85..964b9bd9e07964f068c362febfee1521f493d1bd 100644
+--- a/lib/rendering/rndr/RenderDriver.cc
++++ b/lib/rendering/rndr/RenderDriver.cc
+@@ -745,7 +745,15 @@ RenderDriver::startFrame(const FrameState &fs)
+     std::vector<unsigned int> aovChannels;
+     for (const auto &entry: *mFs.mAovSchema) {
+         aovChannels.push_back(entry.numChannels());
++        // The film keeps the entries: outputs with as many channels can have another filter.
++        aovChannels.push_back(entry.id());
++        aovChannels.push_back(static_cast<unsigned>(entry.filter()));
++        aovChannels.push_back(static_cast<unsigned>(entry.storageType()));
+     }
++    const bool cryptomatteMultiPresence = mFs.mRenderContext->getSceneContext()
++                                             .getSceneVariables()
++                                             .get(scene_rdl2::rdl2::SceneVariables::sCryptomatteMultiPresence);
++    aovChannels.push_back(cryptomatteMultiPresence);
+ 
+     const bool needToUpdateBasedOnAdaptiveError = mFs.mSamplingMode == SamplingMode::ADAPTIVE &&
+                                                  (mFs.mTargetAdaptiveError != mCachedTargetAdaptiveError);
+@@ -764,6 +772,7 @@ RenderDriver::startFrame(const FrameState &fs)
+         mFs.mDeepVolCompressionRes != mCachedDeepVolCompressionRes ||
+         *(mFs.mDeepIDChannelNames) != mCachedDeepIDChannelNames ||
+         mFs.mSamplingMode != mCachedSamplingMode ||
++        (mFs.mSamplingMode != SamplingMode::UNIFORM && mFs.mMaxSamplesPerPixel != mCachedSamplesPerPixel) ||
+         mFs.mDisplayFilterCount != mCachedDisplayFilterCount) {
+ 
+         unsigned alignedW = scene_rdl2::util::alignUp(w, COARSE_TILE_SIZE);
+@@ -790,10 +799,6 @@ RenderDriver::startFrame(const FrameState &fs)
+             // Resume render mode automatically set RESUMABLE_OUTPUT for init Film
+             filmFlags |= Film::RESUMABLE_OUTPUT;
+         }
+-        bool cryptomatteMultiPresence = mFs.mRenderContext->getSceneContext()
+-                                                  .getSceneVariables()
+-                                                  .get(scene_rdl2::rdl2::SceneVariables::sCryptomatteMultiPresence);
+-
+         // We need to skip the film initialization during simulation mode
+         // so that intermediate snapshots can share the same film instance.
+         // Note that this means that the film may have different size than
+@@ -2220,6 +2225,9 @@ RenderDriver::setCoarsePassesComplete()
+ void
+ RenderDriver::setFrameComplete()
+ {
++    // No more samples will come: pixels without any (outside a fisheye's circle) stay empty from now on, not filled from
++    // their neighbours. With few samples per pixel nothing else says so for certain.
++    mCoarsePassesComplete = true;
+     mFrameComplete = true;
+ }
+ 
+diff --git a/lib/rendering/rndr/RenderDriver.h b/lib/rendering/rndr/RenderDriver.h
+index 640c78116a072f58ce14024d6a3934b813bde028..1412403c98327682c53e37dada5fbaba6a306460 100644
+--- a/lib/rendering/rndr/RenderDriver.h
++++ b/lib/rendering/rndr/RenderDriver.h
+@@ -671,7 +671,7 @@ private:
+     bool                       mCachedRequiresDeepBuffer;
+     bool                       mCachedRequiresCryptomatteBuffer;
+     bool                       mCachedGeneratePixelInfo;
+-    std::vector<unsigned int>  mCachedAovChannels;
++    std::vector<unsigned int>  mCachedAovChannels; // and what else the film keeps of the outputs
+     bool                       mCachedRequiresHeatMap;
+     int                        mCachedDeepFormat;
+     float                      mCachedDeepCurvatureTolerance;
+diff --git a/lib/rendering/rndr/RenderFrameCheckpointResume.cc b/lib/rendering/rndr/RenderFrameCheckpointResume.cc
+index b3170817a40cca295affda5edb016addcf9d4429..99799e451ea673b69063e924c01089ca35527962 100644
+--- a/lib/rendering/rndr/RenderFrameCheckpointResume.cc
++++ b/lib/rendering/rndr/RenderFrameCheckpointResume.cc
+@@ -584,8 +584,12 @@ RenderDriver::progressCheckpointRenderFrame(RenderDriver *driver, const FrameSta
+     //
+     RenderFrameTimingRecord &timingRec = driver->getRenderFrameTimingRecord();
+     {
+-        scene_rdl2::fb_util::Tiler tiler(driver->getWidth(), driver->getHeight());
+-        unsigned resumeStartWholeSamples = progressCheckpointStartTileSampleId * tiler.mNumTiles;
++        // Count like isProgressCheckpointComplete() and the render threads: pixels of the image, not of whole tiles,
++        // which at the edges have more. Counting too many ends the frame before it has all its samples; too few (a
++        // last, unfinished sample per pixel) doesn't matter, as the sample ids end the frame too.
++        const unsigned long long resumeStartWholeSamples =
++            static_cast<unsigned long long>(progressCheckpointStartTileSampleId / 64) *
++            driver->getWidth() * driver->getHeight();
+         timingRec.reset(resumeStartWholeSamples); // reset condition for new frame. set FrameStartTime as well
+     }
+ 
+diff --git a/lib/rendering/rndr/RenderOutputWriter.cc b/lib/rendering/rndr/RenderOutputWriter.cc
+index b70680e967a8c8c3851310ee788c26143a56c812..a0983ea0a0fea2445d92521959f408cfb3686834 100644
+--- a/lib/rendering/rndr/RenderOutputWriter.cc
++++ b/lib/rendering/rndr/RenderOutputWriter.cc
+@@ -13,6 +13,11 @@
+ #include <scene_rdl2/render/util/StrUtil.h>
+ #include <scene_rdl2/render/util/Strings.h>
+ 
++#include <OpenImageIO/filesystem.h>
++
++#include <chrono>
++#include <thread>
++
+ // Useful runtime verify for single float to half float conversion for ImageWriteCache
+ //#define RUNTIME_VERIFY_FTOH
+ 
+@@ -336,6 +341,14 @@ RenderOutputWriter::singleFileOutput(const size_t fileId) const
+     setupOiioImageSpecTable(fileId, specs);
+     if (mCache) mCache->timeRecFile(2); // record File timing into position id = 2
+ 
++    //------------------------------
++    // Without two stage output, a checkpoint would overwrite the previous one in place: that loses both if the process
++    // ends meanwhile, and fails if another one (a virus scanner, a backup) has the file open. Write it next to it.
++    const bool replace = mRunMode == ImageWriteCache::Mode::STD && !mSha1Gen && !tmpFileItem &&
++                         mFileNameParam->mCheckpointOutput;
++    const std::string finalName = filename;
++    if (replace) filename += ".part.exr";
++
+     //------------------------------
+     // open the file
+     if (!openFile(filename, tmpFileItem, io, specs)) {
+@@ -353,6 +366,19 @@ RenderOutputWriter::singleFileOutput(const size_t fileId) const
+     bool closeFileResult = closeFile(filename, tmpFileItem, io);
+     if (mCache) mCache->timeRecFile(5); // record File timing into position id = 5
+ 
++    if (replace && fillBufferAndWriteResult && closeFileResult) {
++        std::string error;
++        int tries = 20; // 5 seconds
++        while (!OIIO::Filesystem::rename(filename, finalName, error)) {
++            if (--tries == 0) {
++                mErrors.push_back(scene_rdl2::util::buildString("Can't replace checkpoint ", finalName, ": ", error,
++                                                                ". The new one is ", filename));
++                return false;
++            }
++            std::this_thread::sleep_for(std::chrono::milliseconds(250));
++        }
++    }
++
+     return (fillBufferAndWriteResult && closeFileResult);
+ }
+ 
+diff --git a/lib/rendering/rndr/RenderTimingRecord.cc b/lib/rendering/rndr/RenderTimingRecord.cc
+index ca523d7945c13133c27e0650d80343b6c2f724f7..cf567c282a779755bc1a11cd4ab74bb399c38a9e 100644
+--- a/lib/rendering/rndr/RenderTimingRecord.cc
++++ b/lib/rendering/rndr/RenderTimingRecord.cc
+@@ -103,13 +103,13 @@ RenderPassesTimingRecord::showRecord(const RenderEngineTimingRecord &rec, const
+ //------------------------------------------------------------------------------
+ 
+ void
+-RenderFrameTimingRecord::reset(unsigned initialNumSamplesAll)
++RenderFrameTimingRecord::reset(unsigned long long initialNumSamplesAll)
+ {
+     mNumFramesRendered++;
+ 
+     mNumPassesRendered = 0;
+     mNumSamplesPerTile = 0;
+-    mNumSamplesAll = static_cast<unsigned long long>(initialNumSamplesAll);
++    mNumSamplesAll = initialNumSamplesAll;
+ 
+     mTotalOverheadDuration = 0.0;
+     mTotalActiveDuration = 0.0;
+diff --git a/lib/rendering/rndr/RenderTimingRecord.h b/lib/rendering/rndr/RenderTimingRecord.h
+index d1090a7f255f57d7d85e218203635c84bc103764..86c443f66080158be32a61e8391e11b5e11b7a1e 100644
+--- a/lib/rendering/rndr/RenderTimingRecord.h
++++ b/lib/rendering/rndr/RenderTimingRecord.h
+@@ -281,7 +281,7 @@ public:
+         reset(0);
+     }
+ 
+-    void reset(unsigned initialNumSampleAll);
++    void reset(unsigned long long initialNumSampleAll);
+     void newStint();
+ 
+     double getLastFrameUpdate() const { return mLastFrameUpdate; }
+diff --git a/lib/rendering/rndr/adaptive/AdaptiveRegions.cc b/lib/rendering/rndr/adaptive/AdaptiveRegions.cc
+index 2cd67e6274833e1a851b8ee50ca81a109a2bb33a..b8265024ee3f3e9ffba437e064e1666ddff83a09 100644
+--- a/lib/rendering/rndr/adaptive/AdaptiveRegions.cc
++++ b/lib/rendering/rndr/adaptive/AdaptiveRegions.cc
+@@ -162,7 +162,8 @@ AdaptiveRegions::updateAll(const scene_rdl2::fb_util::Tiler& tiler,
+ // by single thread
+ //
+ {
+-    for (int idx = 0; idx < sMaxNRegions; ++idx) { // Can we do by MT?
++    for (int idx = 0; idx < mRegions.getNumRegions(); ++idx) { // Can we do by MT?
++        if (mNumTiles[idx] == 0) continue; // as in update()
+         const float error = mTrees[idx].update(tiler, renderBuf, numSamplesBuf, renderBufOdd);
+         mRegionError[idx].store(error, std::memory_order_relaxed);
+ 
+diff --git a/lib/rendering/rt/GeometryManager.cc b/lib/rendering/rt/GeometryManager.cc
+index b7b94294508087268d3cab04f7189f710eae5b29..6a64c4fd64fc5f2755c9e09202bc9651e27ca5c5 100644
+--- a/lib/rendering/rt/GeometryManager.cc
++++ b/lib/rendering/rt/GeometryManager.cc
+@@ -1254,8 +1254,8 @@ GeometryManager::getEmissiveRegions(const scene_rdl2::rdl2::Layer* layer,
+             bool canIlluminate =
+                 (secondaryVisibilities & mVisibilityMask) != 0;
+             if (pImpl->getType() == geom::internal::Primitive::VDB_VOLUME) {
+-                auto pVolume = static_cast<geom::internal::VdbVolume*>(pImpl);
+-                canIlluminate &= pVolume->hasEmissionField();
++                // An emission grid isn't needed: the shader may emit by itself.
++                canIlluminate &= !static_cast<geom::internal::VdbVolume*>(pImpl)->isEmpty();
+             }
+             if (canIlluminate) {
+                 mEmissionDistributions[mAssignmentId] =
+@@ -1333,8 +1333,7 @@ GeometryManager::getEmissiveRegions(const scene_rdl2::rdl2::Layer* layer,
+                 bool canIlluminate =
+                     (secondaryVisibilities & mVisibilityMask) != 0;
+                 if (pImpl->getType() == geom::internal::Primitive::VDB_VOLUME) {
+-                    auto pVolume = static_cast<geom::internal::VdbVolume*>(pImpl);
+-                    canIlluminate &= pVolume->hasEmissionField();
++                    canIlluminate &= !static_cast<geom::internal::VdbVolume*>(pImpl)->isEmpty();
+                 }
+ 
+                 if (canIlluminate) {
+@@ -1397,7 +1396,8 @@ GeometryManager::getEmissiveRegions(const scene_rdl2::rdl2::Layer* layer,
+                     scene_rdl2::math::XformComponent<scene_rdl2::math::Mat3f> comp;
+                     scene_rdl2::math::decompose(primToRender, comp);
+                     const Vec3f s(comp.s.row0().x, comp.s.row1().y, comp.s.row2().z);
+-                    const float invUnitVolume = transform.getInvUnitVolume() / (s.x * s.y * s.z);
++                    // negative when mirrored
++                    const float invUnitVolume = transform.getInvUnitVolume() / scene_rdl2::math::abs(s.x * s.y * s.z);
+                     transform = geom::internal::EmissionDistribution::Transform(distToRender, invUnitVolume);
+                 }
+                 emissiveRegions.emplace_back(volumeId, visibilityMask, emissionDistribution, transform);
+diff --git a/lib/rendering/shading/Material.cc b/lib/rendering/shading/Material.cc
+index 2cb3e249c8f8cdcd9b6e6de1c9c90238a6cfdec8..91bf8f5bc4180e0bbcc5773c1e2c796b446835c8 100644
+--- a/lib/rendering/shading/Material.cc
++++ b/lib/rendering/shading/Material.cc
+@@ -639,9 +639,10 @@ Material::Material(const scene_rdl2::rdl2::SceneObject & owner) :
+     mLpeMaterialLabelId(-1) // no lpe material label
+ {
+     tbb::mutex::scoped_lock lock(sMaterialListMutex);
+-    sAllMaterials.push_back(this);
+     sQueuelessMaterials.push_back(this);
+-    mMaterialId = 0;
++    // Never used again: rays are sorted by it, and hosts delete scenes while others live on.
++    static uint32_t lastId = 0;
++    mMaterialId = ++lastId;
+ }
+ 
+ Material::~Material()
+@@ -651,11 +652,13 @@ Material::~Material()
+     {
+         tbb::mutex::scoped_lock lock(sMaterialListMutex);
+ 
+-        // Remove ourselves from global list of Materials.
+-        for (auto it = sAllMaterials.begin(); it != sAllMaterials.end(); ++it) {
+-            if (*it == this) {
+-                sAllMaterials.erase(it);
+-                break;
++        // Remove ourselves from the global lists of Materials.
++        for (MaterialPtrList *list : {&sAllMaterials, &sQueuelessMaterials}) {
++            for (auto it = list->begin(); it != list->end(); ++it) {
++                if (*it == this) {
++                    list->erase(it);
++                    break;
++                }
+             }
+         }
+     }
+@@ -728,24 +731,14 @@ Material::allocShadeQueues(const unsigned shadeQueueSize, ShadeQueue::Handler ha
+         for (auto it = sQueuelessMaterials.begin(); it != sQueuelessMaterials.end(); ++it) {
+             (*it)->allocShadeQueue(shadeQueueSize, handler);
+             (*it)->allocDeferredEntriesManager();
++            // Not earlier: another scene's render threads may be going through the list.
++            sAllMaterials.push_back(*it);
+         }
+ 
+         sQueuelessMaterials.clear();
+     }
+ }
+ 
+-// static function
+-void
+-Material::initMaterialIds()
+-{
+-    uint32_t id = 1;
+-    for (auto it = sQueuelessMaterials.begin(); it != sQueuelessMaterials.end(); ++it) {
+-        (*it)->setMaterialId(id++);
+-    }
+-
+-    sQueuelessMaterials.clear();
+-}
+-
+ // static function
+ ShadeQueueList&
+ Material::getAllShadeQueues(const unsigned numaNodeId)
+@@ -843,12 +836,6 @@ Material::allocShadeQueue(const unsigned shadeQueueSize, ShadeQueue::Handler han
+                                                                      handler,
+                                                                      this,
+                                                                      sShadeQueueListInfoManager.get()); 
+-    const uint32_t materialId = mShadeQueueInfoManager->getMaterialId();
+-
+-    // TODO: We don't support deleting primitives currently. We'll need to add
+-    // some extra logic to maintain a valid bundled id when that gets implemented.
+-    //    mMaterialId = uint32_t(materialId);
+-    setMaterialId(materialId);
+ }
+ 
+ void
+diff --git a/lib/rendering/shading/Material.h b/lib/rendering/shading/Material.h
+index 5521fcbf2f3b65bc49832d77bc5182c57c7de69a..6ff5f3ad9e850920189b61bc387a92679c92160e 100644
+--- a/lib/rendering/shading/Material.h
++++ b/lib/rendering/shading/Material.h
+@@ -420,11 +420,8 @@ public:
+ 
+     // This function will allocate shade queues for each material which doesn't already
+     // own a shade queue. If a material already owns a shade queue, it is ignored by this call.
+-    // It also sets the material ids.
+     // It should only be called when in bundled mode.
+     static void allocShadeQueues(const unsigned shadeQueueSize, ShadeQueue::Handler handler);
+-    // This function sets the material ids for scalar mode.
+-    static void initMaterialIds();
+ 
+     static ShadeQueueList &getAllShadeQueues(const unsigned numaNodeId);
+     static unsigned getAllShadeQueuesCount();
+@@ -450,8 +447,6 @@ protected:
+     void allocShadeQueue(unsigned shadeQueueSize, ShadeQueue::Handler handler);
+     void allocDeferredEntriesManager();
+ 
+-    inline void setMaterialId(uint32_t id) { mMaterialId = id; }
+-
+     std::shared_ptr<ShadeQueueInfoManager> mShadeQueueInfoManager;
+ 
+     static std::shared_ptr<ShadeQueueListInfoManager> sShadeQueueListInfoManager;
+diff --git a/lib/rendering/shading/RootShader.h b/lib/rendering/shading/RootShader.h
+index 97841608213e0bbde5b64215fb2dbcd61b5b0c97..bfdd3bd962479c63cf34e15acd1ce89f9a0f82f4 100644
+--- a/lib/rendering/shading/RootShader.h
++++ b/lib/rendering/shading/RootShader.h
+@@ -36,9 +36,7 @@ public:
+     const AttributeTable * getAttributeTable() const
+     { return mAttributeTable.get(); }
+ 
+-    // This function is only valid for bundled configurations. It returns a globally
+-    // unique id for this material which is constant over any given frame and will be
+-    // no larger than the number of currently active materials in the scene.
++    // It returns a globally unique id for this material, which never changes.
+     // Zero is reserved for a null material.
+     uint32_t getMaterialId() const { MNRY_ASSERT(mMaterialId > 0); return mMaterialId; }
+ 
+@@ -47,8 +45,6 @@ private:
+     std::unique_ptr<AttributeTable> mAttributeTable;
+ 
+ protected:
+-    // TODO: We don't support deleting materials currently. We'll need to add
+-    // some extra logic to maintain a valid bundled id when that gets implemented.
+     uint32_t mMaterialId;
+ };
+ 
+diff --git a/lib/rendering/shading/UdimTexture.cc b/lib/rendering/shading/UdimTexture.cc
+index 043ea037df030d123a7ad3d2529c7887c87f5aee..0356324c093ac32bed19d56067d4479bd6c2cfa5 100644
+--- a/lib/rendering/shading/UdimTexture.cc
++++ b/lib/rendering/shading/UdimTexture.cc
+@@ -100,13 +100,17 @@ getUdimFilenames(const std::string& filename,
+ {
+     size_t udimPos = filename.find("<UDIM>");
+     if (udimPos != std::string::npos) {
+-        std::string baseFileName = filename.substr(0, udimPos);
+         const std::filesystem::path path(filename);
++        // The tiles are found again by their path, so spell the folder like the pattern: directory_iterator puts the
++        // platform's separator before the name, where the pattern may have a '/'.
++        const std::string name = path.filename().string();
++        const std::string folder = filename.substr(0, filename.size() - name.size());
++        const std::string baseFileName = name.substr(0, name.find("<UDIM>"));
+         for (const auto& d : std::filesystem::directory_iterator(path.parent_path())) {
+             if (std::filesystem::is_regular_file(d.status()) || std::filesystem::is_symlink(d.status())) {
+-                std::string foundFile = d.path().string();
+-                if (baseFileName == (foundFile.substr(0, udimPos))) {
+-                    filenames.push_back(foundFile);
++                const std::string found = d.path().filename().string();
++                if (found.compare(0, baseFileName.size(), baseFileName) == 0) {
++                    filenames.push_back(folder + found);
+                 }
+             }
+         }

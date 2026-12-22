@@ -46,6 +46,16 @@ close(image, centres)
 for uvs in (quad + 1, quad * (0, 1), quad * 0.01):
     assert not bake.rasterize(uvs, uvs, W, H)[1].any(), uvs
 
+# Many small triangles (done together) give what two large ones do
+n = 40
+j, i = (g.ravel() for g in np.mgrid[:n, :n])
+corners = np.array([[(0, 0), (1, 0), (1, 1)], [(0, 0), (1, 1), (0, 1)]], float)
+fine = (np.stack([i, j], axis=1)[:, None, None] + corners).reshape(-1, 3, 2) / n
+values = lambda uvs: np.concatenate([uvs, 1 - uvs[..., :1] * 2], axis=2)
+(image, covered), (wanted, _) = (bake.rasterize(uvs, values(uvs), 130, 70) for uvs in (fine, corners))
+assert covered.all()
+close(image, wanted)
+
 # --- to_tangent: the inverse of what a normal map shader does ---------------------------------------------------
 # Rows of tangent-space normals, as a shader decodes them: x * tangent + y * sign * cross(normal, tangent) + z * normal.
 wanted = unit([(0, 0, 1), (0.5, 0, 1), (0, 0.5, 1), (-0.3, 0.6, 0.4)])

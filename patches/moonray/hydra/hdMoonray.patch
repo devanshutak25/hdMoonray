@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sun, 6 Jul 2025 11:02:08 -0600
-Subject: [PATCH 01/20] MSVC compile definitions
+Subject: [PATCH 01/21] MSVC compile definitions
 
 (cherry picked from commit 8996b57536084e14caf9bc50f0c4d250386f5078)
 ---
@@ -30,7 +30,7 @@ index 085b22bd030e2f5387c98766675328ede6a1ebd1..7556e5946da6eb7b1e5a7509567acccd
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sun, 6 Jul 2025 11:09:06 -0600
-Subject: [PATCH 02/20] Platform header for windows
+Subject: [PATCH 02/21] Platform header for windows
 
 (cherry picked from commit 2cd048dc210574a638790f5a1220e9613a82e531)
 ---
@@ -209,7 +209,7 @@ index 97c6df143e3ef344a93040efe819bc4831bec7df..e16da69497bee7f7d8b1627309925b84
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sun, 6 Jul 2025 11:09:54 -0600
-Subject: [PATCH 03/20] Windows-compatible inline
+Subject: [PATCH 03/21] Windows-compatible inline
 
 (cherry picked from commit 993e5fe189fd1204f9a68851014a7b686a17c156)
 ---
@@ -237,7 +237,7 @@ index 6914976a261da2976636deab994d0bb2a2142364..039700988b1e4dffe8db000a58ef6213
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 03:29:08 +0530
-Subject: [PATCH 04/20] Windows: junction include link and absolute ISPC header
+Subject: [PATCH 04/21] Windows: junction include link and absolute ISPC header
  dir
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -262,7 +262,7 @@ index b5cc674d0bfeb64cb1f0ec678afa6a6f0b3f2e9e..c7a299319872e0e5519e2565af54f5d6
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 04:05:16 +0530
-Subject: [PATCH 05/20] Windows/USD 26.05: in-process delegate as the MoonRay
+Subject: [PATCH 05/21] Windows/USD 26.05: in-process delegate as the MoonRay
  renderer
 
 - Options: HDMOONRAY_BUILD_ARRAS_DELEGATE, HDMOONRAY_BUILD_CMD, HDMOONRAY_FIND_VULKAN
@@ -842,7 +842,7 @@ index 35146a231ab56f5380aa6afed9e7a266fb48496a..8d7e14d4c8c1bd18e705afa72a9cab4a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 05:00:29 +0530
-Subject: [PATCH 06/20] Blender 5.2 host support
+Subject: [PATCH 06/21] Blender 5.2 host support
 
 - RenderBuffer::Map() resolves first: Blender reads AOVs with Map() only and
   never calls Resolve(), so it got empty buffers.
@@ -933,7 +933,7 @@ index bb8b7905ff799a2771480ac8cf588cff3688af80..1c5c23c1adabb3fb51e92a77992dfc37
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 05:59:28 +0530
-Subject: [PATCH 07/20] Convert textures to cached .tx automatically
+Subject: [PATCH 07/21] Convert textures to cached .tx automatically
 
 MoonRay's TextureSampler only reads tiled, MIP-mapped images, so ordinary
 PNG/JPG/EXR textures from a DCC failed with 'Unable to read texture file'.
@@ -1042,7 +1042,7 @@ index 1c5c23c1adabb3fb51e92a77992dfc37571303e4..72a65f55e72779eb4a86caaa2fd97443
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 06:05:19 +0530
-Subject: [PATCH 08/20] AOV name aliases and unique output channels
+Subject: [PATCH 08/21] AOV name aliases and unique output channels
 
 - 'moonray:aov:<alias>' render settings map a plain alias to the real AOV
   (lpe:/shader:/primvars:). Blender builds prim paths from AOV names, and
@@ -1119,7 +1119,7 @@ index 568aa68bf12a1dc69fedd5a61cab05243d7ba32c..669c13b4ccf4bfa4328516cbc4cd3808
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 06:08:20 +0530
-Subject: [PATCH 09/20] Spot lights from Blender: read inputs:shaping:* too
+Subject: [PATCH 09/21] Spot lights from Blender: read inputs:shaping:* too
 
 Blender writes the spot cone under the USD attribute names
 (inputs:shaping:cone:angle/softness), not the Hydra parameter names, so its
@@ -1187,7 +1187,7 @@ index eec4c3aba039b35369083d26ddf58bcbf282a6bd..44bd1fbc16595bb3bd2f48dca64bae20
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 06:16:16 +0530
-Subject: [PATCH 10/20] MaterialX surfaces: map onto MoonRay materials
+Subject: [PATCH 10/21] MaterialX surfaces: map onto MoonRay materials
 
 - Report the 'moonray' and 'mtlx' material render contexts, so hosts send
   MaterialX networks (pattern nodes run on MoonRay's materialx_shaders).
@@ -1476,7 +1476,7 @@ index cc3fc84fa4f9e1f99ca3fc37547289dfacc307f3..5e4b0af1f46537e363ffe06091f6b0d3
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 06:30:00 +0530
-Subject: [PATCH 11/20] MaterialX: BSDF graphs and normal inputs
+Subject: [PATCH 11/21] MaterialX: BSDF graphs and normal inputs
 
 - pbrlib BSDF nodes (diffuse, dielectric, conductor via artistic_ior,
   generalized_schlick, sheen, subsurface, translucent) become
@@ -1766,7 +1766,7 @@ index f5dd40c6aef4d357954ac24650f20aa5f2d081ee..ced82887afaab44602fc6f1b3c680953
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 17:27:31 +0530
-Subject: [PATCH 12/20] Blender 5.3 (USD 26.08), camera and material overrides,
+Subject: [PATCH 12/21] Blender 5.3 (USD 26.08), camera and material overrides,
  opaque background
 
 - USD 26.08: IsSupported takes HdRendererCreateArgsSchema, bool overload removed.
@@ -2109,7 +2109,7 @@ index a89887f8fb5f394a6a5be9366047fcb0a83875b4..a9df165c002e6124c50b63450a77be62
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 18:28:22 +0530
-Subject: [PATCH 13/20] World override (moonray:light:<path>), shared network
+Subject: [PATCH 13/21] World override (moonray:light:<path>), shared network
  builder
 
 - Light: the moonray:light:<dome path> render setting (JSON) overrides the dome's
@@ -2452,7 +2452,7 @@ index 078dc09988c2e36846b22cd7d03e4fd4b723aafe..00b4b256fccd09dc016d16c678c7a0ff
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 19:57:39 +0530
-Subject: [PATCH 14/20] Point lights with zero radius; viewport progress for
+Subject: [PATCH 14/21] Point lights with zero radius; viewport progress for
  Blender
 
 - A zero-radius SphereLight (Blender 5.3's default point light) has a degenerate
@@ -2523,7 +2523,7 @@ index 46a82f74cd3fe72fe0b5a007ec409401fa29dbef..01823e93df5481227bf4ae6b7d2707b4
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 23:16:33 +0530
-Subject: [PATCH 15/20] Material JSON: an empty terminal removes the host's
+Subject: [PATCH 15/21] Material JSON: an empty terminal removes the host's
  network
 
 A volume-only Blender material (Surface unlinked) kept Blender's default
@@ -2567,7 +2567,7 @@ index a768aaae9ee6086afab60ae76a79f7ceeddb96aa..b4fec17ff6ffe6bcb73db4fad00c5719
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 29 Nov 2026 22:20:14 +0530
-Subject: [PATCH 16/20] Cryptomatte, light labels, unlinked lights, lights
+Subject: [PATCH 16/21] Cryptomatte, light labels, unlinked lights, lights
  without geometry
 
 - moonray:cryptomatte:<prim> ids become cryptomatte_id user data; cryptomatte:<n>
@@ -3001,7 +3001,7 @@ index a6bec8fc19940adb25a95942cb9ac7dc0f106fe0..3624f6c9d4a9028a4d1c442ed15a92c0
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 20 Dec 2026 13:15:19 +0530
-Subject: [PATCH 17/20] Host overrides for objects and lights, motion samples,
+Subject: [PATCH 17/21] Host overrides for objects and lights, motion samples,
  denoising, deep EXR
 
 For hosts whose prims can't carry MoonRay attributes (Blender), as JSON
@@ -4161,7 +4161,7 @@ index 3624f6c9d4a9028a4d1c442ed15a92c097796cf2..c5d313276b5352e7863b9cfb066a529c
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 22 Dec 2026 13:07:39 +0530
-Subject: [PATCH 18/20] Host overrides in one module, stale materials and node
+Subject: [PATCH 18/21] Host overrides in one module, stale materials and node
  class changes
 
 HostOverride reads every "moonray:<kind>:<path>" setting: parsing, errors,
@@ -4907,7 +4907,7 @@ index ea5b12e60c0f3f42dff44b67b72e0b9acf11021a..910174dbc7969a08fa87672375376669
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 22 Dec 2026 14:54:52 +0530
-Subject: [PATCH 19/20] Cryptomatte ids as a host override; outputs added after
+Subject: [PATCH 19/21] Cryptomatte ids as a host override; outputs added after
  the first frame
 
 GeometryMixin reads the "moonray:cryptomatte:" ids with its other
@@ -5281,7 +5281,7 @@ index 37e57672c76bb83c157d3ff324f110625e4307a2..0c4938e657b341d2ba741c354165134b
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 22 Dec 2026 20:59:16 +0530
-Subject: [PATCH 20/20] Motion samples over the camera shutter; portals, fog,
+Subject: [PATCH 20/21] Motion samples over the camera shutter; portals, fog,
  filters, checkpoints
 
 Scene delegates made of scene indices (husk's) only give motion samples for
@@ -6737,3 +6737,1895 @@ index c5d313276b5352e7863b9cfb066a529c72efb5e2..14c31d15de9749114507b18ba0de0003
  };
  
  }
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Wed, 23 Dec 2026 01:16:55 +0530
+Subject: [PATCH 21/21] Houdini: light links, render vars, instancer motion;
+ renderers take turns
+
+- Light and shadow linking from scene indices (LightLinkingSceneIndexPlugin)
+- AOVs named after their render var take its source; formats are converted to
+  the one asked for; Cryptomatte render vars
+- Motion of point instancers, by samples or velocities; the render camera's
+  shutter, and prims are sampled again when it changes
+- UsdPreviewSurface displacement, limits for tessellation, mirrored meshes
+- Distant lights are normalized like UsdLux; sphere lights with a cone were
+  four times too bright; light classes of Houdini's light LOPs
+- Renderers in one process take turns with MoonRay's one render driver:
+  previews and final renders next to a viewport, two viewports
+- disableMotionBlur, moonray:noDefaultLight, HDMOONRAY_DISABLE_RENDER
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ lib/hydramoonray/Camera.cc                    |  25 +--
+ lib/hydramoonray/Camera.h                     |   1 +
+ lib/hydramoonray/GeometryMixin.cc             |  19 +-
+ lib/hydramoonray/GeometryMixin.h              |   9 +-
+ lib/hydramoonray/Instancer.cc                 | 168 +++++++++++++++++-
+ lib/hydramoonray/Instancer.h                  |  15 +-
+ lib/hydramoonray/Light.cc                     |  66 ++++---
+ lib/hydramoonray/Light.h                      |   4 +
+ lib/hydramoonray/LightFilter.cc               |   2 +
+ lib/hydramoonray/Material.cc                  |  31 +++-
+ lib/hydramoonray/Mesh.cc                      |  46 +++--
+ lib/hydramoonray/RenderBuffer.cc              |  62 ++++++-
+ lib/hydramoonray/RenderBuffer.h               |   2 +
+ lib/hydramoonray/RenderDelegate.cc            | 144 ++++++++++++---
+ lib/hydramoonray/RenderDelegate.h             |  31 +++-
+ lib/hydramoonray/RenderPass.cc                |   5 +-
+ lib/hydramoonray/RenderSettings.cc            |   6 +-
+ plugin/hd_moonray_debug/CMakeLists.txt        |   3 +-
+ .../LightLinkingSceneIndexPlugin.cc           |  60 +++++++
+ plugin/hd_moonray_debug/RendererPlugin.cc     |  19 +-
+ plugin/hd_moonray_debug/RndrRenderer.cc       | 144 +++++++++++++--
+ plugin/hd_moonray_debug/RndrRenderer.h        |  24 ++-
+ plugin/hd_moonray_debug/plugInfo.json.in      |   8 +
+ 23 files changed, 776 insertions(+), 118 deletions(-)
+ create mode 100644 plugin/hd_moonray_debug/LightLinkingSceneIndexPlugin.cc
+
+diff --git a/lib/hydramoonray/Camera.cc b/lib/hydramoonray/Camera.cc
+index 29f0f20772297729a61526343fb75cf394fdadeb..ce06236ba31a0ffa68deb4166aecc15744bfd928 100644
+--- a/lib/hydramoonray/Camera.cc
++++ b/lib/hydramoonray/Camera.cc
+@@ -37,8 +37,6 @@ const pxr::TfToken moonrayClassToken("moonray:class");
+ const pxr::TfToken PerspectiveCameraToken("PerspectiveCamera");
+ const pxr::TfToken OrthographicCameraToken("OrthographicCamera");
+ 
+-const hdMoonray::Camera* pCamera = nullptr; // used to detect if camera changed, assume only one global one
+-
+ // in 2203 DirtyBits::DirtyParams replaced deprecated DirtyProjMatrix
+ // and DirtyTransform replaced depr DirtyViewMatrix
+ #if PXR_VERSION >= 2203
+@@ -79,7 +77,7 @@ Camera::Sync(pxr::HdSceneDelegate* sceneDelegate,
+ 
+     // must call this first, it updates members like GetViewMatrix():
+     HdCamera::Sync(sceneDelegate, renderParam, dirtyBits);
+-    renderDelegate.addShutter(GetShutterOpen(), GetShutterClose()); // cameras are synced before geometry
++    renderDelegate.setShutter(id, GetShutterOpen(), GetShutterClose()); // cameras are synced before geometry
+ 
+     // determine the type of camera (orthographic or perspective or custom RDL)
+     pxr::TfToken newClass;
+@@ -115,7 +113,7 @@ Camera::Sync(pxr::HdSceneDelegate* sceneDelegate,
+     if (newClass != mClass) {
+         mClass = newClass;
+         mCamera = nullptr; // this leaks but will be recovered if class goes back to previous value
+-        if (this == pCamera) pCamera = nullptr; // so setAsPrimaryCamera() points the scene at the new object
++        if (this == renderDelegate.activeCamera()) renderDelegate.setActiveCamera(nullptr); // so setAsPrimaryCamera() points the scene at the new object
+     } else if (mCamera) {
+         updateCamera(sceneDelegate, renderDelegate, bits);
+     }
+@@ -159,6 +157,7 @@ Camera::updateCamera(pxr::HdSceneDelegate* sceneDelegate, RenderDelegate& render
+ 
+     // update the inverse view matrix (in RDL this is node_xform)
+     if (bits & CamDirtyView) {
++        mSampledShutter = renderDelegate.shutter();
+         pxr::HdTimeSampleArray<pxr::GfMatrix4d, 4> sampledXforms;
+         renderDelegate.sampleTransform(sceneDelegate, id, &sampledXforms);
+         
+@@ -322,7 +321,9 @@ Camera::updateMedium(RenderDelegate& renderDelegate)
+ {
+     const std::string materialPath = hostSetting(renderDelegate, "camera", "mediumMaterial");
+     const std::string geometryPath = hostSetting(renderDelegate, "camera", "mediumGeometry");
+-    if (materialPath.empty() && geometryPath.empty() && mMediumMaterial.empty() && mMediumGeometry.empty()) return;
++    // The camera object may be one of an earlier class that comes back, with the medium it had then.
++    if (materialPath.empty() && geometryPath.empty() && mMediumMaterial.empty() && mMediumGeometry.empty() &&
++        !mCamera->get(mCamera->sMediumMaterial) && !mCamera->get(mCamera->sMediumGeometry)) return;
+     mMediumMaterial = materialPath;
+ 
+     // Getting the object stops the render: only when it changes, or while it isn't there yet and there is an update.
+@@ -375,7 +376,8 @@ Camera::setAsPrimaryCamera(RenderDelegate& renderDelegate, double aspectRatio)
+         }
+     }
+     createCamera(mSceneDelegate, renderDelegate);
+-    if (hostSetting(renderDelegate, "camera", "xform1") != mHostXform1) {
++    if (hostSetting(renderDelegate, "camera", "xform1") != mHostXform1 ||
++        mSampledShutter != renderDelegate.shutter()) {
+         updateCamera(mSceneDelegate, renderDelegate, CamDirtyView);
+     }
+     // BakeCamera's mesh, by prim path. Set here: the geometry is synced after the camera.
+@@ -397,10 +399,10 @@ Camera::setAsPrimaryCamera(RenderDelegate& renderDelegate, double aspectRatio)
+ #ifdef DONT_SWITCH_PERSPECTIVE_CAMERA // see HDM-351
+     if (mClass == PerspectiveCameraToken) {
+         // update single perspective camera in-place
+-        if (this == pCamera) {
++        if (this == renderDelegate.activeCamera()) {
+             if (not mXformChanged && not mProjChanged && not mParamsChanged) return;
+         } else {
+-            pCamera = this;
++            renderDelegate.setActiveCamera(this);
+             mXformChanged = mProjChanged = mParamsChanged = true;
+         }
+         scene_rdl2::rdl2::Camera* primary = cameraToUse = renderDelegate.primaryCamera();
+@@ -456,10 +458,8 @@ Camera::setAsPrimaryCamera(RenderDelegate& renderDelegate, double aspectRatio)
+ 
+ #endif // DONT_SWITCH_PERSPECTIVE_CAMERA
+     {
+-        pCamera = this;
++        renderDelegate.setActiveCamera(this);
+         cameraToUse = mCamera;
+-        // Ask the scene rather than pCamera: pCamera is process-wide and outlives a delegate, so a new delegate's
+-        // camera allocated at a dead one's address looked current and the scene kept no camera (Blender renders).
+         const scene_rdl2::rdl2::SceneVariables& sv = renderDelegate.sceneContext().getSceneVariables();
+         if (sv.get(scene_rdl2::rdl2::SceneVariables::sCamera) == cameraToUse) return;
+     }
+@@ -480,7 +480,8 @@ Camera::getTimeSamplingInterval() const
+ void
+ Camera::Finalize(pxr::HdRenderParam *renderParam)
+ {
+-    if (this == pCamera) pCamera = nullptr;
++    RenderDelegate& renderDelegate(RenderDelegate::get(renderParam));
++    if (this == renderDelegate.activeCamera()) renderDelegate.setActiveCamera(nullptr);
+     pxr::HdCamera::Finalize(renderParam);
+ }
+ 
+diff --git a/lib/hydramoonray/Camera.h b/lib/hydramoonray/Camera.h
+index 7b7f1e42de68adfe8fe140ed04a38d45d6c64297..a2da7ac41a5397ba152b77593e0a55cd98fcadfd 100644
+--- a/lib/hydramoonray/Camera.h
++++ b/lib/hydramoonray/Camera.h
+@@ -58,6 +58,7 @@ private:
+     std::string mMediumMaterial, mMediumGeometry;
+     scene_rdl2::rdl2::SceneObject* mMediumObject = nullptr;
+     std::string mHostXform1; // "moonray:camera:xform1" last applied
++    std::pair<float, float> mSampledShutter{0.0f, 0.0f}; // of the transform
+     mutable bool mXformChanged = true;
+     mutable bool mProjChanged = true;
+     mutable bool mParamsChanged = true;
+diff --git a/lib/hydramoonray/GeometryMixin.cc b/lib/hydramoonray/GeometryMixin.cc
+index 3cfcd26370b5962f0a4a2b0285c6a6a5326aed34..51c02c1ee3e16dc75451102d095693d9492d8816 100644
+--- a/lib/hydramoonray/GeometryMixin.cc
++++ b/lib/hydramoonray/GeometryMixin.cc
+@@ -66,6 +66,7 @@ GeometryMixin::resetGeometryObject(RenderDelegate& renderDelegate)
+         forceInvisible();
+         mGeometry = nullptr;
+     }
++    mSceneDelegate = nullptr;
+ }
+ 
+ bool
+@@ -106,6 +107,10 @@ GeometryMixin::syncAll(const std::string& className,
+                        HdDirtyBits *dirtyBits,
+                        TfToken const &reprToken)
+ {
++    if (!mSceneDelegate) mResyncVersion = renderDelegate.resyncVersion(); // all settings so far go into this sync
++    if (HdChangeTracker::IsTransformDirty(*dirtyBits, rprim.GetId())) mSampledShutter = renderDelegate.shutter();
++    mReprToken = reprToken;
++
+     // create the RDL object
+     if (createGeometry(renderDelegate, className)) {
+ 
+@@ -131,10 +136,23 @@ GeometryMixin::syncAll(const std::string& className,
+         syncPrimitiveAttributes();
+     }
+ 
++    mSceneDelegate = sceneDelegate; // also if it is pruned
+     // clear dirty bits to indicate everything is synced
+     *dirtyBits &= ~HdChangeTracker::AllSceneDirtyBits;
+ }
+ 
++void
++GeometryMixin::resync(RenderDelegate& renderDelegate, HdDirtyBits bits)
++{
++    if (!mSceneDelegate) return;
++    if (mResyncVersion == renderDelegate.resyncVersion()) bits = 0;
++    mResyncVersion = renderDelegate.resyncVersion();
++    if (mSampledShutter != renderDelegate.shutter()) {
++        bits |= HdChangeTracker::DirtyTransform | HdChangeTracker::DirtyPoints | HdChangeTracker::DirtyPrimvar;
++    }
++    if (bits) rprim.Sync(mSceneDelegate, renderDelegate.GetRenderParam(), &bits, mReprToken);
++}
++
+ void
+ GeometryMixin::syncAttributes(HdSceneDelegate* sceneDelegate,
+                               RenderDelegate& renderDelegate,
+@@ -251,7 +269,6 @@ GeometryMixin::assign(HdSceneDelegate* sceneDelegate,
+         
+             // renderDelegate can translate the categories to RDL objects and
+             // fill in an RDL LayerAssignment object with the proper light set
+-            mSceneDelegate = sceneDelegate;
+             mCategories = categories;
+             categories = withHostCategories(categories);
+             LayerAssignment assignment;
+diff --git a/lib/hydramoonray/GeometryMixin.h b/lib/hydramoonray/GeometryMixin.h
+index faaf99d26e043b0a819819d9f521ee461b3fe0fe..8d7b404d2e21ba7cc54fd7b50886b10d8e0ede5e 100644
+--- a/lib/hydramoonray/GeometryMixin.h
++++ b/lib/hydramoonray/GeometryMixin.h
+@@ -64,6 +64,8 @@ public:
+     std::vector<pxr::GfMatrix4d> hostInstancesAtClose(const std::vector<pxr::GfMatrix4d>& open) const;
+     /// Redoes the materials and the light, shadow and light filter links of the last assignment.
+     void relink(RenderDelegate&);
++    /// See RenderDelegate::resync().
++    void resync(RenderDelegate&, pxr::HdDirtyBits bits);
+ 
+ protected:
+ 
+@@ -175,8 +177,13 @@ private:
+     pxr::TfToken mHostCryptomatte;
+     void syncHostCryptomatte(RenderDelegate&, bool guarded);
+ 
+-    // What assign() last put in the layer, for relink(): Hydra's categories and an assignment per part ("" first).
++    // Of the last sync, null if there was none since the geometry was last taken away
+     pxr::HdSceneDelegate* mSceneDelegate = nullptr;
++    pxr::TfToken mReprToken;
++    unsigned mResyncVersion = 0;
++    std::pair<float, float> mSampledShutter{0.0f, 0.0f};
++
++    // What assign() last put in the layer, for relink(): Hydra's categories and an assignment per part ("" first).
+     pxr::VtArray<pxr::TfToken> mCategories;
+     std::vector<std::pair<std::string, scene_rdl2::rdl2::LayerAssignment>> mAssignments;
+ 
+diff --git a/lib/hydramoonray/Instancer.cc b/lib/hydramoonray/Instancer.cc
+index 6f26a9174b1fb7e9fd88bba2b98100b8720807ad..ef14eab83e06fbff28b3df4e92124415c98467e6 100644
+--- a/lib/hydramoonray/Instancer.cc
++++ b/lib/hydramoonray/Instancer.cc
+@@ -8,13 +8,16 @@
+ #include <pxr/base/gf/rotation.h>
+ 
+ #include <scene_rdl2/scene/rdl2/Geometry.h>
++#include <scene_rdl2/scene/rdl2/SceneVariables.h>
+ #include <scene_rdl2/scene/rdl2/Layer.h>
+ #include <scene_rdl2/scene/rdl2/UserData.h>
+ #include <scene_rdl2/scene/rdl2/Layer.h>
+ 
+ #include <pxr/base/gf/vec2f.h>
+ #include <pxr/base/gf/quath.h>
++#include <pxr/base/gf/quatf.h>
+ 
++#include <algorithm>
+ #include <iostream>
+ 
+ // Define some macros to handle multiple versions of USD
+@@ -61,6 +64,102 @@ ignorePrimvar(pxr::TfToken name)
+     return false;
+ }
+ 
++// Vec3f, matrix and quaternion arrays; the latter as VtQuatfArray, which Hydra interpolates on the sphere.
++template <typename T, typename From = T>
++static bool
++sampleArray(const pxr::HdTimeSampleArray<pxr::VtValue, 4>& box, const std::pair<float, float>& interval,
++            pxr::VtValue& open, pxr::VtValue& close)
++{
++    pxr::HdTimeSampleArray<pxr::VtArray<T>, 4> samples;
++    samples.Resize(box.count);
++    for (size_t i = 0; i < box.count; ++i) {
++        if (!box.values[i].IsHolding<pxr::VtArray<From>>()) return false;
++        const pxr::VtArray<From>& v = box.values[i].UncheckedGet<pxr::VtArray<From>>();
++        samples.times[i] = box.times[i];
++        samples.values[i] = pxr::VtArray<T>(v.begin(), v.end());
++        if (v.size() != samples.values[0].size()) return false; // instances come or go
++    }
++    open = samples.Resample(interval.first);
++    close = samples.Resample(interval.second);
++    return true;
++}
++
++// v: velocities, if not empty; there is one per instance, like Hydra's other instance primvars.
++static bool
++hasMotion(const pxr::VtVec3fArray& v, size_t count)
++{
++    return !v.empty() && v.size() == count;
++}
++
++bool
++Instancer::sampleInstances(const pxr::VtIntArray& indices, float openTime, float closeTime,
++                           std::vector<pxr::GfMatrix4d>& open, std::vector<pxr::GfMatrix4d>& close) const
++{
++    const PrimvarInfo none;
++    const auto info = [&](const pxr::TfToken& name) -> const PrimvarInfo& {
++        auto i = mPrimvars.find(name);
++        return i == mPrimvars.end() ? none : i->second;
++    };
++    const PrimvarInfo& transforms = info(pxr::HdInstancerTokens->instanceTransforms);
++    const PrimvarInfo& translations = info(pxr::HdInstancerTokens->instanceTranslations);
++    const PrimvarInfo& rotations = info(pxr::HdInstancerTokens->instanceRotations);
++    const PrimvarInfo& scales = info(pxr::HdInstancerTokens->instanceScales);
++
++    // As in UsdGeomPointInstancer, velocities win over the positions at other times.
++    const auto vectors = [&](const pxr::TfToken& name) { return info(name).value.GetWithDefault<pxr::VtVec3fArray>(); };
++    const size_t positionCount = translations.value.GetArraySize(), rotationCount = rotations.value.GetArraySize();
++    const pxr::VtVec3fArray velocities = vectors(pxr::HdTokens->velocities);
++    const pxr::VtVec3fArray accelerations = vectors(pxr::HdTokens->accelerations);
++    static const pxr::TfToken angularVelocitiesToken("angularVelocities");
++    const pxr::VtVec3fArray angularVelocities = vectors(angularVelocitiesToken); // degrees per second
++    const bool useVelocities = openTime < closeTime && hasMotion(velocities, positionCount);
++    const bool useAccelerations = useVelocities && hasMotion(accelerations, positionCount);
++    const bool useAngularVelocities = openTime < closeTime && hasMotion(angularVelocities, rotationCount);
++    if (transforms.open.IsEmpty() && translations.open.IsEmpty() && rotations.open.IsEmpty() &&
++        scales.open.IsEmpty() && !useVelocities && !useAngularVelocities) return false;
++
++    for (int end = 0; end < 2; ++end) {
++        const auto at = [&](const PrimvarInfo& p) -> const pxr::VtValue& {
++            return p.open.IsEmpty() ? p.value : end ? p.close : p.open;
++        };
++        const float time = end ? closeTime : openTime;
++        const pxr::VtMatrix4dArray m = at(transforms).GetWithDefault<pxr::VtMatrix4dArray>();
++        const pxr::VtVec3fArray t =
++            (useVelocities ? translations.value : at(translations)).GetWithDefault<pxr::VtVec3fArray>();
++        const pxr::VtVec3fArray s = at(scales).GetWithDefault<pxr::VtVec3fArray>();
++        const pxr::VtValue& r = useAngularVelocities ? rotations.value : at(rotations);
++        const pxr::VtQuatfArray rf = r.GetWithDefault<pxr::VtQuatfArray>();
++        const pxr::VtQuathArray rh = r.GetWithDefault<pxr::VtQuathArray>();
++
++        std::vector<pxr::GfMatrix4d>& out = end ? close : open;
++        out.assign(indices.size(), pxr::GfMatrix4d(1.0));
++        for (size_t i = 0; i < indices.size(); ++i) {
++            const size_t index = indices[i];
++            if (!m.empty()) {
++                out[i] = m[index % m.size()];
++                continue;
++            }
++            pxr::GfMatrix4d& xform = out[i];
++            if (!s.empty()) xform.SetScale(pxr::GfVec3d(s[index % s.size()]));
++            if (!rf.empty() || !rh.empty()) {
++                pxr::GfQuatd q = rf.empty() ? pxr::GfQuatd(rh[index % rh.size()]) : pxr::GfQuatd(rf[index % rf.size()]);
++                if (q.GetLength() > 0) xform *= pxr::GfMatrix4d(1.0).SetRotate(q.GetNormalized());
++            }
++            if (useAngularVelocities) {
++                const pxr::GfVec3d w(angularVelocities[index % rotationCount]);
++                xform *= pxr::GfMatrix4d(1.0).SetRotate(pxr::GfRotation(w, w.GetLength() * time));
++            }
++            if (!t.empty()) {
++                pxr::GfVec3d p(t[index % t.size()]);
++                if (useVelocities) p += pxr::GfVec3d(velocities[index % positionCount]) * time;
++                if (useAccelerations) p += pxr::GfVec3d(accelerations[index % positionCount]) * (0.5 * time * time);
++                xform.SetTranslateOnly(p);
++            }
++        }
++    }
++    return true;
++}
++
+ void
+ #if PXR_VERSION < 2102
+ Instancer::sync(pxr::HdSceneDelegate* sceneDelegate,
+@@ -73,6 +172,7 @@ Instancer::Sync(pxr::HdSceneDelegate* sceneDelegate,
+ {
+     const pxr::SdfPath& id = GetId();
+     //std::cout << id << " sync()\n";
++    RenderDelegate& renderDelegate = *reinterpret_cast<RenderDelegate*>(sceneDelegate->GetRenderIndex().GetRenderDelegate());
+ 
+ #if PXR_VERSION >= 2102
+     _UpdateInstancer(sceneDelegate, dirtyBits);
+@@ -85,7 +185,13 @@ Instancer::Sync(pxr::HdSceneDelegate* sceneDelegate,
+     }
+ 
+     if (pxr::HdChangeTracker::IsTransformDirty(*dirtyBits, id)) {
+-        mXform = sceneDelegate->GetInstancerTransform(id);
++        mSampledShutter = renderDelegate.shutter();
++        mXform = mXformClose = sceneDelegate->GetInstancerTransform(id);
++        pxr::HdTimeSampleArray<pxr::GfMatrix4d, 4> samples;
++        if (renderDelegate.sampleInstancerTransform(sceneDelegate, id, &samples)) {
++            mXform = samples.values[0];
++            mXformClose = samples.values[1];
++        }
+         // std::cout << id << " transform = " << mXform << std::endl;
+     }
+ 
+@@ -99,6 +205,11 @@ Instancer::Sync(pxr::HdSceneDelegate* sceneDelegate,
+         const pxr::HdPrimvarDescriptorVector& primvars =
+             sceneDelegate->GetPrimvarDescriptors(id, pxr::HdInterpolationInstance);
+ 
++        for (auto i = mPrimvars.begin(); i != mPrimvars.end();) {
++            const bool gone = std::none_of(primvars.begin(), primvars.end(),
++                                           [&](const pxr::HdPrimvarDescriptor& pv) { return pv.name == i->first; });
++            i = gone ? mPrimvars.erase(i) : std::next(i);
++        }
+         for (const pxr::HdPrimvarDescriptor& pv: primvars) {
+             if (pxr::HdChangeTracker::IsPrimvarDirty(*dirtyBits, id, pv.name)) {
+                 //std::cout << " primvar " << pv.name << " is dirty\n";
+@@ -106,6 +217,20 @@ Instancer::Sync(pxr::HdSceneDelegate* sceneDelegate,
+                 PrimvarInfo& info = mPrimvars[pv.name];
+                 info.value = sceneDelegate->Get(id, pv.name);
+                 info.role = pv.role;
++                info.open = info.close = pxr::VtValue();
++                const std::pair<float, float> interval = renderDelegate.shutter();
++                if (!(interval.first < interval.second) ||
++                    (pv.name != pxr::HdInstancerTokens->instanceTransforms &&
++                     pv.name != pxr::HdInstancerTokens->instanceTranslations &&
++                     pv.name != pxr::HdInstancerTokens->instanceRotations &&
++                     pv.name != pxr::HdInstancerTokens->instanceScales)) continue;
++                pxr::HdTimeSampleArray<pxr::VtValue, 4> samples;
++                sceneDelegate->SamplePrimvar(id, pv.name, interval.first, interval.second, &samples);
++                if (samples.count < 2) continue;
++                sampleArray<pxr::GfVec3f>(samples, interval, info.open, info.close) ||
++                    sampleArray<pxr::GfMatrix4d>(samples, interval, info.open, info.close) ||
++                    sampleArray<pxr::GfQuatf>(samples, interval, info.open, info.close) ||
++                    sampleArray<pxr::GfQuatf, pxr::GfQuath>(samples, interval, info.open, info.close);
+             }
+         }
+     }
+@@ -114,6 +239,15 @@ Instancer::Sync(pxr::HdSceneDelegate* sceneDelegate,
+ }
+ 
+ 
++void
++Instancer::resync(RenderDelegate& renderDelegate)
++{
++    if (mSampledShutter == renderDelegate.shutter()) return;
++    mSampledShutter = renderDelegate.shutter();
++    pxr::HdDirtyBits bits = pxr::HdChangeTracker::DirtyTransform | pxr::HdChangeTracker::DirtyPrimvar;
++    Sync(GetDelegate(), renderDelegate.GetRenderParam(), &bits);
++}
++
+ // The SceneDelegate api only allows access to the indices by using the prototypeId, which
+ // we don't have until this is called. Even the number of indices is unavailable as far
+ // as I can tell. So this function must update the data for that subset of indices.
+@@ -263,20 +397,29 @@ Instancer::makeInstanceGeometry(const pxr::SdfPath& prototypeId, scene_rdl2::rdl
+         instancer->set("primitive_attributes", primitiveAttributes);
+ 
+         instancer->set(instancer->sNodeXformKey, reinterpret_cast<const scene_rdl2::rdl2::Mat4d&>(mXform));
++        instancer->set(instancer->sNodeXformKey, reinterpret_cast<const scene_rdl2::rdl2::Mat4d&>(mXformClose),
++                       scene_rdl2::rdl2::TIMESTEP_END);
+ 
+         instancer->set("references", scene_rdl2::rdl2::SceneObjectVector{prototype});
+         // there is also refIndices but that can be left at default value
+ 
+         instancer->set("use_reference_xforms", true);
+ 
++        const std::pair<float, float> shutter = renderDelegate.shutter();
++        const float fps = renderDelegate.sceneContext().getSceneVariables().get(
++            scene_rdl2::rdl2::SceneVariables::sFpsKey);
++        std::vector<pxr::GfMatrix4d> open, close;
+         auto i = mPrimvars.find(pxr::HdInstancerTokens->instanceTransforms);
+-        if (i != mPrimvars.end()) {
++        if (sampleInstances(indices, shutter.first / fps, shutter.second / fps, open, close)) {
++            instancer->set<int>("method", Method::XFORM_LIST);
++            instancer->set("xform_list", reinterpret_cast<const std::vector<scene_rdl2::rdl2::Mat4d>&>(open));
++            instancer->set("xform_list_1", reinterpret_cast<const std::vector<scene_rdl2::rdl2::Mat4d>&>(close));
++        } else if (i != mPrimvars.end()) {
+             instancer->set<int>("method", Method::XFORM_LIST);
+             const pxr::VtValue& value = i->second.value;
+             const pxr::VtMatrix4dArray& v = value.Get<pxr::VtMatrix4dArray>();
+-            if (not v.empty()) {
+-                std::vector<pxr::GfMatrix4d> mv(count);
+-                for (size_t i = 0; i < count; ++i)
++            {   std::vector<pxr::GfMatrix4d> mv(v.empty() ? 0 : count); // no instances left: draw none
++                for (size_t i = 0; i < mv.size(); ++i)
+                     mv[i] = v[indices[i] % v.size()];
+                 instancer->set("xform_list", reinterpret_cast<const std::vector<scene_rdl2::rdl2::Mat4d>&>(mv));
+                 // The host's settings name the prototype, not the instancers above it.
+@@ -287,6 +430,10 @@ Instancer::makeInstanceGeometry(const pxr::SdfPath& prototypeId, scene_rdl2::rdl
+ 
+         } else {
+             instancer->set<int>("method", Method::XFORM_ATTRIBUTES);
++            // what isn't there any more
++            instancer->set("scales", scene_rdl2::rdl2::Vec3fVector());
++            instancer->set("orientations", scene_rdl2::rdl2::Vec4fVector());
++            instancer->set("positions", scene_rdl2::rdl2::Vec3fVector());
+ 
+             i = mPrimvars.find(pxr::HdInstancerTokens->instanceScales);
+             if (i != mPrimvars.end()) {
+@@ -319,6 +466,17 @@ Instancer::makeInstanceGeometry(const pxr::SdfPath& prototypeId, scene_rdl2::rdl
+                         }
+                         instancer->set("orientations", vecs);
+                     }
++                } else if (value.IsHolding<pxr::VtQuatfArray>()) { // from "orientationsf"
++                    const pxr::VtQuatfArray& quats = value.UncheckedGet<pxr::VtQuatfArray>();
++                    if (not quats.empty()) {
++                        std::vector<scene_rdl2::rdl2::Vec4f> vecs(count);
++                        for (size_t i = 0; i < count; ++i) {
++                            const pxr::GfQuatf& quat = quats[indices[i] % quats.size()];
++                            const pxr::GfVec3f& im = quat.GetImaginary();
++                            vecs[i] = scene_rdl2::rdl2::Vec4f(im[0], im[1], im[2], quat.GetReal());
++                        }
++                        instancer->set("orientations", vecs);
++                    }
+                 } else {
+                     const pxr::VtVec4fArray& v = value.Get<pxr::VtVec4fArray>();
+                     if (not v.empty()) {
+diff --git a/lib/hydramoonray/Instancer.h b/lib/hydramoonray/Instancer.h
+index 448469b2fe5c2d50ac168f1e93b0b20148d0539b..5ba8ac219d85da8391c2df73186b2c96b3b8c04b 100644
+--- a/lib/hydramoonray/Instancer.h
++++ b/lib/hydramoonray/Instancer.h
+@@ -14,6 +14,7 @@
+ #include "MurmurHash3.h"
+ 
+ #include <mutex>
++#include <vector>
+ 
+ namespace hdMoonray {
+ 
+@@ -45,11 +46,21 @@ public:
+               pxr::HdDirtyBits     *dirtyBits) override;
+ #endif
+ 
++    /// Samples the motion again if the shutter changed since the last sync.
++    void resync(RenderDelegate&);
++
+ private:
++    std::pair<float, float> mSampledShutter{0.0f, 0.0f};
+ 
+-    struct PrimvarInfo { pxr::VtValue value; pxr::TfToken role; };
++    // open and close: at both ends of the shutter, empty if it doesn't move (only for the transforms' primvars)
++    struct PrimvarInfo { pxr::VtValue value; pxr::TfToken role; pxr::VtValue open, close; };
+     std::map<pxr::TfToken, PrimvarInfo> mPrimvars;
+-    pxr::GfMatrix4d mXform;
++    pxr::GfMatrix4d mXform, mXformClose;
++
++    // The transforms of these instances at both ends of the shutter (seconds from the frame, for velocities).
++    // False if none of them moves by itself.
++    bool sampleInstances(const pxr::VtIntArray& indices, float openTime, float closeTime,
++                         std::vector<pxr::GfMatrix4d>& open, std::vector<pxr::GfMatrix4d>& close) const;
+ 
+     // map from prototype object to the instancer created for it
+     std::map<scene_rdl2::rdl2::Geometry*, scene_rdl2::rdl2::Geometry*> mInstancers;
+diff --git a/lib/hydramoonray/Light.cc b/lib/hydramoonray/Light.cc
+index 936ab2e73f4815ba5ae54b0b70aba4aac2c734df..800504d74cc9fc6180f1c46255016d2ab8e8e667 100644
+--- a/lib/hydramoonray/Light.cc
++++ b/lib/hydramoonray/Light.cc
+@@ -133,22 +133,18 @@ Light::rdlClassName(const pxr::SdfPath& id,
+     const std::string& luxRdlClass(defaultRdlClassName(mType));
+     pxr::VtValue v = sceneDelegate->GetLightParamValue(id, moonrayClassToken);
+     bool isRectLight = false;
++    const pxr::TfToken classToken = v.GetWithDefault<pxr::TfToken>();
++    if (classToken == rectLightToken) {
++        isRectLight = true;
++    }
+     // An empty or "None" class means "not set": Houdini's light parameters author "None" when their
+-    // default expression can't derive a class (e.g. the dedicated light LOPs in Houdini 22).
+-    if (v.IsHolding<pxr::TfToken>() &&
+-        !v.UncheckedGet<pxr::TfToken>().IsEmpty() && v.UncheckedGet<pxr::TfToken>() != "None") {
+-        pxr::TfToken classToken = v.UncheckedGet<pxr::TfToken>();
+-        if (classToken == rectLightToken) {
+-            isRectLight = true;
+-        }
++    // default expression can't derive a class (e.g. the dedicated light LOPs in Houdini 22). It makes "PointLight",
++    // which doesn't exist, of the light LOP's default type. The class that the type has anyway (the same expression
++    // authors it for every light) doesn't rule out the SpotLight below.
++    if (!classToken.IsEmpty() && classToken != "None" && classToken != "PointLight" && classToken != luxRdlClass) {
+         // See if the moonray::class does not match the Lux type:
+-        bool error;
+-        if (classToken == spotLightToken) {
+-            error = (mType != pxr::HdPrimTypeTokens->diskLight && mType != pxr::HdPrimTypeTokens->sphereLight);
+-        } else {
+-            error = (classToken != luxRdlClass);
+-        }
+-        if (error) {
++        if (classToken != spotLightToken ||
++            (mType != pxr::HdPrimTypeTokens->diskLight && mType != pxr::HdPrimTypeTokens->sphereLight)) {
+             Logger::warn(id, ".moonray:class: '", classToken,
+                          "' may not be compatible with USD light type '", mType, "'");
+         }
+@@ -195,6 +191,8 @@ Light::syncXform(const pxr::SdfPath& id,
+ {
+     pxr::HdTimeSampleArray<pxr::GfMatrix4d, 4> sampledXforms;
+     renderDelegate.sampleTransform(sceneDelegate, id, &sampledXforms);
++    mMoves = sampledXforms.count > 1;
++    mSampledShutter = renderDelegate.shutter();
+     // if there's only one sample, it should match the cached value
+     if (sampledXforms.count <= 1) {
+         scene_rdl2::rdl2::Mat4d rdl2Xform0 =
+@@ -375,9 +373,15 @@ Light::syncParams(const pxr::SdfPath& id,
+                 // Without a size to give off light MoonRay's would be black.
+                 const pxr::VtValue angle = sceneDelegate->GetLightParamValue(id, pxr::HdLightTokens->angle);
+                 val = sceneDelegate->GetLightParamValue(id, luxName);
+-                mLight->set(AttributeKey<scene_rdl2::rdl2::Bool>(**it),
+-                            (val.IsHolding<bool>() && val.UncheckedGet<bool>()) ||
+-                            (angle.IsHolding<float>() && angle.UncheckedGet<float>() <= 0.0f));
++                const bool normalized = (val.IsHolding<bool>() && val.UncheckedGet<bool>()) ||
++                                        (angle.IsHolding<float>() && angle.UncheckedGet<float>() <= 0.0f);
++                mLight->set(AttributeKey<scene_rdl2::rdl2::Bool>(**it), normalized);
++                // MoonRay normalizes to the irradiance pi (a white surface gets the radiance 1). Sync() has just set
++                // the intensity; a host's override of it comes later.
++                if (normalized) {
++                    mLight->set(scene_rdl2::rdl2::Light::sIntensityKey,
++                                mLight->get(scene_rdl2::rdl2::Light::sIntensityKey) / scene_rdl2::math::sPi);
++                }
+                 continue;
+             } else if (luxName == pxr::HdLightTokens->color) {
+                 pxr::GfVec3f color(1.0f);
+@@ -505,6 +509,11 @@ Light::Sync(pxr::HdSceneDelegate *sceneDelegate,
+         setOn(intensity > 0, renderDelegate);
+         mLight->set(scene_rdl2::rdl2::Light::sIntensityKey, intensity);
+         syncParams(id, sceneDelegate, renderDelegate);
++        // A normalized sphere light that becomes a spot light would give its power to a disk: a quarter of the area.
++        if (mType == pxr::HdPrimTypeTokens->sphereLight && mLight->getSceneClass().getName() == "SpotLight" &&
++            mLight->get<scene_rdl2::rdl2::Bool>("normalized")) {
++            mLight->set(scene_rdl2::rdl2::Light::sIntensityKey, intensity / 4.0f);
++        }
+         syncFilterList(id, sceneDelegate, renderDelegate);
+         // querying "lightLink" will return a token used to name the "category" that
+         // holds all geometry that this light links to. This value will later be
+@@ -513,7 +522,6 @@ Light::Sync(pxr::HdSceneDelegate *sceneDelegate,
+         // us using an internal cache.
+         // Value is either "" or "<id>.collection:lightLink" though this will allow others.
+         // Currently Finalize() is called when value changes, but this may be a bug.
+-        bool categoriesChanged = false;
+         pxr::TfToken t =
+             sceneDelegate->GetLightParamValue(id, pxr::HdTokens->lightLink).GetWithDefault<pxr::TfToken>(); // empty from Blender
+         t = readToken(override, "lightLink", t);
+@@ -530,7 +538,6 @@ Light::Sync(pxr::HdSceneDelegate *sceneDelegate,
+             if (t.IsEmpty()) renderDelegate.addToAllLightSets(mLight);
+             if (!t.IsEmpty() || !mLightLinkCategory.IsEmpty()) renderDelegate.setLinksChanged();
+             mLightLinkCategory = t;
+-            categoriesChanged = true;
+         }
+         // "shadowLink" is much the same
+         t = sceneDelegate->GetLightParamValue(id, pxr::HdTokens->shadowLink).GetWithDefault<pxr::TfToken>();
+@@ -542,17 +549,14 @@ Light::Sync(pxr::HdSceneDelegate *sceneDelegate,
+             renderDelegate.setCategory(mLight, RenderDelegate::CategoryType::ShadowLink, t);
+             if (!t.IsEmpty() || !mShadowLinkCategory.IsEmpty()) renderDelegate.setLinksChanged();
+             mShadowLinkCategory = t;
+-            categoriesChanged = true;
+-        }
+-        // Need to call Sync() on all geometry to get categories copied into LightSets
+-        if (categoriesChanged) {
+-            // in 0.22.5, DirtyCategories seems to be ignored. We can force a sync using
+-            // DirtyMaterialId even though it isn't strict;y right...
+-            sceneDelegate->GetRenderIndex().GetChangeTracker().MarkAllRprimsDirty(
+-                pxr::HdChangeTracker::DirtyCategories | pxr::HdChangeTracker::DirtyMaterialId);
+         }
+     }
+ 
++    // MoonRay blurs only the lights that ask for it, and leaves the others at shutter open.
++    if (sceneDelegate->GetLightParamValue(id, pxr::TfToken("moonray:mb")).IsEmpty()) {
++        mLight->set(scene_rdl2::rdl2::Light::sMbKey, mMoves);
++    }
++
+     if (!override.empty()) applyOverride(override, id, sceneDelegate, renderDelegate);
+     syncHostFilters(override, id, renderDelegate);
+ 
+@@ -658,6 +662,14 @@ Light::syncHostOverride(RenderDelegate& renderDelegate)
+     Sync(mSceneDelegate, renderDelegate.GetRenderParam(), &bits);
+ }
+ 
++void
++Light::resync(RenderDelegate& renderDelegate, bool all)
++{
++    pxr::HdDirtyBits bits = all ? pxr::HdLight::AllDirty :
++                            mLight && mSampledShutter != renderDelegate.shutter() ? pxr::HdLight::DirtyTransform : 0;
++    if (mSceneDelegate && bits) Sync(mSceneDelegate, renderDelegate.GetRenderParam(), &bits);
++}
++
+ void
+ Light::linkPortals(RenderDelegate& renderDelegate, const std::set<pxr::HdSprim*>& lights)
+ {
+diff --git a/lib/hydramoonray/Light.h b/lib/hydramoonray/Light.h
+index 3ec43ad8d5f3a62584888ae091077aaa84e5bbf2..02b978a65b93830d39f3c650ba173f7218b2cba8 100644
+--- a/lib/hydramoonray/Light.h
++++ b/lib/hydramoonray/Light.h
+@@ -44,6 +44,8 @@ public:
+ 
+     /// Syncs again if the host's "moonray:light:<path>" setting changed since the last sync.
+     void syncHostOverride(RenderDelegate& renderDelegate);
++    /// Syncs again everything, or what was sampled over another shutter than the present one.
++    void resync(RenderDelegate& renderDelegate, bool all);
+ 
+     /// Points the portals among the lights at the world's EnvLight, or at nothing if there is none (they give no light
+     /// then). Call it once all lights are synced: portals and world come, go and change in any order.
+@@ -79,6 +81,8 @@ private:
+ 
+     scene_rdl2::rdl2::Light* mLight = nullptr;
+     bool mOn = false;
++    bool mMoves = false; // has a second transform from Hydra
++    std::pair<float, float> mSampledShutter{0.0f, 0.0f};
+     bool mPortal = false; // mLight is a PortalLight the host asked for
+     void setOn(bool, RenderDelegate& renderDelegate);
+ 
+diff --git a/lib/hydramoonray/LightFilter.cc b/lib/hydramoonray/LightFilter.cc
+index a4a6f9c04af467ef6a784a7c4f96efd722c27927..8551384d6a6a18e57abd60e6994036bb0b19bae7 100644
+--- a/lib/hydramoonray/LightFilter.cc
++++ b/lib/hydramoonray/LightFilter.cc
+@@ -227,6 +227,7 @@ LightFilter::getOrCreateFilter(pxr::HdSceneDelegate *sceneDelegate,
+             mLightFilterCategory = val.UncheckedGet<pxr::TfToken>();
+         }
+         renderDelegate.setCategory(mLightFilter,RenderDelegate::CategoryType::FilterLink,mLightFilterCategory);
++        renderDelegate.setLinksChanged(); // geometry that is already there needs it in its set
+     }
+     return mLightFilter;
+ }
+@@ -256,6 +257,7 @@ LightFilter::Finalize(pxr::HdRenderParam *renderParam)
+ {
+     RenderDelegate& renderDelegate(RenderDelegate::get(renderParam));
+     renderDelegate.releaseCategory(mLightFilter,RenderDelegate::CategoryType::FilterLink,mLightFilterCategory);
++    renderDelegate.setLinksChanged();
+ }
+ 
+ /*static*/ LightFilter*
+diff --git a/lib/hydramoonray/Material.cc b/lib/hydramoonray/Material.cc
+index f5e93953956f13f0227ccf83761eb1930c397b3c..99f179b2562477e284c3ef4eb9bdd1443f68a77d 100644
+--- a/lib/hydramoonray/Material.cc
++++ b/lib/hydramoonray/Material.cc
+@@ -698,6 +698,31 @@ bool Material::isEnabled() const
+     return mResource.IsHolding<pxr::HdMaterialNetworkMap>();
+ }
+ 
++// UsdPreviewSurface is also the displacement shader, by its "displacement" input: a height along the normal. MoonRay's
++// is only a material, so NormalDisplacement takes that input. False if it is always 0, as in most materials.
++static bool
++translatePreviewDisplacement(pxr::HdMaterialNetwork& network)
++{
++    if (network.nodes.empty() || network.nodes.back().identifier != "UsdPreviewSurface") return true;
++    static const pxr::TfToken displacementToken("displacement"), heightToken("height");
++    pxr::HdMaterialNode& root = network.nodes.back();
++    bool connected = false;
++    auto& rels = network.relationships;
++    for (auto it = rels.begin(); it != rels.end();) {
++        if (it->outputId != root.path) { ++it; continue; }
++        if (it->outputName != displacementToken) { it = rels.erase(it); continue; }
++        it->outputName = heightToken;
++        connected = true;
++        ++it;
++    }
++    const auto value = root.parameters.find(displacementToken);
++    const float height = connected ? 1.0f : // a map multiplies it
++                         value != root.parameters.end() ? value->second.GetWithDefault<float>(0.0f) : 0.0f;
++    root.identifier = pxr::TfToken("NormalDisplacement");
++    root.parameters = {{heightToken, pxr::VtValue(height)}};
++    return height != 0.0f;
++}
++
+ // Build the tree of shaders, return the final output
+ // Returns null if the terninal does not exist, returns error shader on other errors
+ // The geom is for finding coordSys bindings
+@@ -719,7 +744,11 @@ Material::updateTerminal(pxr::TfToken terminalName,
+ 
+     // dumpMaterialNetworkMap(networkmap);
+ 
+-    return buildNetwork(i->second, GetId(), renderDelegate, sceneDelegate, geom,
++    pxr::HdMaterialNetwork network = i->second;
++    if (terminalName == pxr::HdMaterialTerminalTokens->displacement && !translatePreviewDisplacement(network)) {
++        return nullptr;
++    }
++    return buildNetwork(std::move(network), GetId(), renderDelegate, sceneDelegate, geom,
+                         terminalName == pxr::HdMaterialTerminalTokens->surface);
+ }
+ 
+diff --git a/lib/hydramoonray/Mesh.cc b/lib/hydramoonray/Mesh.cc
+index 53606423f810819e65c00c5636e5307e6affe1c6..d5157f230b58a0b5e2ccbf3f34a989fb08b4af2d 100644
+--- a/lib/hydramoonray/Mesh.cc
++++ b/lib/hydramoonray/Mesh.cc
+@@ -6,7 +6,7 @@
+ // an automatic default, but may be overridden by primvars of the form
+ // "moonray:xyz":
+ //  - mesh_resolution def: 1 << refineLevel
+-//  - adaptive_error def: 0.0 or 1.0
++//  - adaptive_error def: 0.0, or 1.0 above refineLevel 3
+ //  - smooth_normal def: false
+ // Supports "uv" or "st" for texture coords, and 
+ // "normal" or "normals" for normals
+@@ -154,13 +154,6 @@ Mesh::syncTopology(const HdMeshTopology& topology)
+                     IntVector(faceVertexIndices.begin(), 
+                               faceVertexIndices.end()));
+ 
+-    TfToken orientation = topology.GetOrientation();
+-    int rdlOrientation = rdlOrientationRightHanded;
+-    if (orientation == PxOsdOpenSubdivTokens->leftHanded) {
+-        rdlOrientation = rdlOrientationLeftHanded;
+-    }
+-    geometry()->set(rdlAttrOrientation, rdlOrientation);
+-
+     // subsets (== rdl parts)
+     const HdGeomSubsets& geomSubsets(topology.GetGeomSubsets());
+     std::vector<int> partFaceCountList;
+@@ -209,10 +202,12 @@ Mesh::syncSubdivScheme(const HdMeshTopology& topology,
+     // - the refine level is < 1
+     // - the "forcePolgon" render setting is on, or
+     // - the subd scheme is "none"
++    // - it is "bilinear", which keeps the shape: MoonRay shares normals between faces, so its edges would look bevelled
+     bool disableSubd = _GetReprDesc(reprToken)[0].flatShadingEnabled ||
+                        refineLevel < 1 ||
+                        renderDelegate.getForcePolygon() ||
+-                       subdScheme == PxOsdOpenSubdivTokens->none;
++                       subdScheme == PxOsdOpenSubdivTokens->none ||
++                       subdScheme == PxOsdOpenSubdivTokens->bilinear;
+ 
+ 
+     geometry()->set(rdlAttrIsSubd, !disableSubd);
+@@ -223,6 +218,16 @@ Mesh::syncSubdivScheme(const HdMeshTopology& topology,
+     static TfToken adaptiveErrorToken("moonray:adaptive_error");
+     static TfToken smoothNormalToken("moonray:smooth_normal");
+ 
++    // Storm's levels end at 3, but husk's default is 8: 65536 quads for each face. Above 3, that is the limit of the
++    // adaptive tessellation, which MoonRay doesn't have for instanced meshes: those get at most 131072 quads (23 MB)
++    // instead, or what level 3 makes.
++    constexpr int maxUniformLevel = 3;
++    const bool adaptive = topology.IsEnabledAdaptive() || refineLevel > maxUniformLevel;
++    if (!GetInstancerId().IsEmpty()) {
++        const size_t faces = topology.GetNumFaces();
++        while (refineLevel > maxUniformLevel && (faces << (2 * refineLevel)) > 131072) --refineLevel;
++    }
++
+     if (not isPrimvarUsed(meshResolutionToken)) {
+         // to match Storm, use 1 << refineLevel for resolution
+         float rdlResolution = 1 << refineLevel;
+@@ -230,7 +235,7 @@ Mesh::syncSubdivScheme(const HdMeshTopology& topology,
+     }
+ 
+     if (not isPrimvarUsed(adaptiveErrorToken)) {
+-        float adaptive_error = topology.IsEnabledAdaptive() ? 1.0f : 0.0f;
++        float adaptive_error = adaptive ? 1.0f : 0.0f;
+         geometry()->set(rdlAttrAdaptiveError, adaptive_error);
+     }
+ 
+@@ -356,7 +361,9 @@ void
+ Mesh::syncCryptomatteUserData(RenderDelegate& renderDelegate)
+ {
+     // adds additional UserData to support Cryptomatte render outputs
+-    if (!renderDelegate.getDisableRender()) return;
++    // Not for Blender, which sends its own ids. Houdini always tells the frame rate.
++    if (!renderDelegate.getDisableRender() &&
++        renderDelegate.GetRenderSetting(TfToken("houdini:fps")).IsEmpty()) return;
+     std::string idName = renderDelegate.getDeepIdAttrName();
+     if (idName.empty()) return;
+ 
+@@ -420,6 +427,14 @@ Mesh::syncAttributes(HdSceneDelegate* sceneDelegate,
+ 
+     // base class handles transform and double-sided
+     GeometryMixin::syncAttributes(sceneDelegate, renderDelegate, dirtyBits, reprToken);
++
++    if (HdChangeTracker::IsTopologyDirty(*dirtyBits, id) || HdChangeTracker::IsTransformDirty(*dirtyBits, id)) {
++        // A mirroring transform turns the front of the faces but not the normals: MoonRay then takes one for the back
++        // of the other and shades black. (It mirrors instances itself.)
++        const bool leftHanded = GetMeshTopology(sceneDelegate).GetOrientation() == PxOsdOpenSubdivTokens->leftHanded;
++        geometry()->set(rdlAttrOrientation,
++                        leftHanded != isMirror() ? rdlOrientationLeftHanded : rdlOrientationRightHanded);
++    }
+ }
+ 
+ void
+@@ -434,6 +449,15 @@ Mesh::Sync(HdSceneDelegate *sceneDelegate,
+     _UpdateVisibility(sceneDelegate, dirtyBits);
+     _UpdateInstancer(sceneDelegate, dirtyBits);
+     
++#if PXR_VERSION >= 2308
++    // Houdini's geometry light: a mesh that is a light as well, which only scene indices of our own could take apart.
++    if (HdChangeTracker::IsTopologyDirty(*dirtyBits, GetId()) &&
++        sceneDelegate->GetLightParamValue(GetId(), HdTokens->isLight).GetWithDefault<bool>(false)) {
++        scene_rdl2::logging::Logger::warn(GetId(), ": meshes with MeshLightAPI are not supported and give no light. "
++                                          "Use an emissive material.");
++    }
++#endif
++
+     syncAll(rdlClassMesh, sceneDelegate, renderDelegate, dirtyBits, reprToken);
+ 
+     hdmLogSyncEnd(GetId());
+diff --git a/lib/hydramoonray/RenderBuffer.cc b/lib/hydramoonray/RenderBuffer.cc
+index fbae85155885f15bb6bbcac8aaaad306f602ca34..55026fa308a20ba4d8667cb6a5db231ec35be675 100644
+--- a/lib/hydramoonray/RenderBuffer.cc
++++ b/lib/hydramoonray/RenderBuffer.cc
+@@ -144,6 +144,37 @@ const pxr::TfToken displayFilterPrefix("displayFilter:");
+ const pxr::TfToken visibilityPrefix("visibility:");
+ const pxr::TfToken cryptomattePrefix("cryptomatte:");
+ 
++// Whether setOutput() or bind() knows what this AOV holds. The others get the beauty.
++bool
++isKnownAov(const pxr::TfToken& name)
++{
++    pxr::TfToken prefix, suffix; split(name, prefix, suffix);
++    return lookup(name) || not prefix.IsEmpty() || name == pxr::TfToken("cryptomatte");
++}
++
++// Houdini 22 names an AOV after its render var, whatever that holds, and sends the var's source along.
++pxr::TfToken
++sourceAovName(const pxr::TfToken& name, const pxr::HdAovSettingsMap& settings)
++{
++    const auto text = [&](const char* key) {
++        const auto it = settings.find(pxr::TfToken(key));
++        if (it == settings.end()) return std::string();
++        const pxr::VtValue& v = it->second;
++        if (v.IsHolding<pxr::TfToken>()) return v.UncheckedGet<pxr::TfToken>().GetString();
++        return v.GetWithDefault<std::string>();
++    };
++    std::string source = text("sourceName");
++    const std::string type = text("sourceType");
++    if (source.empty()) return name;
++    if (type == "lpe") {
++        // Houdini's beauty. As an expression it would have no alpha.
++        source = source == "C.*[LO]" || source == "C.*" ? "color" : "lpe:" + source;
++    } else if (type == "primvar") {
++        source = "primvars:" + source;
++    }
++    return isKnownAov(pxr::TfToken(source)) ? pxr::TfToken(source) : name;
++}
++
+ // Sets what a RenderOutput holds
+ void
+ setOutput(RO& ro, const pxr::TfToken& name)
+@@ -274,7 +305,7 @@ RenderBuffer::Allocate(const pxr::GfVec3i& dimensions, pxr::HdFormat format, boo
+         return false;
+     }
+ 
+-    mFormat = format;
++    mFormat = mRequested = format;
+ 
+     PixelSize request;
+     switch (format) {
+@@ -363,6 +394,7 @@ RenderBuffer::bind(const pxr::HdRenderPassAovBinding& aovBinding, const Camera*
+     hdmLogRenderBuffer("Bind", GetId());
+ 
+     mAovName = mRenderDelegate ? mRenderDelegate->resolveAovName(aovBinding.aovName) : aovBinding.aovName;
++    mAovName = sourceAovName(mAovName, aovBinding.aovSettings);
+     mNear = camera->getNear();
+     mFar = camera->getFar();
+     pxr::HdAovSettingsMap aovSettings = aovBinding.aovSettings;
+@@ -394,6 +426,7 @@ RenderBuffer::bind(const pxr::HdRenderPassAovBinding& aovBinding, const Camera*
+         return; // Hydra does not reuse render buffers for different aovs, so assume it is unchanged
+     }
+     mBound = true;
++    if (not isKnownAov(mAovName)) Logger::warn("Unknown AOV '", mAovName, "': it holds the beauty");
+ 
+     if (mAovName == pxr::HdAovTokens->color) {
+         // special case Color if it is 4 channels by using dummy RenderOutput
+@@ -401,6 +434,7 @@ RenderBuffer::bind(const pxr::HdRenderPassAovBinding& aovBinding, const Camera*
+ 
+     } else if (mAovName == pxr::TfToken("cryptomatte") ||
+                pxr::TfStringStartsWith(mAovName.GetString(), "cryptomatte:")) {
++        // "cryptomatte" is the first layer.
+         // "cryptomatte:<n>" is layer n (Cryptomatte<n>, 4 channels) of the one cryptomatte output, for hosts that
+         // read each layer as its own pass (Blender's CryptoObject00, ...). "cryptomatte:<data>:<n>" is what the
+         // attribute cryptomatte_output_<data> adds for the id at place n in every pixel.
+@@ -413,10 +447,16 @@ RenderBuffer::bind(const pxr::HdRenderPassAovBinding& aovBinding, const Camera*
+                 mPixelData.cryptomatteLayer = std::atoi(layer.c_str() + colon + 1);
+                 mPixelData.cryptomatteData = "cryptomatte_output_" + layer.substr(0, colon);
+             }
++        } else {
++            mPixelData.cryptomatteLayer = 0; // no buffer holds the whole of it, and husk writes no file without one
+         }
+         //Add dummy render output first
+         std::string idName = mRenderDelegate->getDeepIdAttrName();
+-        if (idName.empty()) return;
++        if (idName.empty()) {
++            Logger::error("Cryptomatte needs the render setting moonray:sceneVariable:deep_id_attribute_names, "
++                          "e.g. prim_id");
++            return;
++        }
+         scene_rdl2::rdl2::SceneObject* dummyObject =
+             mRenderDelegate->createSceneObject("RenderOutput", "dummy0");
+         if (not dummyObject) return;
+@@ -666,9 +706,24 @@ RenderBuffer::Resolve()
+ 
+         break;
+     default:
+-        Logger::error(GetId(), ": unknown channel count ", mPixelData.mChannels);
++        if (mPixelData.mChannels == 0) Logger::error(GetId(), ": unknown channel count ", mPixelData.mChannels);
+         break;
+     }
++
++    // Husk reads the format it asked for, not GetFormat(): garbage with fewer channels, and past the end with more.
++    const size_t have = mPixelData.mChannels, want = pxr::HdGetComponentCount(mRequested);
++    if (have != want && have && mPixelData.mData) {
++        const size_t count = size_t(mPixelData.mWidth) * mPixelData.mHeight;
++        const float* in = reinterpret_cast<const float*>(mPixelData.mData);
++        std::vector<float> out(count * want);
++        for (size_t i = 0; i < count; ++i) {
++            for (size_t c = 0; c < want; ++c) out[want * i + c] = c < have ? in[have * i + c] : c == 3 ? 1.0f : 0.0f;
++        }
++        mConverted.swap(out);
++        mPixelData.mData = mConverted.data();
++        mPixelData.mChannels = unsigned(want);
++        mFormat = mRequested;
++    }
+     hdmLogRenderBuffer("EndResolve", GetId());
+ }
+ 
+@@ -713,6 +768,7 @@ RenderBuffer::_Deallocate()
+         mPixelData.vec.clear();
+         mPixelData.vpb.cleanUp();
+         intBuffer.clear();
++        mConverted.clear();
+         mPixelData.mData = nullptr;
+     }
+     hdmLogRenderBuffer("End_Deallocate", GetId());
+diff --git a/lib/hydramoonray/RenderBuffer.h b/lib/hydramoonray/RenderBuffer.h
+index 0cc20e9900b135efaa7ba7b644cd60e1abb7bdec..beb2eb2fcc6ca6caf909c2230fa056c0657f88a7 100644
+--- a/lib/hydramoonray/RenderBuffer.h
++++ b/lib/hydramoonray/RenderBuffer.h
+@@ -64,6 +64,7 @@ private:
+ 
+     PixelData mPixelData;
+     pxr::HdFormat mFormat = pxr::HdFormatInvalid;
++    pxr::HdFormat mRequested = pxr::HdFormatInvalid; // by Allocate()
+ 
+     RenderDelegate* mRenderDelegate = nullptr;
+     scene_rdl2::rdl2::RenderOutput* mRenderOutput = nullptr;
+@@ -88,6 +89,7 @@ private:
+     std::atomic<int> mMappers{0};
+ 
+     std::vector<int32_t> intBuffer;
++    std::vector<float> mConverted; // the pixels with the requested number of channels, if MoonRay has another
+ };
+ 
+ }
+diff --git a/lib/hydramoonray/RenderDelegate.cc b/lib/hydramoonray/RenderDelegate.cc
+index 43cd2d2f3f038fd968f8fea8d29a9e05c160c610..8526cc244ef2eb1a45e6e79d70e1116bbb06a2ca 100644
+--- a/lib/hydramoonray/RenderDelegate.cc
++++ b/lib/hydramoonray/RenderDelegate.cc
+@@ -83,6 +83,17 @@ namespace hdMoonray {
+ 
+ using scene_rdl2::logging::Logger;
+ 
++static const pxr::TfToken renderCameraToken("renderCameraPath");
++
++static pxr::SdfPath
++cameraPath(const pxr::VtValue& v)
++{
++    if (v.IsHolding<pxr::SdfPath>()) return v.UncheckedGet<pxr::SdfPath>();
++    const std::string text = v.IsHolding<pxr::TfToken>() ? v.UncheckedGet<pxr::TfToken>().GetString() :
++                             v.IsHolding<std::string>() ? v.UncheckedGet<std::string>() : std::string();
++    return pxr::SdfPath::IsValidPathString(text) ? pxr::SdfPath(text) : pxr::SdfPath();
++}
++
+ RenderDelegate::RenderDelegate(Renderer* renderer)
+     : HdRenderDelegate(),
+       mRenderer(renderer),
+@@ -107,6 +118,7 @@ RenderDelegate::_constructor()
+     _PopulateDefaultSettings(mRenderSettingDescriptors);
+     renderParam.This = this;
+     initializeSceneContext();
++    setRenderCamera(cameraPath(HdRenderDelegate::GetRenderSetting(renderCameraToken)));
+ }
+ 
+ RenderDelegate::~RenderDelegate()
+@@ -280,12 +292,13 @@ pxr::HdInstancer*
+ RenderDelegate::CreateInstancer(pxr::HdSceneDelegate *sceneDelegate,
+                                 pxr::SdfPath const& id)
+ {
+-    return new Instancer(sceneDelegate, id);
++    return *mInstancers.insert(new Instancer(sceneDelegate, id)).first;
+ }
+ 
+ void
+ RenderDelegate::DestroyInstancer(pxr::HdInstancer *instancer)
+ {
++    mInstancers.erase(instancer);
+     delete instancer;
+ }
+ 
+@@ -306,7 +319,7 @@ RenderDelegate::CreateRprim(pxr::TfToken const& typeId,
+             mVolumes.insert(p);
+         return p;
+     } else  if (typeId == proceduralToken) {
+-        auto p = new Procedural(rprimId);
++        auto p = track(new Procedural(rprimId));
+         if (not rprimId.IsEmpty())
+             mProcedurals.insert(p);
+         return p;
+@@ -365,6 +378,10 @@ RenderDelegate::DestroySprim(pxr::HdSprim *sPrim)
+ {
+     mLights.erase(sPrim);
+     mMaterials.erase(sPrim);
++    {
++        std::lock_guard<std::mutex> lock(mShutterMutex);
++        mShutters.erase(sPrim->GetId());
++    }
+     delete sPrim;
+ }
+ 
+@@ -574,6 +591,14 @@ RenderDelegate::assign(scene_rdl2::rdl2::Geometry* geometry, const std::string&
+         mAllGeometry->add(geometry);
+     }
+     UpdateGuard guard2(mDefaultLayer);
++    const int old = mDefaultLayer->getAssignmentId(geometry, partName);
++    if (old >= 0 && mDefaultLayer->lookupVolumeShader(old) && !assignment.mVolumeShader && assignment.mMaterial) {
++        // No longer a volume: MoonRay's ray tracer only learns that when it loads the geometry again. As for a changed
++        // displacement (Layer::updatePrepAssignments), that takes an update of the shader, which lists the geometry as
++        // changed, and one of the geometry. A new volume shader does so by itself.
++        assignment.mMaterial->requestUpdate();
++        geometry->requestUpdate();
++    }
+     return mDefaultLayer->assign(geometry, partName, assignment);
+ }
+ 
+@@ -694,6 +719,7 @@ RenderDelegate::updateAssignmentFromCategories(
+             setCategory(defaultLight, CategoryType::ShadowLink, pxr::TfToken());
+             UpdateGuard guard(*this, defaultLight);
+             defaultLight->set("max_shadow_distance", 100.0f);
++            defaultLight->set(scene_rdl2::rdl2::Light::sOnKey, wantsDefaultLight());
+             //defaultLight->set("sample_upper_hemisphere_only", true);
+             mDefaultLight = defaultLight;
+         }
+@@ -787,6 +813,7 @@ void
+ RenderDelegate::addToAllLightSets(scene_rdl2::rdl2::Light* light)
+ {
+     std::lock_guard<std::mutex> lock(mCategoriesMutex);
++    if (mEmptyLightSet) mLinksChanged = true; // geometry without lights needs another set
+     for (auto& [hash, set] : mLightSets) {
+         if (set->contains(light)) continue;
+         UpdateGuard guard(set);
+@@ -881,11 +908,18 @@ void RenderDelegate::removeLight()
+     }
+ }
+ 
++// A viewer lights a scene without lights. A host that renders it as it is, black, says so with "moonray:noDefaultLight".
++bool RenderDelegate::wantsDefaultLight() const
++{
++    const pxr::VtValue v = GetRenderSetting(pxr::TfToken("moonray:noDefaultLight"));
++    return !(v.IsHolding<bool>() && v.UncheckedGet<bool>());
++}
++
+ void RenderDelegate::setDefaultLight(bool v)
+ {
+     if (mDefaultLight) {
+         UpdateGuard guard(*this, mDefaultLight);
+-        mDefaultLight->set(scene_rdl2::rdl2::Light::sOnKey, v);
++        mDefaultLight->set(scene_rdl2::rdl2::Light::sOnKey, v && wantsDefaultLight());
+     } else if (v) {
+         // this will cause updateAssignmentFromCategories to create mDefaultLight:
+         markAllRprimsDirty(pxr::HdChangeTracker::DirtyCategories);
+@@ -896,10 +930,9 @@ void RenderDelegate::setDisableLighting(bool v)
+ {
+     if (v != mDisableLighting) {
+         mDisableLighting = v;
+-        // dirty all the lights, which will cause them to call add/removeLight and
++        // sync all the lights, which will cause them to call add/removeLight and
+         // that will turn the default light on/off
+-        for (auto& p : mLights)
+-            mRenderIndex->GetChangeTracker().MarkSprimDirty(p->GetId(), pxr::HdLight::DirtyBits::AllDirty);
++        mResyncLights = true;
+     }
+ }
+ 
+@@ -908,12 +941,7 @@ void RenderDelegate::setPruneProcedural(const std::string& name, bool prune)
+     if (prune != getPruneProcedural(name)) {
+         if (prune) mPrunedProcedurals.insert(name);
+         else mPrunedProcedurals.erase(name);
+-        for (auto& p : mProcedurals){
+-            if (mRenderIndex)
+-                mRenderIndex->GetChangeTracker().MarkRprimDirty(
+-                            p->GetId(),
+-                            pxr::HdChangeTracker::DirtyVisibility);
+-        }
++        if (!mProcedurals.empty()) markAllRprimsDirty(pxr::HdChangeTracker::AllDirty); // it comes back without attributes
+     }
+ }
+ 
+@@ -921,12 +949,7 @@ void RenderDelegate::setPruneVolume(bool v)
+ {
+     if (v != mPruneVolume) {
+         mPruneVolume = v;
+-        for (auto& p : mVolumes){
+-            if (mRenderIndex)
+-                mRenderIndex->GetChangeTracker().MarkRprimDirty(
+-                            p->GetId(),
+-                            pxr::HdChangeTracker::DirtyVisibility);
+-        }
++        if (!mVolumes.empty()) markAllRprimsDirty(pxr::HdChangeTracker::AllDirty);
+     }
+ }
+ 
+@@ -956,28 +979,69 @@ void RenderDelegate::setForcePolygon(bool v)
+     }
+ }
+ 
++void
++RenderDelegate::setEnableMotionBlur(bool v)
++{
++    if (v == mEnableMotionBlur) return;
++    mEnableMotionBlur = v;
++    updateShutter();
++}
++
+ std::pair<float, float>
+ RenderDelegate::shutter() const
+ {
+-    if (!mEnableMotionBlur) return {0.0f, 0.0f};
+     std::lock_guard<std::mutex> lock(mShutterMutex);
+     return mShutter;
+ }
+ 
+ void
+-RenderDelegate::addShutter(double open, double close)
++RenderDelegate::setShutter(const pxr::SdfPath& camera, double open, double close)
++{
++    {
++        std::lock_guard<std::mutex> lock(mShutterMutex);
++        mShutters[camera] = {float(open), float(close)};
++    }
++    updateShutter();
++}
++
++void
++RenderDelegate::setRenderCamera(const pxr::SdfPath& camera)
++{
++    {
++        std::lock_guard<std::mutex> lock(mShutterMutex);
++        if (camera == mRenderCamera) return;
++        mRenderCamera = camera;
++    }
++    updateShutter();
++}
++
++void
++RenderDelegate::SetRenderSetting(pxr::TfToken const& key, pxr::VtValue const& value)
++{
++    HdRenderDelegate::SetRenderSetting(key, value);
++    if (key == renderCameraToken) setRenderCamera(cameraPath(value));
++}
++
++void
++RenderDelegate::updateShutter()
+ {
+-    if (!(open < close)) return;
+     {
+         std::lock_guard<std::mutex> lock(mShutterMutex);
+-        std::pair<float, float> shutter{float(open), float(close)};
+-        if (mShutter.first < mShutter.second) {
+-            shutter = {std::min(shutter.first, mShutter.first), std::max(shutter.second, mShutter.second)};
++        std::pair<float, float> shutter{0.0f, 0.0f};
++        const auto camera = mShutters.find(mRenderCamera);
++        if (!mEnableMotionBlur) {
++            // empty
++        } else if (camera != mShutters.end()) {
++            if (camera->second.first < camera->second.second) shutter = camera->second;
++        } else {
++            for (const auto& [path, s] : mShutters) {
++                if (!(s.first < s.second)) continue;
++                shutter = shutter.first < shutter.second ?
++                    std::make_pair(std::min(shutter.first, s.first), std::max(shutter.second, s.second)) : s;
++            }
+         }
+-        if (shutter == mShutter) return;
+-        mShutter = shutter;
++        mShutter = shutter; // resync() samples again what was sampled over another one
+     }
+-    markAllRprimsDirty(pxr::HdChangeTracker::DirtyTransform | pxr::HdChangeTracker::DirtyPoints);
+ }
+ 
+ namespace {
+@@ -1007,6 +1071,17 @@ RenderDelegate::sampleTransform(pxr::HdSceneDelegate* sceneDelegate, const pxr::
+     if (samples->count > 1) cutToInterval(interval, *samples);
+ }
+ 
++bool
++RenderDelegate::sampleInstancerTransform(pxr::HdSceneDelegate* sceneDelegate, const pxr::SdfPath& id,
++                                         pxr::HdTimeSampleArray<pxr::GfMatrix4d, 4>* samples) const
++{
++    const std::pair<float, float> interval = shutter();
++    if (!(interval.first < interval.second)) return false;
++    sceneDelegate->SampleInstancerTransform(id, interval.first, interval.second, samples);
++    if (samples->count > 1) cutToInterval(interval, *samples);
++    return samples->count > 1;
++}
++
+ void
+ RenderDelegate::samplePrimvar(pxr::HdSceneDelegate* sceneDelegate, const pxr::SdfPath& id, const pxr::TfToken& name,
+                               pxr::HdTimeSampleArray<pxr::VtValue, 4>* samples) const
+@@ -1026,7 +1101,20 @@ RenderDelegate::samplePrimvar(pxr::HdSceneDelegate* sceneDelegate, const pxr::Sd
+ 
+ void RenderDelegate::markAllRprimsDirty(pxr::HdDirtyBits bits)
+ {
+-    if (mRenderIndex) mRenderIndex->GetChangeTracker().MarkAllRprimsDirty(bits);
++    mResyncBits |= bits;
++    ++mResyncVersion;
++}
++
++// Marking prims dirty in Hydra's change tracker is an error in a render index without the emulation of scene delegates
++// (UsdImagingGLEngine's), and does nothing to prims that come from scene indices in one with it. So sync them here.
++void
++RenderDelegate::resync()
++{
++    const pxr::HdDirtyBits bits = mResyncBits.exchange(0);
++    const bool lights = std::exchange(mResyncLights, false);
++    for (pxr::HdSprim* p : mLights) static_cast<Light*>(p)->resync(*this, lights);
++    for (pxr::HdInstancer* i : mInstancers) static_cast<Instancer*>(i)->resync(*this);
++    for (GeometryMixin* g : mGeometries) g->resync(*this, bits);
+ }
+ 
+ }
+diff --git a/lib/hydramoonray/RenderDelegate.h b/lib/hydramoonray/RenderDelegate.h
+index 2894e54d2a225291ff510c3dacac1f3e7c09e855..87452f516b58de1c9ac104350ae78c12b7079773 100644
+--- a/lib/hydramoonray/RenderDelegate.h
++++ b/lib/hydramoonray/RenderDelegate.h
+@@ -27,6 +27,7 @@ class VolumeShader;
+ 
+ namespace hdMoonray {
+ 
++class Camera;
+ class GeometryMixin;
+ class Renderer;
+ 
+@@ -294,6 +295,9 @@ public:
+ 
+     // Reusable camera
+     scene_rdl2::rdl2::Camera* primaryCamera() const { return mPrimaryCamera; }
++    /// The camera last copied to primaryCamera() or used itself. Of each delegate: several render at once.
++    const Camera* activeCamera() const { return mActiveCamera; }
++    void setActiveCamera(const Camera* camera) { mActiveCamera = camera; }
+ 
+     const std::string& rdlOutput() const { return mRdlOutput; }
+     void setRdlOutput(const std::string& v) { mRdlOutput = v; }
+@@ -311,19 +315,25 @@ public:
+     bool getDecodeNormalsChanged() const { return mDecodeNormalsChanged; }
+     void setDecodeNormals(bool v);
+     bool getEnableMotionBlur() const { return mEnableMotionBlur; }
+-    void setEnableMotionBlur(bool v) { mEnableMotionBlur = v; }
++    void setEnableMotionBlur(bool v);
+ 
+-    /// Frame-relative times over which the cameras' shutters are open, empty (first >= second) without motion blur.
++    /// Frame-relative times over which the render camera's shutter is open, empty (first >= second) without motion blur.
+     /// Prims ask Hydra for their motion over it: scene delegates made of scene indices (husk's) don't know it.
+-    /// shortcut: one interval around those of all cameras, as prims are synced before the render's camera is known.
++    /// While the host hasn't told the camera, it is an interval around the shutters of all cameras.
+     std::pair<float, float> shutter() const;
+-    void addShutter(double open, double close);
++    void setShutter(const pxr::SdfPath& camera, double open, double close);
++    void setRenderCamera(const pxr::SdfPath& camera);
++    /// Houdini names the render camera in the setting renderCameraPath, before the prims are synced.
++    void SetRenderSetting(pxr::TfToken const& key, pxr::VtValue const& value) override;
+     /// A prim's transform at both ends of the shutter; a single sample if it doesn't move.
+     void sampleTransform(pxr::HdSceneDelegate*, const pxr::SdfPath& id,
+                          pxr::HdTimeSampleArray<pxr::GfMatrix4d, 4>* samples) const;
+     /// The same for a primvar holding a Vec3f array; also a single sample if its size changes.
+     void samplePrimvar(pxr::HdSceneDelegate*, const pxr::SdfPath& id, const pxr::TfToken& name,
+                        pxr::HdTimeSampleArray<pxr::VtValue, 4>* samples) const;
++    /// Like sampleTransform, for an instancer. False if it doesn't move.
++    bool sampleInstancerTransform(pxr::HdSceneDelegate*, const pxr::SdfPath& id,
++                                  pxr::HdTimeSampleArray<pxr::GfMatrix4d, 4>* samples) const;
+     bool getForcePolygon() const {return mForcePolygon;}
+ 
+     bool getPruneProcedural(const std::string& rdlName) const
+@@ -340,7 +350,11 @@ public:
+ 
+     const RenderSettings& renderSettings() const { return mRenderSettings; }
+ 
++    /// Makes resync() sync these again for every geometry that was synced before.
+     void markAllRprimsDirty(pxr::HdDirtyBits bits);
++    unsigned resyncVersion() const { return mResyncVersion; }
++    /// Syncs again what a changed setting or shutter made outdated. Call it when Hydra's own sync is done.
++    void resync();
+ 
+     void setSceneDelegate(pxr::HdSceneDelegate*);
+     pxr::UsdImagingDelegate* usdImagingDelegate() const { return mUsdImagingDelegate; }
+@@ -367,7 +381,10 @@ private:
+     bool mDecodeNormalsChanged = false;
+     bool mEnableMotionBlur = false;
+     std::pair<float, float> mShutter{0.0f, 0.0f};
++    std::map<pxr::SdfPath, std::pair<float, float>> mShutters; // of each camera
++    pxr::SdfPath mRenderCamera;
+     mutable std::mutex mShutterMutex;
++    void updateShutter();
+     bool mForcePolygon = false;
+     std::set<std::string> mPrunedProcedurals; // stores RDL2 name
+     bool mPruneVolume = false;
+@@ -378,6 +395,7 @@ private:
+ 
+     void initializeSceneContext(); // part of constructor
+     scene_rdl2::rdl2::Camera* mPrimaryCamera = nullptr;
++    const Camera* mActiveCamera = nullptr;
+     scene_rdl2::rdl2::GeometrySet* mAllGeometry = nullptr;
+     scene_rdl2::rdl2::Layer* mDefaultLayer = nullptr;
+     scene_rdl2::rdl2::Material* mDefaultMaterial = nullptr;
+@@ -412,11 +430,16 @@ private:
+     std::set<pxr::HdSprim*> mLights;
+     std::set<pxr::HdSprim*> mMaterials;
+     std::set<GeometryMixin*> mGeometries;
++    std::set<pxr::HdInstancer*> mInstancers;
++    std::atomic<pxr::HdDirtyBits> mResyncBits{0};
++    std::atomic<unsigned> mResyncVersion{0};
++    bool mResyncLights = false;
+     std::set<std::string> mOutputAttributes; // see updateOutputAttributes()
+     std::atomic<bool> mLinksChanged{false};
+     std::set<pxr::HdRprim*> mProcedurals;
+     std::set<pxr::HdRprim*> mVolumes;
+     void setDefaultLight(bool);
++    bool wantsDefaultLight() const;
+ 
+     pxr::UsdImagingDelegate* mUsdImagingDelegate = nullptr;
+ };
+diff --git a/lib/hydramoonray/RenderPass.cc b/lib/hydramoonray/RenderPass.cc
+index a1232730544dc0e97478e370d49ac80758cb58ad..c5b7082cdc22146f42817a2e4f8697faf8e21304 100644
+--- a/lib/hydramoonray/RenderPass.cc
++++ b/lib/hydramoonray/RenderPass.cc
+@@ -58,6 +58,8 @@ RenderPass::_Execute(const pxr::HdRenderPassStateSharedPtr& renderPassState,
+ {
+     // Update for any changes in render settings, may create a new renderer
+     renderDelegate.getRendererApplySettings();
++    if (renderPassState->GetCamera()) renderDelegate.setRenderCamera(renderPassState->GetCamera()->GetId());
++    renderDelegate.resync();
+     renderDelegate.applyHostOverrides();
+ 
+     // Deal with changes to "purpose"
+@@ -88,7 +90,8 @@ RenderPass::_Execute(const pxr::HdRenderPassStateSharedPtr& renderPassState,
+     }
+     const_cast<Camera*>(camera)->setAsPrimaryCamera(renderDelegate, double(w)/h);
+ 
+-    float frame = 0;
++    // Seeds the noise. Houdini tells the frame, as its scene has no UsdImagingDelegate to ask.
++    float frame = renderDelegate.GetRenderSetting<float>(pxr::TfToken("houdini:frame"), 0.0f);
+     scene_rdl2::rdl2::FloatVector motionSteps(2);
+     auto usdDelegate = renderDelegate.usdImagingDelegate();
+     if (usdDelegate) {
+diff --git a/lib/hydramoonray/RenderSettings.cc b/lib/hydramoonray/RenderSettings.cc
+index f964b74f98f2d7c73a65d3bf3ba10caa728a7db7..3f5b3582b70da9240a64a325a411dd3788b8002d 100644
+--- a/lib/hydramoonray/RenderSettings.cc
++++ b/lib/hydramoonray/RenderSettings.cc
+@@ -112,6 +112,8 @@ void RenderSettings::apply()
+             } else {
+                 key = TfToken("sceneVariable_" + attrName);
+                 val = mDelegate.GetRenderSetting(key);
++                // velocities are per second: Houdini tells the stage's timeCodesPerSecond
++                if (val.IsEmpty() && attrName == "fps") val = mDelegate.GetRenderSetting(TfToken("houdini:fps"));
+                 if (not val.IsEmpty()) {
+                     ValueConverter::setAttribute(&sv, *it, val);
+                 }
+@@ -127,7 +129,9 @@ void RenderSettings::apply()
+     mDelegate.setDisableLighting(get<bool>(Tokens->disableLighting));
+     mDelegate.setDoubleSided(get<bool>(Tokens->doubleSided));
+     mDelegate.setDecodeNormals(get<bool>(Tokens->decodeNormals));
+-    mDelegate.setEnableMotionBlur(get<bool>(Tokens->enableMotionBlur));
++    // disableMotionBlur: UsdRenderSettings' attribute, and husk's --disable-motionblur
++    mDelegate.setEnableMotionBlur(get<bool>(Tokens->enableMotionBlur) &&
++                                  !mDelegate.GetRenderSetting<bool>(TfToken("disableMotionBlur"), false));
+     mDelegate.setPruneProcedural("WillowGeometry_v3", get<bool>(Tokens->pruneWillow));
+     mDelegate.setPruneProcedural("FurDeformGeometry", get<bool>(Tokens->pruneFurDeform));
+     mDelegate.setPruneProcedural("CurveDeformGeometry", get<bool>(Tokens->pruneCurveDeform));
+diff --git a/plugin/hd_moonray_debug/CMakeLists.txt b/plugin/hd_moonray_debug/CMakeLists.txt
+index b397bb930501f2ec1c2ef717af311ea9cdaf2f29..2224ef4eb133f65c0182ea68520fb2478964b3e6 100644
+--- a/plugin/hd_moonray_debug/CMakeLists.txt
++++ b/plugin/hd_moonray_debug/CMakeLists.txt
+@@ -15,6 +15,7 @@ set_target_properties(${component} PROPERTIES PREFIX "")
+ target_sources(${component}
+     PRIVATE
+         ImplicitSurfaceSceneIndexPlugin.cc
++        LightLinkingSceneIndexPlugin.cc
+         RndrRenderer.cc
+         RendererPlugin.cc
+ )
+@@ -39,7 +40,7 @@ target_link_libraries(${component}
+         SceneRdl2::scene_rdl2
+         TBB::tbb
+         hd   # pxr imaging
+-        $<TARGET_NAME_IF_EXISTS:hdsi> # ImplicitSurfaceSceneIndexPlugin
++        $<TARGET_NAME_IF_EXISTS:hdsi> # the scene index plugins
+         usdImaging
+         Python::Module
+         ${PlatformSpecificLibs}
+diff --git a/plugin/hd_moonray_debug/LightLinkingSceneIndexPlugin.cc b/plugin/hd_moonray_debug/LightLinkingSceneIndexPlugin.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..d74e51c62f346d0195a59ac609430c2888907548
+--- /dev/null
++++ b/plugin/hd_moonray_debug/LightLinkingSceneIndexPlugin.cc
+@@ -0,0 +1,60 @@
++// Copyright 2026 DreamWorks Animation LLC
++// SPDX-License-Identifier: Apache-2.0
++
++// With scene indices, USD's light, shadow and filter linking collections reach the delegate as collections, not as the
++// categories that Light.cc and GeometryMixin.cc work with. USD's HdsiLightLinkingSceneIndex makes those, like for
++// hdPrman; without it every light lights everything. The older UsdImagingDelegate makes them itself.
++
++#include <pxr/pxr.h>
++
++#if PXR_VERSION >= 2405
++
++#include <pxr/imaging/hd/retainedDataSource.h>
++#include <pxr/imaging/hd/sceneIndexPlugin.h>
++#include <pxr/imaging/hd/sceneIndexPluginRegistry.h>
++#include <pxr/imaging/hd/tokens.h>
++#include <pxr/imaging/hdsi/lightLinkingSceneIndex.h>
++
++PXR_NAMESPACE_OPEN_SCOPE
++
++class HdMoonray_LightLinkingSceneIndexPlugin : public HdSceneIndexPlugin
++{
++protected:
++    HdSceneIndexBaseRefPtr _AppendSceneIndex(const HdSceneIndexBaseRefPtr& inputScene,
++                                             const HdContainerDataSourceHandle& inputArgs) override
++    {
++        return HdsiLightLinkingSceneIndex::New(inputScene, inputArgs);
++    }
++};
++
++TF_REGISTRY_FUNCTION(TfType)
++{
++    HdSceneIndexPluginRegistry::Define<HdMoonray_LightLinkingSceneIndexPlugin>();
++}
++
++TF_REGISTRY_FUNCTION(HdSceneIndexPlugin)
++{
++    const auto types = [](VtArray<TfToken> t) { return HdRetainedTypedSampledDataSource<VtArray<TfToken>>::New(t); };
++    // What the delegate supports (RenderDelegate.cc)
++    const HdContainerDataSourceHandle inputArgs = HdRetainedContainerDataSource::New(
++        HdsiLightLinkingSceneIndexTokens->lightPrimTypes,
++        types({HdPrimTypeTokens->cylinderLight, HdPrimTypeTokens->diskLight, HdPrimTypeTokens->distantLight,
++               HdPrimTypeTokens->domeLight, HdPrimTypeTokens->rectLight, HdPrimTypeTokens->sphereLight,
++               TfToken("geometryLight")}),
++        HdsiLightLinkingSceneIndexTokens->lightFilterPrimTypes,
++        types({HdPrimTypeTokens->lightFilter}),
++        HdsiLightLinkingSceneIndexTokens->geometryPrimTypes,
++        types({HdPrimTypeTokens->mesh, HdPrimTypeTokens->basisCurves, HdPrimTypeTokens->points,
++               HdPrimTypeTokens->volume, HdPrimTypeTokens->instancer, TfToken("procedural")}));
++
++    HdSceneIndexPluginRegistry::GetInstance().RegisterSceneIndexForRenderer(
++        HDM_DISPLAY_NAME,
++        TfToken("HdMoonray_LightLinkingSceneIndexPlugin"),
++        inputArgs,
++        1, // insertion phase: after ImplicitSurfaceSceneIndexPlugin, which makes the meshes
++        HdSceneIndexPluginRegistry::InsertionOrderAtEnd);
++}
++
++PXR_NAMESPACE_CLOSE_SCOPE
++
++#endif // PXR_VERSION >= 2405
+diff --git a/plugin/hd_moonray_debug/RendererPlugin.cc b/plugin/hd_moonray_debug/RendererPlugin.cc
+index 46eaf32b3135f3cc4872bd692bb378b0d9416b98..697db8381e5dd7e1a5589e51a8a76431291c022f 100644
+--- a/plugin/hd_moonray_debug/RendererPlugin.cc
++++ b/plugin/hd_moonray_debug/RendererPlugin.cc
+@@ -10,6 +10,7 @@
+ #endif
+ #include <pxr/imaging/hd/rendererPluginRegistry.h>
+ 
++#include <cstdlib>
+ #include <iostream>
+ 
+ // Class name = plugin id (TfType). Set by CMake; see HDM_PLUGIN_TYPE there.
+@@ -24,19 +25,23 @@ public:
+     HDM_PLUGIN_TYPE() {}
+ 
+     pxr::HdRenderDelegate *CreateRenderDelegate() override {
+-        return new hdMoonray::RenderDelegate(new hdMoonray::RndrRenderer(0));
++        return CreateRenderDelegate(pxr::HdRenderSettingsMap());
+     }
+ 
+     pxr::HdRenderDelegate *CreateRenderDelegate(pxr::HdRenderSettingsMap const& settings) override {
+         // "disableRender" and "threads" settings can only be specified at creation time
+-        // via this constructor
++        // via this constructor. UsdImagingGL.Engine passes none: the environment variable is for hosts that only want
++        // the RDL file (Maya's plug-in).
++        const char* env = std::getenv("HDMOONRAY_DISABLE_RENDER");
++        bool disableRender = env && *env == '1';
+         auto it = settings.find(pxr::TfToken("disableRender"));
+         if (it != settings.end()) {
+-            if (it->second.Get<bool>()) {
+-                auto rd = new hdMoonray::RenderDelegate(new hdMoonray::NullRenderer(),settings);
+-                rd->setDisableRender(true);
+-                return rd;
+-            }
++            disableRender = it->second.Get<bool>();
++        }
++        if (disableRender) {
++            auto rd = new hdMoonray::RenderDelegate(new hdMoonray::NullRenderer(),settings);
++            rd->setDisableRender(true);
++            return rd;
+         }
+ 
+         uint32_t threads = 0;
+diff --git a/plugin/hd_moonray_debug/RndrRenderer.cc b/plugin/hd_moonray_debug/RndrRenderer.cc
+index 752dcef252d78d24e1de3551f0f4216c8bb5694e..65d58d4df795a80c8444ea43cd6812df0d1eefcd 100644
+--- a/plugin/hd_moonray_debug/RndrRenderer.cc
++++ b/plugin/hd_moonray_debug/RndrRenderer.cc
+@@ -37,6 +37,7 @@ public:
+ #include <scene_rdl2/scene/rdl2/Metadata.h>
+ 
+ #include <iostream>
++#include <thread>
+ 
+ //#define DEBUG_MSG
+ 
+@@ -44,6 +45,65 @@ namespace hdMoonray {
+ 
+ using scene_rdl2::logging::Logger;
+ 
++std::recursive_mutex RndrRenderer::sDriverMutex;
++std::atomic<const RndrRenderer*> RndrRenderer::sDriverOwner{nullptr};
++RndrRenderer::Time RndrRenderer::sFinalPolled{std::chrono::steady_clock::time_point()};
++
++// Scenes of deleted renderers, while another one renders: its threads go through the shade queues of every scene.
++// Never destroyed, as MoonRay's globals may be gone by then.
++using Retired = std::pair<std::unique_ptr<moonray::rndr::RenderOptions>, std::unique_ptr<moonray::rndr::RenderContext>>;
++static std::vector<Retired>& sRetired = *new std::vector<Retired>;
++static std::mutex sRetiredMutex;
++
++// Caller must hold sDriverMutex, and no frame may be rendering.
++void
++RndrRenderer::deleteRetired()
++{
++    std::lock_guard<std::mutex> guard(sRetiredMutex);
++    for (Retired& r : sRetired) r.second.reset(); // before its options
++    sRetired.clear();
++}
++
++void
++RndrRenderer::poll() const
++{
++    mPolled = std::chrono::steady_clock::now();
++    if (!mDenoiseProgressive) sFinalPolled = mPolled.load();
++}
++
++// Whether another renderer has to wait for this one's frame. waiting: the other one was interrupted itself, and wants to
++// go on. Caller must hold sDriverMutex.
++bool
++RndrRenderer::keepsDriver(bool waiting) const
++{
++    using namespace std::chrono;
++    if (mUpdateActive || !(mFrameComplete || mRenderContext->isFrameRendering())) return false;
++    // A viewport gives way, but not to one that it interrupted.
++    if (mDenoiseProgressive && !waiting) return false;
++    const auto now = steady_clock::now();
++    // A host that cancelled doesn't ask any more.
++    if (!mFrameComplete) return now - mPolled.load() < seconds(2);
++    // The host may not have read every output yet. Houdini goes on reading as long as it shows the image: not forever.
++    return now - mCompleted.load() < seconds(5) &&
++           (mFinalRead ? now - mRead.load() < milliseconds(200) : now - mCompleted.load() < seconds(2));
++}
++
++// Stops the frame, as another renderer takes the driver. Caller must hold sDriverMutex.
++void
++RndrRenderer::giveDriver()
++{
++    std::lock_guard<std::mutex> guard(mMutex);
++    stopFrame();
++    if (!mUpdateActive && !(mFrameComplete && mFinalRead)) {
++        mInterrupted = true;
++        mFrameComplete = false;
++        mUpdateActive = true; // endUpdate() will restart the render
++        // Go on from the checkpoint of this render instead of replacing it by the first one of the new start. The host
++        // moved any older file away.
++        mResumeRender = !mCheckpointFile.empty();
++    }
++}
++
+ RndrRenderer::RndrRenderer(uint32_t numThreads)
+ {
+ #   ifdef DEBUG_MSG
+@@ -74,7 +134,21 @@ RndrRenderer::~RndrRenderer()
+     std::cerr << ">> RndrRenderer.cc ~RndrRenderer()\n";
+ #   endif // end DEBUG_MSG
+ 
++    // Another renderer may hold the mutex for all of its render prep: don't make the host wait for that.
++    std::unique_lock<std::recursive_mutex> driver(sDriverMutex, std::defer_lock);
++    if (sDriverOwner == this) driver.lock();
++    else driver.try_lock();
++    const RndrRenderer* owner = sDriverOwner;
++    if (!driver || (owner && owner != this && owner->mRenderContext->isFrameRendering())) {
++        std::lock_guard<std::mutex> guard(sRetiredMutex);
++        sRetired.emplace_back(std::move(mRenderOptions), std::move(mRenderContext));
++        return;
++    }
++    stopFrame();
+     invalidateAllTextureResources(); // cause textures to reload if run again
++    if (owner == this) sDriverOwner = nullptr;
++    mRenderContext.reset();
++    deleteRetired();
+ }
+ 
+ int
+@@ -103,11 +177,15 @@ RndrRenderer::allocate(scene_rdl2::rdl2::RenderOutput* ro, PixelData& pd, const
+     std::cerr << ">> RndrRenderer.cc allocate()\n";
+ #   endif // end DEBUG_MSG
+ 
+-    if (pd.mData) {
+-        // don't resize any existing buffer
++    if (pd.mData && (isHoudini() || (pd.mWidth == request.mWidth && pd.mHeight == request.mHeight))) {
++        // Houdini goes on showing the old image after a change of size. Others (Blender) copy the size they asked for.
+         mResized = true;
+-    } else if (isBeauty(ro) && request.mChannels == 4) {
++        return true;
++    }
++    pd.filmActivity = ~0;
++    if (isBeauty(ro) && request.mChannels == 4) {
+         renderBuffer.init(request.mWidth, request.mHeight);
++        renderBuffer.clear();
+         pd.mChannels = 4;
+         pd.mWidth = request.mWidth;
+         pd.mHeight = request.mHeight;
+@@ -124,6 +202,7 @@ RndrRenderer::allocate(scene_rdl2::rdl2::RenderOutput* ro, PixelData& pd, const
+             scene_rdl2::fb_util::VariablePixelBuffer::Format(
+                 scene_rdl2::fb_util::VariablePixelBuffer::FLOAT + pd.mChannels - 1),
+             pd.mWidth, pd.mHeight);
++        pd.vpb.clear();
+         pd.mData = pd.vpb.getData();
+     }
+     return true;
+@@ -153,6 +232,15 @@ RndrRenderer::resolve(scene_rdl2::rdl2::RenderOutput* ro, PixelData& pd)
+ 
+     //std::cout << "RndrRenderer::resolve " << (ro ? ro->getName() : "beauty") << std::endl;
+ 
++    poll();
++    if (sDriverOwner != this) return false; // the film holds another renderer's frame. Don't wait for its render prep
++    std::lock_guard<std::recursive_mutex> driver(sDriverMutex);
++    if (sDriverOwner != this) return false;
++    if (mFrameComplete) {
++        mFinalRead = true;
++        mRead = std::chrono::steady_clock::now();
++    }
++
+     if (isHoudini() && not mUpdateActive) { // HDM-183 detect Houdini-18 hanging
+         if (not setPrevRo) {
+             setPrevRo = true;
+@@ -189,7 +277,8 @@ RndrRenderer::resolve(scene_rdl2::rdl2::RenderOutput* ro, PixelData& pd)
+     } else {
+         pd.filmActivity = n;
+     }
+-    if (n == oldN) {
++    // Always read a finished frame: until its very end, MoonRay fills pixels without samples from their neighbours.
++    if (n == oldN && !mFrameComplete) {
+         return false; // render image is not updated.
+     }
+ 
+@@ -513,6 +602,11 @@ void
+ RndrRenderer::prepareCheckpoint()
+ {
+     using RO = scene_rdl2::rdl2::RenderOutput;
++    {
++        scene_rdl2::rdl2::SceneVariables& sv = mSceneContext->getSceneVariables();
++        scene_rdl2::rdl2::SceneObject::UpdateGuard guard(&sv);
++        sv.set(scene_rdl2::rdl2::SceneVariables::sResumeRender, mResumeRender); // see giveDriver()
++    }
+     for (const RO* output : mSceneContext->getAllRenderOutputs()) {
+         if (!output->getActive()) continue;
+         RO* ro = mSceneContext->getSceneObject(output->getName())->asA<RO>();
+@@ -553,6 +647,8 @@ RndrRenderer::applySettings(const RenderSettings& settings)
+         return v.IsHolding<std::string>() ? v.UncheckedGet<std::string>() : std::string();
+     };
+     const pxr::VtValue progressive = settings.getHostSetting("moonray:denoiseProgressive");
++    // Blender's passes of a final render, unlike its viewport, show positions and normals.
++    mRenderContext->setRenderSpaceFollowsCamera(progressive.IsHolding<bool>() && !progressive.UncheckedGet<bool>());
+     setDenoise(text("moonray:denoise"), progressive.IsHolding<bool>() && progressive.UncheckedGet<bool>());
+     setDeepOutput(text("moonray:deepOutput"));
+     const pxr::VtValue resume = settings.getHostSetting("moonray:resumeRender");
+@@ -592,7 +688,7 @@ RndrRenderer::getProgress() const
+     std::cerr << ">> RndrRenderer.cc getProgress()\n";
+ #   endif // end DEBUG_MSG
+ 
+-    return mRenderContext->getFrameProgressFraction(nullptr, nullptr);
++    return sDriverOwner == this ? mRenderContext->getFrameProgressFraction(nullptr, nullptr) : 0.0f;
+ }
+ 
+ float
+@@ -651,10 +747,14 @@ RndrRenderer::beginUpdate()
+ #   endif // end DEBUG_MSG
+ 
+     if (not mUpdateActive) {
++        // Without the driver there is no frame to stop, and its owner may be busy for long.
++        std::unique_lock<std::recursive_mutex> driver(sDriverMutex, std::defer_lock);
++        if (sDriverOwner == this) driver.lock();
+         std::lock_guard<std::mutex> guard(mMutex);
+         if (not mUpdateActive) {
+-            stopFrame();
++            if (driver) stopFrame();
+             mUpdateActive = true;
++            mInterrupted = false;
+             mFrameComplete = false;
+             mCryptomatte.clear();
+             mDenoisedFinal = false;
+@@ -670,10 +770,29 @@ RndrRenderer::endUpdate()
+         std::cerr << ">> RndrRenderer.cc endUpdate()\n";
+ #       endif // end DEBUG_MSG
+ 
++        poll();
++        std::unique_lock<std::recursive_mutex> driver(sDriverMutex, std::try_to_lock);
++        RndrRenderer* owner = const_cast<RndrRenderer*>(sDriverOwner.load());
++        // A viewport also waits between the frames of an animation, which would wait for its render prep otherwise.
++        const bool animation = mDenoiseProgressive && mInterrupted &&
++            std::chrono::steady_clock::now() - sFinalPolled.load() < std::chrono::milliseconds(500);
++        if (!driver || animation || (owner && owner != this && owner->keepsDriver(mInterrupted))) {
++            // Hosts ask again until the frame is complete.
++            if (driver) driver.unlock();
++            std::this_thread::sleep_for(std::chrono::milliseconds(10));
++            return;
++        }
++        if (owner != this) {
++            if (owner) owner->giveDriver();
++            sDriverOwner = this;
++        }
++        deleteRetired();
+         std::lock_guard<std::mutex> guard(mMutex);
+         if (mUpdateActive && !mPaused) {
+             // std::cout << "endUpdate\n";
+             mUpdateActive = false;
++            mInterrupted = false;
++            mFinalRead = false;
+             mRenderContext->setSceneUpdated();
+             if (not mRenderContext->isInitialized()) {
+                 std::stringstream initmessages; // dummy
+@@ -705,9 +824,11 @@ RndrRenderer::pause()
+     std::cerr << ">> RndrRenderer.cc pause()\n";
+ #   endif // end DEBUG_MSG
+ 
++    std::unique_lock<std::recursive_mutex> driver(sDriverMutex, std::defer_lock);
++    if (sDriverOwner == this) driver.lock();
+     std::lock_guard<std::mutex> guard(mMutex);
+     mPaused = true;
+-    stopFrame();
++    if (driver) stopFrame();
+ }
+ 
+ void
+@@ -734,12 +855,15 @@ RndrRenderer::isFrameComplete() const
+ #   endif // end DEBUG_MSG
+ 
+     setPrevRo = false; // HDM-183: detect Houdini is not "stuck"
+-    if (not mFrameComplete && not mUpdateActive) {
++    poll();
++    if (not mFrameComplete && not mUpdateActive && sDriverOwner == this) {
++        std::lock_guard<std::recursive_mutex> driver(sDriverMutex);
+         std::lock_guard<std::mutex> guard(mMutex);
+-        if (not mUpdateActive && mRenderContext->isFrameComplete()) {
++        if (not mUpdateActive && sDriverOwner == this && (mFailure || mRenderContext->isFrameComplete())) {
++            mCompleted = std::chrono::steady_clock::now();
+             mFrameComplete = true;
+             stopFrame();
+-            if (!mDeepOutput.empty()) writeDeep();
++            if (!mDeepOutput.empty() && !mFailure) writeDeep();
+         }
+     }
+ 
+diff --git a/plugin/hd_moonray_debug/RndrRenderer.h b/plugin/hd_moonray_debug/RndrRenderer.h
+index 14c31d15de9749114507b18ba0de0003fd4d36fc..dddbcc7de8e3ee6618a8a443de3c28f3aa68591a 100644
+--- a/plugin/hd_moonray_debug/RndrRenderer.h
++++ b/plugin/hd_moonray_debug/RndrRenderer.h
+@@ -5,6 +5,7 @@
+ 
+ #include <hydramoonray/Renderer.h>
+ 
++#include <atomic>
+ #include <chrono>
+ #include <memory>
+ #include <mutex>
+@@ -53,9 +54,9 @@ private:
+     std::unique_ptr<moonray::rndr::RenderOptions> mRenderOptions;
+     std::unique_ptr<moonray::rndr::RenderContext> mRenderContext;
+ 
+-    bool mUpdateActive = true;
+-    bool mPaused = false;
+-    mutable bool mFrameComplete = false;
++    std::atomic<bool> mUpdateActive{true};
++    std::atomic<bool> mPaused{false};
++    mutable std::atomic<bool> mFrameComplete{false};
+     bool mFailure = false;
+     bool mResized = true;
+     mutable std::mutex mMutex;
+@@ -74,6 +75,23 @@ private:
+ 
+     void stopFrame() const;
+ 
++    // MoonRay has one render driver and film per process, but hosts render several scenes at once: Blender's material
++    // previews and final renders next to its viewport. The renderer that has the driver updates or renders its frame;
++    // the others wait, and start again if theirs wasn't finished. Lock sDriverMutex before mMutex.
++    static std::recursive_mutex sDriverMutex;
++    static std::atomic<const RndrRenderer*> sDriverOwner;
++    using Time = std::atomic<std::chrono::steady_clock::time_point>;
++    static Time sFinalPolled; // mPolled of whichever renderer isn't a viewport
++    mutable Time mPolled{std::chrono::steady_clock::time_point()}; // when the host last asked for the frame
++    mutable Time mCompleted{std::chrono::steady_clock::time_point()}; // when it learned that the frame is finished
++    mutable Time mRead{std::chrono::steady_clock::time_point()}; // when it last read the finished frame
++    bool mInterrupted = false; // another renderer took the driver before the frame was finished
++    bool mFinalRead = false; // the host read the finished frame
++    void poll() const;
++    bool keepsDriver(bool waiting) const;
++    void giveDriver();
++    static void deleteRetired();
++
+     // Denoising the beauty ("moonray:denoise": "", "oidn" or "optix"), guided by albedo and normal outputs.
+     bool mDenoise = false;
+     moonray::denoiser::DenoiserMode mDenoiseMode = moonray::denoiser::OPEN_IMAGE_DENOISE;
+diff --git a/plugin/hd_moonray_debug/plugInfo.json.in b/plugin/hd_moonray_debug/plugInfo.json.in
+index 8d7e14d4c8c1bd18e705afa72a9cab4ac84c1b72..bc90d9537220405526c4351e925b453f21529c59 100644
+--- a/plugin/hd_moonray_debug/plugInfo.json.in
++++ b/plugin/hd_moonray_debug/plugInfo.json.in
+@@ -17,6 +17,14 @@
+                         "loadWithRenderer": "@HDM_DISPLAY_NAME@",
+                         "priority": 0,
+                         "displayName": "Turn implicit surfaces into meshes for MoonRay"
++                    },
++                    "HdMoonray_LightLinkingSceneIndexPlugin": {
++                        "bases": [
++                            "HdSceneIndexPlugin"
++                        ],
++                        "loadWithRenderer": "@HDM_DISPLAY_NAME@",
++                        "priority": 0,
++                        "displayName": "Turn light linking collections into categories for MoonRay"
+                     }
+                 }
+             },

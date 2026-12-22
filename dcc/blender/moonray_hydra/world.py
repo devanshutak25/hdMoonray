@@ -117,30 +117,27 @@ def _preetham(b, n):
     return b.binop('max', rgb, b.f(0))
 
 
-def _sky_image(n, warn):
+def _sky_image(n):
     """A Sky Texture other than Preetham as a texture attribute's value, or None."""
     if n.sky_type == 'HOSEK_WILKIE':
-        # Its tables are inside Blender, out of Python's reach. Its zenith is about a tenth as bright as Preetham's in
-        # Cycles (0.07 to 0.14 for turbidities 2 to 6 and the sun 10 to 70 degrees up).
-        warn("Sky Texture Hosek / Wilkie is approximated by single scattering; its ground albedo is ignored")
+        # Its tables are inside Blender, out of Python's reach: a scattered sky that looks like it, within about a tenth
+        # for turbidities up to 4, except near a low sun.
         sun = tuple(mathutils.Vector(n.sun_direction).normalized())
-        zenith = _zenith_luminance(math.acos(max(-1.0, min(1.0, sun[2]))), n.turbidity)
-        path = sky.image_file(sun, _xyz_to_rgb(), density=(1.0, sky.haze(n.turbidity), 1.0), zenith=max(zenith * 0.1, 0.0))
+        path = sky.image_file(sun, _xyz_to_rgb(), density=(1.0, sky.haze(n.turbidity), 1.0), multiple=True,
+                              hosek=n.ground_albedo)
     else:
-        if n.sky_type != 'SINGLE_SCATTERING':
-            warn(f"Sky Texture {n.sky_type} is approximated by single scattering: darker, most of all near the horizon")
         # Cycles' sun: towards +Y at rotation 0, turning to +X.
         elevation, rotation = n.sun_elevation, n.sun_rotation
         sun = (math.sin(rotation) * math.cos(elevation), math.cos(rotation) * math.cos(elevation), math.sin(elevation))
         path = sky.image_file(sun, _xyz_to_rgb(), n.altitude, (n.air_density, n.aerosol_density, n.ozone_density),
-                              (n.sun_size, n.sun_intensity) if n.sun_disc else None)
+                              (n.sun_size, n.sun_intensity) if n.sun_disc else None, n.sky_type != 'SINGLE_SCATTERING')
     return path and {'asset': path}
 
 
 def _sky(b, n, out):
     if n.sky_type == 'PREETHAM':
         return _preetham(b, n)
-    texture = _sky_image(n, b.warn)
+    texture = _sky_image(n)
     # The scattering types have no Vector input (hidden, it may keep an old link).
     d = b.inp(n, 'Vector', V3, default=b.direction) if n.sky_type == 'HOSEK_WILKIE' else b.direction()
     return _lookup(b, texture and {'texture': texture, 'gamma': 'off'}, d)
@@ -235,7 +232,7 @@ def _override(world):
                 return result
         if not strength_in.is_linked and src is not None and src.bl_idname == 'ShaderNodeTexSky' and not src.mute \
                 and src.sky_type != 'PREETHAM' and not any(s.is_linked for s in src.inputs):
-            texture = _sky_image(src, warnings.append)
+            texture = _sky_image(src)
             if texture:
                 params.update(texture=texture, color=[1.0, 1.0, 1.0], intensity=strength_in.default_value)
                 result['xform'] = BLENDER_DOME_XFORM  # Blender may not place the dome for a world it can't read

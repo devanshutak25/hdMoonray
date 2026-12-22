@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Mon, 7 Apr 2025 00:18:38 +1000
-Subject: [PATCH 1/5] Threads failing without CMAKE_THREAD_LIBS_INIT set first
+Subject: [PATCH 1/6] Threads failing without CMAKE_THREAD_LIBS_INIT set first
 
 (cherry picked from commit f7f9c84d430cbee5789900b419b26a2cabe76771)
 ---
@@ -24,7 +24,7 @@ index ebfd9ead30fe89f70245c525aa46d15f893834c3..724a976064aa08d10aac424f0a8c1812
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:28:27 +1000
-Subject: [PATCH 2/5] Windows compiling
+Subject: [PATCH 2/6] Windows compiling
 
 (cherry picked from commit d869e7ccad98f0d85bb65bef546d1538905516dd)
 ---
@@ -88,7 +88,7 @@ index 33134e8ffb482fb25ba7427f57ab86695876fd94..38d26575beb8441afb911ec9c976b199
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 03:29:08 +0530
-Subject: [PATCH 3/5] Windows: junction include link and absolute ISPC header
+Subject: [PATCH 3/6] Windows: junction include link and absolute ISPC header
  dir
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -1271,7 +1271,7 @@ index 0000000000000000000000000000000000000000..042ae5390b3c18f6bc8bdbd21dbc8c84
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 04:05:17 +0530
-Subject: [PATCH 4/5] McrtDenoiseConfig: OptiX dependency follows the build
+Subject: [PATCH 4/6] McrtDenoiseConfig: OptiX dependency follows the build
  setting
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -1298,7 +1298,7 @@ index efe30671f641150ed98a8d0d0e6660064f51b1ba..ce2b7af6343be9b558951982ad2c0992
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 29 Nov 2026 22:20:13 +0530
-Subject: [PATCH 5/5] OptiX 8 denoiser on Windows; restore include symlink
+Subject: [PATCH 5/6] OptiX 8 denoiser on Windows; restore include symlink
 
 Static cudart on Windows, driver check via cudaDriverGetVersion (no /sys/module),
 denoiseAlpha moved to OptixDenoiserOptions for OptiX >= 8. include/mcrt_denoise
@@ -2532,3 +2532,48 @@ index df8c82a849ab0c8bd32b6e18b0a5d23717b2fd13..b9a62af68063199cd0076ae9b1ab7fd8
  
      cudaFree(0);    // init CUDA
  
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Wed, 23 Dec 2026 01:16:53 +0530
+Subject: [PATCH 6/6] OIDN: host memory for its buffers
+
+The default is managed memory with CUDA, which on Windows the CPU can't touch
+while the GPU works for anyone in the process, such as an XPU render.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ lib/denoiser/OIDNDenoiserImpl.cc | 11 +++++++----
+ 1 file changed, 7 insertions(+), 4 deletions(-)
+
+diff --git a/lib/denoiser/OIDNDenoiserImpl.cc b/lib/denoiser/OIDNDenoiserImpl.cc
+index 144533d3337f1192331a0459be46076f7a3fa1d5..bea1aa850be8b7a44220799473f9161774abbaec 100644
+--- a/lib/denoiser/OIDNDenoiserImpl.cc
++++ b/lib/denoiser/OIDNDenoiserImpl.cc
+@@ -65,19 +65,22 @@ OIDNDenoiserImpl::OIDNDenoiserImpl(OIDNDeviceType deviceType,
+ 
+     size_t bufferSize = mWidth * mHeight * 3 * sizeof(float);
+ 
+-    mInputBeauty3 = oidnNewBuffer(mDevice, bufferSize);
++    // Not the default, managed memory with CUDA: on Windows the CPU can't touch that while the GPU works for anyone in
++    // the process, such as an XPU render.
++
++    mInputBeauty3 = oidnNewBufferWithStorage(mDevice, bufferSize, OIDN_STORAGE_HOST);
+     oidnSetFilterImage(mFilter, "color", mInputBeauty3, OIDN_FORMAT_FLOAT3, mWidth, mHeight, 0, 0, 0);
+ 
+-    mOutput3 = oidnNewBuffer(mDevice, bufferSize);
++    mOutput3 = oidnNewBufferWithStorage(mDevice, bufferSize, OIDN_STORAGE_HOST);
+     oidnSetFilterImage(mFilter, "output", mOutput3, OIDN_FORMAT_FLOAT3, mWidth, mHeight, 0, 0, 0);
+     
+     if (mUseAlbedo) {
+-        mInputAlbedo3 = oidnNewBuffer(mDevice, bufferSize);
++        mInputAlbedo3 = oidnNewBufferWithStorage(mDevice, bufferSize, OIDN_STORAGE_HOST);
+         oidnSetFilterImage(mFilter, "albedo", mInputAlbedo3, OIDN_FORMAT_FLOAT3, mWidth, mHeight, 0, 0, 0);
+     }
+ 
+     if (mUseNormals) {
+-        mInputNormals3 = oidnNewBuffer(mDevice, bufferSize);
++        mInputNormals3 = oidnNewBufferWithStorage(mDevice, bufferSize, OIDN_STORAGE_HOST);
+         oidnSetFilterImage(mFilter, "normal", mInputNormals3, OIDN_FORMAT_FLOAT3, mWidth, mHeight, 0, 0, 0);
+     }
+     

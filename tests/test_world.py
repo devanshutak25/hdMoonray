@@ -41,12 +41,25 @@ sys.modules.update({'bpy': bpy, 'bpy.app': bpy.app, 'bpy.app.handlers': bpy.app.
 sky, world, host = load('sky', 'world', 'host', addon_parent=ROOT)
 TO_RGB = tuple(map(tuple, REC709.tolist()))
 UP = 0.6  # a sun elevation, radians
+SKIES = (  # (multiple scattering, degrees of the sun, colours at four heights)
+    (False, 0, ((0.2076, 0.2689, 0.3382), (0.5997, 0.6869, 0.6792),
+              (1.07, 0.6408, 0.1765), (0.01108, 0.002273, 0))),
+    (False, 20, ((0.6558, 1.072, 1.846), (2.111, 3.32, 5.025),
+               (5.893, 7.452, 7.181), (1.868, 1.807, 1.284))),
+    (False, 80, ((1.344, 1.959, 3.394), (1.643, 2.538, 4.144),
+               (3.897, 4.999, 5.459), (1.41, 1.405, 1.178))),
+    (True, 0, ((0.247, 0.3014, 0.5034), (0.7571, 0.7713, 0.9683),
+             (1.719, 0.9526, 0.6681), (0.00728, 0.0117, 0.04074))),
+    (True, 20, ((0.8103, 1.682, 3.513), (2.525, 4.849, 8.572),
+              (8.407, 12.06, 13.97), (0.2312, 0.3867, 0.6844))),
+    (True, 80, ((1.736, 3.379, 6.689), (2.972, 5.62, 10.2),
+              (8.959, 13.09, 16.63), (0.4025, 0.6064, 1.057))))
 
 
 # --- the sky image ------------------------------------------------------------------------------------------
-def render(elevation=UP, rotation=0.0, altitude=0.0, density=(1.0, 1.0, 1.0), disc=None, zenith=None):
+def render(elevation=UP, rotation=0.0, altitude=0.0, density=(1.0, 1.0, 1.0), disc=None, multiple=False, hosek=None):
     sun = (math.sin(rotation) * math.cos(elevation), math.cos(rotation) * math.cos(elevation), math.sin(elevation))
-    image = sky.render(sun, TO_RGB, altitude, density, disc, zenith)
+    image = sky.render(sun, TO_RGB, altitude, density, disc, multiple, hosek)
     assert image.shape == (512, 1024, 3) and image.dtype == np.float32 and np.isfinite(image).all()
     assert (image >= 0).all()
     return image
@@ -66,7 +79,13 @@ assert 1.7 < sky.SUN.max() < 1.9 and 1.2e-5 < np.interp(550, sky.NM, sky.RAYLEIG
 plain = render()
 r, g, b = plain[40, 0]  # far from the sun, high up
 assert b > g > r > 0, (r, g, b)
-assert plain[300:].max() < 0.01 * plain.max()  # the ground
+assert 0 < plain[270].max() < 0.5 * plain[255].max() and plain[340:].max() == 0  # fades out below the horizon
+
+# Cycles' values (5.3, altitude 100 m, no disc): 55, 20 and 5 degrees up, opposite the sun, and 5 below the horizon
+for multiple, up, wanted in SKIES:
+    image = render(math.radians(up), altitude=100.0, multiple=multiple)
+    got = np.array([image[round((90 - e) / 180 * 512 - 0.5), 767] for e in (55, 20, 5, -5)])
+    assert np.allclose(got, wanted, rtol=0.12, atol=0.01 * np.max(wanted)), (multiple, up, got, wanted)
 
 # The sun: Cycles' direction, and all its light whatever the disc's size (the horizon doesn't cut it here).
 light = []
@@ -85,13 +104,13 @@ assert low[0] * light[1][2] > 2 * light[1][0] * low[2] and low.sum() < light[1].
 below = render(-0.2, disc=(0.00951, 1.0))
 assert np.array_equal(below, render(-0.2)) and below.max() < plain.max()  # under the horizon
 
-# Density, altitude, and the analytic skies' brightness and horizon
+# Density, altitude, and Hosek / Wilkie's horizon
 assert render(density=(2.0, 1.0, 1.0))[40, 0, 2] > plain[40, 0, 2]
 assert render(density=(0.0, 0.0, 0.0)).max() == 0
 assert render(altitude=20000.0)[40].mean() < plain[40].mean()
-hazy = render(density=(1.0, sky.haze(3.0), 1.0), zenith=0.5)
-assert abs(hazy[0].mean(0) @ (0.2126, 0.7152, 0.0722) - 0.5) < 0.02 and hazy[300].min() > 0
-assert np.allclose(hazy[256:], hazy[256], rtol=0.02)
+hazy = render(density=(1.0, sky.haze(3.0), 1.0), multiple=True, hosek=0.3)
+assert np.allclose(hazy[256:], hazy[256], rtol=0.02) and hazy[300].min() > 0
+assert render(multiple=True, hosek=1.0)[40].mean() > render(multiple=True, hosek=0.0)[40].mean() > 0
 
 with tempfile.TemporaryDirectory() as tmp:
     sky.images.CACHE = Path(tmp) / 'new'
@@ -162,10 +181,10 @@ for kind in ('SINGLE_SCATTERING', 'MULTIPLE_SCATTERING', 'HOSEK_WILKIE'):
     assert light['xform'] == world.BLENDER_DOME_XFORM and 'map' not in light
     sun, args, kw = asked.pop()
     if kind == 'HOSEK_WILKIE':
-        assert np.allclose(sun, (0, 0.6, 0.8)) and kw['zenith'] > 0, (sun, kw)
+        assert np.allclose(sun, (0, 0.6, 0.8)) and kw['multiple'] and kw['hosek'] == 0.3, (sun, kw)
     else:
         assert np.allclose(sun, (math.cos(UP), 0, math.sin(UP))), sun
-        assert args == (100.0, (1.0, 2.0, 3.0), (0.01, 2.0)), args
+        assert args == (100.0, (1.0, 2.0, 3.0), (0.01, 2.0), kind == 'MULTIPLE_SCATTERING'), args
 n, background = sky_world('SINGLE_SCATTERING')
 n.sun_disc = False
 overrides(background)

@@ -13,6 +13,7 @@ import numpy as np
 
 SAMPLES_PASS = 'Samples'  # samples per pixel, in the shares
 SHARE = 'moonray/share'  # metadata of the shares: "<machine>/<machines>"
+PART = '.part.exr'  # added to a checkpoint's path while MoonRay writes it (RenderOutputWriter.cc)
 _FRAME = 'Frame'  # metadata: Blender's stamp, on by default
 
 
@@ -73,6 +74,9 @@ def start_checkpoint(path, resume, *check):
     """Prepares for writing a checkpoint: (go on from it, why not or None). The checkpoint that is there is about to be
     overwritten: it is kept as <path>.bak. *check: as for resume_problem()."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    # A newer one that MoonRay couldn't put in place, because the file was in use.
+    if os.path.exists(path + PART) and not resume_problem(path + PART, *check):
+        os.replace(path + PART, path)
     if not os.path.exists(path):
         return False, None
     problem = resume_problem(path, *check) if resume else None

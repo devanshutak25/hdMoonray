@@ -27,9 +27,9 @@ class Values(list):
         out[:] = np.array(self).ravel()
 
 
-def ob(kind='MESH', **settings):
+def ob(kind='MESH', modifiers=(), **settings):
     s = dict(velocity_blur=False, velocity_scale=1.0, velocity_whole_frames=False)
-    return NS(name='Ob', type=kind, moonray=NS(**{**s, **settings}), as_pointer=lambda: 7)
+    return NS(name='Ob', type=kind, moonray=NS(**{**s, **settings}), modifiers=modifiers, as_pointer=lambda: 7)
 
 
 def data(**attributes):
@@ -76,6 +76,12 @@ start, middle, end = path(ob(velocity_blur=True), data(velocity=V), P, motion(P 
 assert start is P
 same(middle, None), same(end, P + 0.2)
 same(path(ob(velocity_blur=True, velocity_scale=10), data(velocity=V), P, motion())[2], P + 2)
+# Blender's liquids: right at 25 frames per second and a Time Scale of 1 only
+fluid = [NS(type='FLUID', fluid_type='DOMAIN', domain_settings=NS(time_scale=0.5))]
+same(path(ob(velocity_blur=True, modifiers=fluid), data(velocity=V), P, motion())[2], P + 0.2 * 2.5 * 0.5)
+with contextlib.redirect_stdout(io.StringIO()) as said:
+    same(path(ob(velocity_blur=True, modifiers=fluid), data(velocity=V * 0), P, motion(P + 1))[2], P)
+assert 'Uni Cache' in said.getvalue()
 # Of a cache from the whole frame before: 0.05 s to the shutter's opening
 start, middle, end = path(ob(velocity_blur=True, velocity_whole_frames=True), data(velocity=V), P, motion())
 same(start, P + 0.1), same(end, P + 0.3)

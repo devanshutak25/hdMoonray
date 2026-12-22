@@ -97,12 +97,13 @@ class Builder:
     primvar kind) pairs its nodes read, which objects.py sends."""
 
     def __init__(self, prefix, generated=None, warn=None):
-        self.prefix, self.generated = prefix, generated  # generated(): (offset, scale) object -> Generated coords
+        self.prefix, self.generated = prefix, generated  # generated(): the material's _texture_spaces()
         self._nodes, self._connections, self.uses_moonray, self.reads = [], [], False, set()
         self._spare = set()  # paths of nodes left behind by edits: dropped unless something else uses them
         self.done, self.names, self.groups, self.hint = {}, set(), [], 'n'
         self.warnings = warn if warn is not None else []
         self.translators = None  # bl_idname -> translator; None: TRANSLATORS
+        self.volume_grid = None  # density_grid() while translating a volume
         self.converted = {}  # (ref of a to_world/to_render result, its source space) -> the value converted
 
     # -- network --------------------------------------------------------------------------------------------
@@ -363,7 +364,7 @@ class Builder:
         p = self.position('object')
         transform = self.generated and self.generated()
         if transform:
-            offset, scale = transform
+            offset, scale, _ = transform
             p = self.add(self.mul(p, V(V3, scale)), V(V3, offset))
         return p
 
@@ -809,38 +810,84 @@ def shader_to_rgb(b, n, out):
 
 # --- volumes ------------------------------------------------------------------------------------------------
 
-def _volume(b, p):
+def _grid_read(*sockets):
+    """Name of the first volume grid that what is linked to the sockets reads, or None."""
+    ahead, seen = list(sockets), set()
+    while ahead:
+        socket = ahead.pop()
+        for link in socket.links:
+            node = link.from_node
+            if node.bl_idname in ('ShaderNodeAttribute', 'ShaderNodeVolumePrincipled'):
+                name = node.attribute_name if node.bl_idname == 'ShaderNodeAttribute' else \
+                    node.inputs['Density Attribute'].default_value
+                if name:
+                    return name
+            if node not in seen:
+                seen.add(node)
+                ahead += [i for i in node.inputs if i.is_linked]
+
+
+def density_grid(material):
+    """Name of the grid a volume shader takes its density from: the only one MoonRay reads."""
+    tree = material.node_tree if material and material.use_nodes else None
+    out = tree and tree.get_output_node('CYCLES')
+    return out and _grid_read(out.inputs['Volume']) or 'density'
+
+
+def _volume(b, n, scatter, absorption, density=None, emission=None):
+    """A BaseVolume of Cycles' coefficients (svm/closure.h; colours, all but the emission times the density). On a
+    Volume object MoonRay multiplies them, and the emission, by the density grid (objects.density_grid)."""
+    extinction = b.add(scatter, absorption)
+    phase = getattr(n, 'phase', 'HENYEY_GREENSTEIN')
+    if phase != 'HENYEY_GREENSTEIN':
+        b.warn(f"volume phase {phase} is approximated by Henyey-Greenstein")
+    # Rayleigh scatters as much forwards as backwards; its hidden Anisotropy may keep an old value.
+    anisotropy = b.f(0) if phase == 'RAYLEIGH' or 'Anisotropy' not in n.inputs else b.inp(n, 'Anisotropy', FLOAT)
+    p = {'attenuation_color': extinction, 'attenuation_intensity': density or b.f(1), 'anisotropy': anisotropy,
+         'diffuse_color': b.div(scatter, b.binop('max', extinction, V(C3, (1e-6,) * 3)))}
+    if emission is not None:
+        p.update(emission_color=emission, emission_intensity=1.0)
     return b.node('BaseVolume', 'volume', p)
+
+
+def _absorbed(b, color):
+    return b.binop('max', b.sub(V(C3, (1.0,) * 3), color), V(C3, (0.0,) * 3))
 
 
 @translator('ShaderNodeVolumePrincipled')
 def volume_principled(b, n, out):
-    density = b.inp(n, 'Density', FLOAT)
     color = b.inp(n, 'Color', C3)
-    emit = b.mul(b.inp(n, 'Emission Color', C3), b.inp(n, 'Emission Strength', FLOAT))
-    return _volume(b, {'diffuse_color': color, 'attenuation_color': b.inp(n, 'Absorption Color', C3),
-                       'attenuation_intensity': density, 'anisotropy': b.inp(n, 'Anisotropy', FLOAT),
-                       'emission_color': emit, 'emission_intensity': 1.0})
+    absorption = b.mul(_absorbed(b, color), _absorbed(b, b.unary('sqrt', b.inp(n, 'Absorption Color', C3))))
+    emission = b.mul(b.inp(n, 'Emission Color', C3), b.inp(n, 'Emission Strength', FLOAT))
+    if b.inp(n, 'Blackbody Intensity', FLOAT).const != 0:
+        b.warn("Blackbody emission of volumes isn't supported")
+    if _grid_read(n.inputs['Emission Color'], n.inputs['Emission Strength']):
+        b.warn("the emission of a volume can't follow a grid: it is the same wherever there is density")
+    return _volume(b, n, color, absorption, b.inp(n, 'Density', FLOAT), emission)
 
 
 @translator('ShaderNodeVolumeScatter')
 def volume_scatter(b, n, out):
-    return _volume(b, {'diffuse_color': b.inp(n, 'Color', C3), 'attenuation_intensity': b.inp(n, 'Density', FLOAT),
-                       'anisotropy': b.inp(n, 'Anisotropy', FLOAT)})
+    return _volume(b, n, b.inp(n, 'Color', C3), V(C3, (0.0,) * 3), b.inp(n, 'Density', FLOAT))
 
 
 @translator('ShaderNodeVolumeAbsorption')
 def volume_absorption(b, n, out):
-    return _volume(b, {'diffuse_color': (0.0, 0.0, 0.0), 'attenuation_color': b.inp(n, 'Color', C3),
-                       'attenuation_intensity': b.inp(n, 'Density', FLOAT)})
+    return _volume(b, n, V(C3, (0.0,) * 3), _absorbed(b, b.inp(n, 'Color', C3)), b.inp(n, 'Density', FLOAT))
 
 
 @translator('ShaderNodeVolumeCoefficients')
 def volume_coefficients(b, n, out):
-    scatter = b.inp(n, 'Scatter Coefficients', C3)
-    return _volume(b, {'diffuse_color': scatter, 'attenuation_color': b.inp(n, 'Absorption Coefficients', C3),
-                       'attenuation_intensity': 1.0,
-                       'emission_color': b.inp(n, 'Emission Coefficients', C3), 'emission_intensity': 1.0})
+    return _volume(b, n, b.inp(n, 'Scatter Coefficients', C3), b.inp(n, 'Absorption Coefficients', C3),
+                   emission=b.inp(n, 'Emission Coefficients', C3))
+
+
+@translator('ShaderNodeVolumeInfo')
+def volume_info(b, n, out):
+    if out.identifier != 'Density':
+        b.warn(f"Volume Info '{out.identifier}' isn't supported")
+        return V(C3, (1.0,) * 3) if out.identifier == 'Color' else b.f(0)
+    return b.f(1)  # MoonRay multiplies the volume by the grid
 
 
 # --- displacement -------------------------------------------------------------------------------------------
@@ -920,9 +967,10 @@ def _window(b, p):
 
 @translator('ShaderNodeUVMap')
 def uv_map(b, n, out):
-    if n.uv_map:
+    space = n.uv_map and b.generated and b.generated()
+    if n.uv_map and not (space and space[2] == n.uv_map):
         return b.cast(b.primvar(n.uv_map, 'vec2'), V3)
-    return b.uv()
+    return b.uv()  # a primvar has no derivatives: a Bump of what it drives would be flat
 
 
 ACTIVE_COLOR = 'mr:active_color'  # primvar of the colour attribute marked for rendering
@@ -942,6 +990,10 @@ def attribute(b, n, out):
         if n.attribute_type == 'INSTANCER':
             b.warn(f"Attribute '{n.attribute_name}' of type INSTANCER reads the object, not its instancer")
     k = out.identifier
+    if b.volume_grid and name and ':' not in name:  # MoonRay multiplies the volume by its grid, whatever we give
+        if name != b.volume_grid:
+            b.warn(f"volumes read one grid, '{b.volume_grid}': '{name}' is taken as 1")
+        return b.f(1) if k in ('Fac', 'Alpha') else V(C3 if k == 'Color' else V3, (1.0,) * 3)
     if k == 'Alpha':
         return b.primvar(name, 'alpha', 1.0)
     color = b.primvar(name, 'color', (0.0, 0.0, 0.0))
@@ -1078,7 +1130,7 @@ def tangent(b, n, out):
     return b.nd('tangent', V3, space='world')
 
 
-@translator('ShaderNodeHairInfo', 'ShaderNodeParticleInfo', 'ShaderNodePointInfo', 'ShaderNodeVolumeInfo',
+@translator('ShaderNodeHairInfo', 'ShaderNodeParticleInfo', 'ShaderNodePointInfo',
             'ShaderNodeLightFalloff')
 def info_defaults(b, n, out):
     if n.bl_idname == 'ShaderNodeLightFalloff':
@@ -1280,32 +1332,46 @@ def _ramp(b, inp, positions, colors, interps, t=C3):
     return r
 
 
-RAMP_INTERP = {'CONSTANT': 0, 'LINEAR': 1, 'EASE': 4, 'CARDINAL': 5, 'B_SPLINE': 5}
+def _simplified(xs, colors, error):
+    """The indices of as few points as keep a polyline within an error of all of them."""
+    keep, ahead = {0, len(xs) - 1}, [(0, len(xs) - 1)]
+    while ahead:
+        lo, hi = ahead.pop()
+        width, worst, at = xs[hi] - xs[lo], error, None
+        for i in range(lo + 1, hi):
+            t = (xs[i] - xs[lo]) / width if width else 0.0
+            off = max(abs(a + (b - a) * t - c) for a, b, c in zip(colors[lo], colors[hi], colors[i]))
+            if off > worst:
+                worst, at = off, i
+        if at is not None:
+            keep.add(at)
+            ahead += [(lo, at), (at, hi)]
+    return sorted(keep)
 
 
-def _ramp_knots(ramp, samples=33):
-    """(positions, RGB colours, interpolation) of a Color Ramp. RampMap blends in RGB, so an HSV/HSL ramp gets samples
-    between its stops; Blender ignores the interpolation setting there."""
-    knots = [(e.position, tuple(e.color)[:3]) for e in ramp.elements]
-    if ramp.color_mode != 'RGB':
-        stops = {x for x, _ in knots}
-        xs = (i / (samples - 1) for i in range(samples))
-        knots += [(x, tuple(ramp.evaluate(x))[:3]) for x in xs if min(stops) < x < max(stops) and x not in stops]
-    knots.sort(key=lambda k: k[0])  # by position only: two stops at one place keep their order
-    interp = RAMP_INTERP.get(ramp.interpolation, 1) if ramp.color_mode == 'RGB' else RAMP_INTERP['LINEAR']
-    return [x for x, _ in knots], [c for _, c in knots], interp
+def _ramp_knots(ramp, alpha=False):
+    """(positions, RGB colours or alphas, RampMap interpolation) of a Color Ramp. MoonRay's smooth interpolations aren't
+    Blender's and it only blends in RGB: other ramps than linear and constant ones are sampled."""
+    value = lambda c: (c[3],) * 3 if alpha else tuple(c)[:3]
+    stops = sorted(((e.position, value(e.color)) for e in ramp.elements), key=lambda k: k[0])
+    kind = ramp.interpolation if ramp.color_mode == 'RGB' else 'LINEAR'  # Blender ignores it in HSV and HSL
+    if kind in ('LINEAR', 'CONSTANT') and (alpha or ramp.color_mode == 'RGB'):
+        return [x for x, _ in stops], [c for _, c in stops], int(kind == 'LINEAR')
+    at = {x for x, _ in stops}  # there both sides count: it may jump
+    knots = [(x, value(ramp.evaluate(x + d))) for x in at for d in (-1e-5, 1e-5)]
+    knots += [(x, value(ramp.evaluate(x))) for x in (i / 256 for i in range(257)) if x not in at]
+    knots.sort(key=lambda k: k[0])
+    xs, colors = zip(*knots)
+    keep = _simplified(xs, colors, 0.004 * max(1.0, *(abs(v) for c in colors for v in c)))
+    return [xs[i] for i in keep], [colors[i] for i in keep], 1
 
 
 @translator('ShaderNodeValToRGB')
 def color_ramp(b, n, out):
-    ramp = n.color_ramp
-    fac = b.inp(n, 'Fac', FLOAT)
-    positions, colors, interp = _ramp_knots(ramp)
-    if out.identifier == 'Alpha':  # blended linearly in every colour mode: the stops are enough
-        els = sorted(ramp.elements, key=lambda e: e.position)
-        r = _ramp(b, fac, [e.position for e in els], [(e.alpha,) * 3 for e in els], [interp] * len(els))
-        return b.cast(r, FLOAT)
-    return _ramp(b, fac, positions, colors, [interp] * len(positions))
+    alpha = out.identifier == 'Alpha'
+    positions, colors, interp = _ramp_knots(n.color_ramp, alpha)
+    r = _ramp(b, b.inp(n, 'Fac', FLOAT), positions, colors, [interp] * len(positions))
+    return b.cast(r, FLOAT) if alpha else r
 
 
 def _curve_ramp(b, fac_in, curves, mapping, lo, hi, samples=33):
@@ -2003,16 +2069,22 @@ TERMINALS = (('surface', 'Surface', 'shader'), ('volume', 'Volume', 'volume'),
 
 
 def _texture_spaces(depsgraph):
-    """{material: object -> Generated coordinate transform, from the first mesh using it (texture space)}"""
+    """{material: (offset and scale from object to Generated coordinates, from the first mesh using it (texture space);
+    name of the active UV map, None if its meshes have different ones)}"""
     spaces = {}
     for inst in depsgraph.object_instances:
         obj = inst.object
         if obj.type != 'MESH':
             continue
-        for material in {s.material for s in obj.material_slots if s.material} - spaces.keys():
-            loc, size = obj.data.texspace_location, obj.data.texspace_size
-            scale = tuple(0.5 / s if s else 1.0 for s in size)
-            spaces[material] = tuple(0.5 - l * sc for l, sc in zip(loc, scale)), scale
+        uv = obj.data.uv_layers.active
+        uv = uv and uv.name
+        for material in {s.material for s in obj.material_slots if s.material}:
+            if material not in spaces:
+                loc, size = obj.data.texspace_location, obj.data.texspace_size
+                scale = tuple(0.5 / s if s else 1.0 for s in size)
+                spaces[material] = tuple(0.5 - l * sc for l, sc in zip(loc, scale)), scale, uv
+            elif spaces[material][2] != uv:
+                spaces[material] = *spaces[material][:2], None
     return spaces
 
 
@@ -2029,6 +2101,7 @@ def translate_material(material, prim_path, depsgraph=None, always=True, generat
         if depsgraph is not None:
             r = depsgraph.scene_eval.render
             b.aspect = (r.resolution_x * r.pixel_aspect_x) / max(r.resolution_y * r.pixel_aspect_y, 1e-6)
+        b.volume_grid = density_grid(material) if terminal == 'volume' else None
         v = b.source(out.inputs[socket_name])
         if v is None:
             continue
@@ -2068,7 +2141,7 @@ def material_overrides(depsgraph):
     objects.object_overrides)."""
     networks, reads = {}, {}
     override = depsgraph.view_layer_eval.material_override  # every surface shows this material (clay renders)
-    spaces = functools.cache(lambda: _texture_spaces(depsgraph))  # only if a material reads Generated
+    spaces = functools.cache(lambda: _texture_spaces(depsgraph))  # only if a material reads Generated or a UV map
     for idb in depsgraph.ids:
         if isinstance(idb, bpy.types.Material):
             ptr = idb.as_pointer()

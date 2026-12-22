@@ -123,6 +123,34 @@ def visibility():
 
 
 @test
+def mirrored():
+    """A negative scale, of an object, of an instance and of what is instanced, doesn't turn smooth surfaces black."""
+    scene = reset()
+    sun()
+    source = bpy.data.collections.new('Source')
+    for x, scale in ((-0.75, 1), (-0.25, -1), (0, 1), (0, -1)):
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.2, location=(x, 0.5 if x else 0, 0))
+        ob = bpy.context.object
+        bpy.ops.object.shade_smooth()
+        ob.data.materials.append(diffuse())
+        ob.scale.x = scale
+        if not x:
+            ob.users_collection[0].objects.unlink(ob)
+            source.objects.link(ob)
+            ob.location.x = 0.25 * scale
+    for y, scale in ((-0.1, 1), (-0.7, -1)):
+        empty = bpy.data.objects.new('Instance', None)
+        empty.instance_type, empty.instance_collection = 'COLLECTION', source
+        empty.location.y, empty.scale.x = y, scale
+        scene.collection.objects.link(empty)
+    img = render('mirrored')
+    lit = at(img, -0.75, 0.5)[0]
+    assert lit > 0.5, f'unlit sphere ({lit})'
+    for x, y in ((-0.25, 0.5), (-0.25, -0.1), (0.25, -0.1), (-0.25, -0.7), (0.25, -0.7)):
+        close(at(img, x, y)[0], lit)
+
+
+@test
 def light_linking():
     reset()
     a, b, lamp = plane(0.8, (-0.5, 0, 0), diffuse()), plane(0.8, (0.5, 0, 0), diffuse()), sun()

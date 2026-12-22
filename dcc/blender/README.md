@@ -30,12 +30,12 @@ it (`tests/blender_*.py`).
 | Ignore Shadows From: a collection that casts no shadows on an object | Tested | Object > Shading |
 | Light portals; the world then only lights through them | Tested | Light |
 | World volume with constant values | Tested | World |
-| Physical sky (single scattering) | Tested: within 8% of Cycles; Multiple Scattering and Hosek / Wilkie are approximations | World > Sky Texture |
+| Physical sky, single and multiple scattering | Tested: within 5% and 10% of Cycles; Hosek / Wilkie is an approximation (a tenth off up to turbidity 4) | World > Sky Texture |
+| Volume objects (OpenVDB, sequences): one density grid, no temperature or color grids | Tested | Material > Volume |
 | Pointiness | Tested | Geometry node |
-| Baking: ambient occlusion, normal (tangent) | Maths tested, bakes not compared with Cycles | Render > Bake |
 | Motion blur: lights, curves | Built, not tested | Render > Motion Blur |
 | Passes, LPE/material/primvar AOVs with presets, Cryptomatte, light groups, one group per light | Tested | View Layer |
-| Baking: combined, emission, diffuse color, normal, position | Combined and emission tested; the others changed since | Render > Bake |
+| Baking: combined, emission, diffuse color, normal (tangent, world), position, ambient occlusion | Tested against Cycles, texel by texel | Render > Bake |
 | Deep EXR, RDLA export | Tested | Render > Extra Files |
 | Material override (clay renders) | Tested | View Layer > Override |
 | Reload textures | Built, not tested | Render > Performance > Textures |

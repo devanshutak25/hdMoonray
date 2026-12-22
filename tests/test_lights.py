@@ -1,6 +1,7 @@
 # Volume light filters, Clear Radius and Ignore Shadows From (dcc/blender/moonray_hydra/objects.py) without Blender;
 # needs numpy:
 #   python tests/test_lights.py
+import math
 import sys
 import types
 from types import SimpleNamespace as NS
@@ -51,7 +52,7 @@ class Matrix:
 
 
 grids = NS(load=lambda: True, frame_filepath='//smoke_0007.vdb')
-smoke = NS(type='VOLUME', data=NS(grids=grids, library=None), matrix_world=Matrix())
+smoke = NS(type='VOLUME', data=NS(grids=grids, library=None), matrix_world=Matrix(), hide_render=False)
 smoke.evaluated_get = lambda depsgraph: smoke
 ob = NS(name='lamp', type='LIGHT', matrix_world=Matrix(), data=NS(library=None))
 f = with_defaults(objects.MoonRayLightFilter, type='VOLUME', target=smoke, vdb_file='', color=(0, 0, 0))
@@ -70,11 +71,12 @@ assert objects._filter(ob, f, None)['params']['vdb_map'] == 'C:/scene/own.vdb'
 
 
 # --- Clear Radius ---
-def light_params(light_type, **kw):
+def light_params(light_type, angle=0.0, **kw):
     s = with_defaults(objects.MoonRayLightSettings, texture=None, two_sided=False, ray_termination=False, **kw)
     visible = {f'visible_{k}': True for k in ('camera', 'diffuse', 'glossy', 'transmission')}
     return objects._light_params(NS(name='lamp', data=NS(type=light_type, moonray=s, diffuse_factor=1,
-                                                         specular_factor=1), **visible))
+                                                         specular_factor=1, energy=2.0, angle=angle, normalize=True),
+                                     **visible))
 
 
 assert not any('clear' in k or 'presence' in k for k in light_params('POINT'))
@@ -82,5 +84,9 @@ p = light_params('POINT', clear_radius=2.0)
 assert p['clear_radius'] == 2.0 and 'presence_shadows' not in p  # transparent shadows stay
 assert light_params('POINT', clear_radius_falloff=1.0)['presence_shadows'] == 'force off'
 assert 'clear_radius' not in light_params('SUN', clear_radius=2.0)  # DistantLight has none
+
+# --- a sun: its strength is an irradiance, MoonRay's normalized lights give pi; the whole angle
+p = light_params('SUN', angle=math.pi / 2)
+assert abs(p['intensity'] * math.pi - 2) < 1e-6 and abs(p['angular_extent'] - 90) < 1e-6, p
 
 print('LIGHTS_OK')

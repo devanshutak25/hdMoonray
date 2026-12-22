@@ -59,6 +59,15 @@ with tempfile.TemporaryDirectory() as folder:
     assert partial.start_checkpoint(str(path), False, 'checks') == (False, None)  # not asked to resume
     assert not path.exists() and Path(f'{path}.bak').read_text() == 'third'
 
+    # one that couldn't replace the file while it was in use
+    part = Path(f'{path}{partial.PART}')
+    for usable in (True, False):
+        path.write_text('old')
+        part.write_text('new')
+        partial.resume_problem = lambda p, *args: None if usable or p == str(path) else "it is incomplete"
+        assert partial.start_checkpoint(str(path), True, 'checks') == (True, None)
+        assert path.read_text() == ('new' if usable else 'old') and part.exists() != usable
+
 # --- shares ---
 for machines in range(2, 20):
     for samples in range(1, 40):

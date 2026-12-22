@@ -77,7 +77,7 @@ have the same command line, with absolute paths:
 # Debug: $env:HDMOONRAY_RDLA_OUTPUT='build/blender_scene.rdla'; $env:HDM_LOG_FILE='stdout' (prim syncs)
 ```
 
-MoonRay itself, and Houdini:
+MoonRay itself (`python tests\moonray_normal_maps.py` checks normal maps on mirrored UVs in it), and Houdini:
 
 ```powershell
 . scripts\moonray_env.ps1               # runtime PATH, RDL2_DSO_PATH, MOONRAY_CLASS_PATH
@@ -90,6 +90,11 @@ moonray.exe -in src\openmoonray\testdata\box.rdla -out build\box.exr
 # Full Solaris path, using only the package file (no manual env). Fails if no image is written:
 $env:HOUDINI_PACKAGE_DIR="$PWD\install\houdini\packages"; $env:MOONRAY_TEST_OUT="$PWD\build\solaris.exr".Replace('\','/')
 & "C:\Program Files\Side Effects Software\Houdini 22.0.429\bin\hython.exe" tests\solaris_render.py
+
+# What MoonRay gets from husk: motion, links, light units, displacement, tessellation (3 small renders)
+python tests\husk_checks.py install\core install\houdini build\husk_checks
+# One engine through many edits against new engines (needs houdini_env.ps1)
+& "C:\Program Files\Side Effects Software\Houdini 22.0.429\bin\hython.exe" tests\hydra_edits.py build\hydra_edits
 
 # Look at results (EXR -> sRGB PNG, stats):
 $oiio='build\vcpkg_installed\x64-windows\tools\openimageio\oiiotool.exe'
@@ -124,7 +129,8 @@ How the extension gets around Blender's Hydra export (all render settings, from 
   colour or an equirect HDRI (optionally rotation-only Mapping, which Blender's export already bakes into the dome)
   stays an EnvLight; anything else becomes a MeshLight dome (inward sphere, radius 1e4) whose `map_shader` is the
   translated world graph. Worlds are not baked to images, except a Sky Texture other than Preetham: `sky.py` computes it
-  (single scattering, 1024x512 EXR in the image cache). `tests/blender_cycles_parity.py` compares it with Cycles.
+  (single or multiple scattering, 1024x512 EXR in the image cache, half a second). Its models are Cycles', down to the
+  integration steps; the dust of the second is fitted to Cycles' images. `tests/blender_cycles_parity.py` compares them.
 - **World volume**: `moonray:world:volume` JSON is a BaseVolume network with constant values;
   `RenderDelegate::syncWorldVolume` puts it on a cube of half size 1e6 around the scene.
 - **Light portals**: `moonray.portal` on an area light sends `"portal": true`, and `Light.cc`
@@ -173,13 +179,28 @@ How the extension gets around Blender's Hydra export (all render settings, from 
 - **Denoising**: `moonray:denoise` in `RndrRenderer.cc` (`mcrt_denoise`, OIDN or OptiX), with albedo and normal guides.
 
 - **Motion in Houdini and Maya**: scene delegates made of scene indices (husk's) only give motion samples for an interval
-  they are asked for. `Camera::Sync` passes the shutter to `RenderDelegate::addShutter`, and prims sample through
-  `sampleTransform` / `samplePrimvar`. Before that no husk render had motion blur unless its camera moved.
+  they are asked for. Cameras tell `RenderDelegate::setShutter` theirs, and prims sample the render camera's through
+  `sampleTransform` / `samplePrimvar`. Houdini names that camera beforehand (setting `renderCameraPath`); for other hosts
+  the first sync uses an interval around all shutters, and `RenderDelegate::resync` corrects it. MoonRay takes two
+  samples: a turn within the shutter blurs along straight lines.
+- **Never mark prims dirty in Hydra's change tracker**: `UsdImagingGLEngine` (USD 26) reports an error, and in husk it
+  does nothing to prims from scene indices. `RenderDelegate::markAllRprimsDirty` and `resync` sync them directly.
+- **AOVs in Houdini 22** are named after their render var (the node); `sourceAovName` in `RenderBuffer.cc` takes the
+  source instead. Husk reads the format it asked for (the LOP's default is one channel), so `Resolve` converts.
+  Cryptomatte: a render var with the source `cryptomatte:0` (then 1, 2; plain `cryptomatte` is the first) and `color4f`,
+  and `deep_id_attribute_names` = `prim_id` in the render settings.
+- **An AOV without pixels loses the whole file**: husk stops with "Unable to write image data - is disk full?" and leaves
+  a black image. `bind` must give every AOV a buffer, whatever its source is.
+- **Nothing per process in the delegate**: a static camera pointer made two viewers restart each other for ever.
+- **Light linking in Houdini** needs `LightLinkingSceneIndexPlugin.cc`: scene indices give collections, not categories.
 
 Features on top of MoonRay's own renderer:
 
 - **Velocity and curved blur** (`objects._path`): both become point samples plus `velocity_list_0/1` (MoonRay's Hermite
   mode), scaled for the scene variable `fps` = 24, which nobody sets. Setting it breaks curved paths.
+- **Velocities**: Blender's `velocity` attribute is in units per second, in Cycles too, and right for Alembic caches. Liquid
+  meshes have it times (frame rate / 25) without the domain's Time Scale (`objects._velocity_unit` corrects it, Cycles
+  doesn't), and all zeros unless the cache format is Uni Cache. Points only change at whole frames when the topology does.
 - **Checkpoints** (`partial.py`, `RndrRenderer::setCheckpoint`): core's render driver writes and reads them. Background and
   two-stage writing stay off (a use after free on cancel, an unlink Windows refuses). A changed scene can't be detected.
 - **Split frames** (`partial.merge`): a share is a whole image with fewer samples; the merge is a mean weighted by the
@@ -244,17 +265,23 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
   slot; `isVisibilityAov` gets the wrong index; a portal without its light crashes; presence shadows ignore shadow
   receivers, and instanced casters their exclusions; light statistics are written past the end when lights are added; a
   Cryptomatte race counts samples twice; an adaptive resume makes later frames in the process skip samples; volume state
-  of a frame with the camera inside a volume crashes the next one without volumes.
+  of a frame with the camera inside a volume crashes the next one without volumes; a scalar frame before a vectorized one
+  loses materials' shade queues; `DeepBuffer` keeps a freed AOV schema; the film compares outputs by channel count only;
+  `AdaptiveRegions::updateAll` reads unused regions; a finished frame can be shown with unsampled pixels filled in; in vectorized
+  and XPU mode the beauty and alpha AOVs (display filter inputs) can miss a sample when threads finish one pixel at once
+  (`Film::addBeautyAndAlphaSamplesToBuffer`); resumed
+  frames whose size isn't a multiple of 8 end early; emission is overestimated in dense volume grids; `BVHHandle` outlives
+  its Embree scene.
 
 ## Known limitations
 
 - Translator approximations left (warned on the console): Add Shader of two non-emissive shaders is a 50/50 mix;
-  Multiple Scattering and Hosek / Wilkie skies use single scattering; Gabor is Perlin; Voronoi points differ from Cycles, 2D/4D are 3D,
+  Hosek / Wilkie skies are multiple scattering with fitted dust; Gabor is Perlin; Voronoi points differ from Cycles, 2D/4D are 3D,
   Detail is ignored, Smooth F1 Color/Position use the nearest cell; Light Path outputs are constants except
   ray-type -> Mix Shader -> Output (RaySwitchMaterial); Bevel, Ambient Occlusion, Shader to RGB, Holdout, Thin Film
   unsupported; equidistant fisheye on non-square images is circular;
-  mirror ball, lens polynomial, central cylindrical render perspective; tangent normal maps assume non-mirrored
-  UVs; Vector Displacement in World space is sent as object space (needs a world->object transform). Subsurface
+  mirror ball, lens polynomial, central cylindrical render perspective; tangent normal maps are a little off on
+  unevenly scaled objects (the tangent frame is in world space); Vector Displacement in World space is sent as object space (needs a world->object transform). Subsurface
   looks more saturated than Cycles' random walk; a Diffuse+Glossy mix is darker; Cycles' bump shadowing term is
   not reproduced.
 - Glitter in vectorized mode can be much slower than scalar with few large or extremely dense flakes (a four-sphere
@@ -269,7 +296,26 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
 - No motion blur for volumes or the viewport; no shadow catcher or holdout (MoonRay has
   neither); see `dcc/blender/README.md`.
 - Arras distributed rendering and the Qt apps are not ported. Unit tests are off.
-- Houdini: the dome light is not visible to the camera.
+- Houdini: the dome light is not visible to the camera. Geometry lights (MeshLightAPI) give no light, and light filters
+  lose their class and attributes on the way through scene indices (they become a DecayLightFilter with defaults).
+  Cryptomatte covers meshes only and has no manifest or metadata in the file, so tools can't show names.
+- Displacement on a polygon mesh without normals is stepped, as it goes along the faces' normals; Karma smooths them.
+  Give the mesh normals or subdivide it.
+- Creased edges of subdivision surfaces have a thin dark line (a pixel wide, wider on instances of dense meshes seen
+  close up): MoonRay shares normals between faces.
+- Instanced meshes aren't tessellated adaptively: above complexity level 3 each gets at most 131072 quads, or level 3.
+- Two renderers in one process: a finished frame that its host doesn't read within about 2 s is lost when the other wants
+  MoonRay's driver, and renders again.
+- `disableDepthOfField` of the render settings is ignored.
+- Several renderers in one process take turns (`RndrRenderer`, `sDriverMutex`), as MoonRay has one render driver. A viewport
+  gives way to final renders and previews, then starts again; a preview waits for a running final render; after a
+  cancelled render the next one can wait 2 s. Tested with nested previews and two Hydra engines, not with real windows.
+- With Persistent Data: a changed frame is prepared twice; passes that are turned off go on rendering until the engine is
+  freed; a moved camera loads geometry and shaders again, so that Normal and Position stay in camera space.
+- Orbiting a viewport doesn't do that: Normal and Position stay in the space of its first camera.
+- A frame that fails to start leaves the previous image in Blender, with only an error on the console.
+- World volumes hide the sky, so light portals give no light in them.
+- Two-stage EXR output of `moonray.exe` writes to `/tmp` and fails: set `two_stage_output` to false.
 
 ## Windows-specific behavior and risks
 
@@ -355,6 +401,25 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
   - ISPC `isZero(Vec3f)` uses an absolute epsilon: footprint-sized vectors vanish at high resolutions.
   - Offset shading states: copy `shading::Intersection`, `setP`/`setSt`, wrap in `State(&copy)`; ISPC:
     `varying State s = state; s.mP = ...`.
+- **Found against Cycles (2026-12-22).**
+  - A mirroring transform (negative scale) shaded meshes black: `Mesh.cc` turns `orientation`. It also made a volume's step
+    size negative, which crashed (`VdbVolume.cc`, `VolumeAssignmentTable.cc`).
+  - MoonRay normalizes a distant light to the irradiance pi, UsdLux and Karma to 1; a sphere light that becomes a SpotLight
+    was four times too bright (a disk has a quarter of a sphere's area). Blender's Hydra export sends a sun's strength
+    divided by 4 and half its angle; `objects.py` replaces both.
+  - Heights that a Bump node gets from primvars are flat: only the state's own P and st are offset. So `uv_map()` takes the
+    state's st when the named map is the active one, and `ND_texcoord_vector2` returns it.
+  - `hdMoonray` drops `normal`, `tangent` and `bitangent` connections of `ND_normalmap`.
+  - `BakeCamera` starts its rays at `bias` above the surface, by default relative to the distance from the camera: 0.9 at 300.
+    It interpolates positions between texels, so less than a texel misses curved surfaces.
+  - MoonRay ignored a volume shader's emission on an OpenVDB file without an emission grid, for the camera
+    (`VdbVolume.cc`) and as a light (`GeometryManager.cc`). Its marching also gave dense grids too much emission, 1.3 times
+    for an optical depth of 0.8 per step (`emittingLength()` in `PathIntegratorVolume.cc`). Emission can't
+    follow a scalar grid: MoonRay wants an RGB one.
+    Cycles pads a volume by a few voxels, where uniform emission shows and density doesn't: compare inside it.
+  - Without any light the delegate adds a white dome (`setDefaultLight`), unless `moonray:noDefaultLight` is set: the
+    Blender extension always sends it, as such a scene is black in Cycles.
+  - Objects that are only referenced by the add-on's properties and disabled in renders aren't updated with Persistent Data.
 - **Blender 5.3 (2026-11-29).**
   - Multilayer EXRs are multi-part (one part per pass); OIIO `ImageBuf(path)` reads only part 0.
   - Vector Transform has a hidden `LightIndex` as `inputs[0]`: link sockets by name.

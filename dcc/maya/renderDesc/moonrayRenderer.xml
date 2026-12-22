@@ -24,6 +24,9 @@
 	<sep desc="MoonRay flags:"/>
 	<attr n="samples" s="defaultRenderGlobals.moonray_pixel_samples" t="int" h="Square root of the samples per pixel"/>
 	<attr n="depth" s="defaultRenderGlobals.moonray_max_depth" t="int" h="Maximum ray depth"/>
+	<attr n="motionBlur" s="defaultRenderGlobals.moonray_motion_blur" t="boolean" h="Blur by the camera's Shutter Angle"/>
+	<attr n="depthAov" s="defaultRenderGlobals.moonray_aov_depth" t="boolean" h="Add the depth to the image (channel Z)"/>
+	<attr n="normalAov" s="defaultRenderGlobals.moonray_aov_normal" t="boolean" h="Add the normals to the image (channels N.X, N.Y, N.Z)"/>
 	<attr n="execMode" s="defaultRenderGlobals.moonray_exec_mode" t="int" h="0: auto, 1: vectorized, 2: scalar, 3: xpu (GPU)"/>
 	<attr n="threads" s="defaultRenderGlobals.moonray_threads" t="int" h="Render threads, 0 for all"/>
 </renderer>

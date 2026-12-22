@@ -10,8 +10,10 @@ settings, UsdImagingGL.Engine gives no pixels), so the delegate translates and m
 hdMoonray's own hd_usd2rdl. None of MoonRay's DLLs load into Maya.
 """
 
+import ctypes
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -38,8 +40,11 @@ VARIABLES = (
     ('max_presence_depth', 'Max Presence Depth', 16, 0),
     ('max_hair_depth', 'Max Hair Depth', 5, 0),
 )
-# camera.filmFit (MFnCamera::FilmFit: fill, horizontal, vertical, overscan) as CameraUtil window policies.
-FILM_FIT = ('Crop', 'MatchHorizontally', 'MatchVertically', 'Fit')
+SWITCHES = (
+    ('motion_blur', 'Motion Blur (camera Shutter Angle)'),
+    ('aov_depth', 'Depth in the Image (Z)'),
+    ('aov_normal', 'Normals in the Image (N, camera space)'),
+)
 
 
 class Cancelled(Exception):
@@ -62,6 +67,9 @@ def ensure_settings():
     if missing('threads'):
         cmds.addAttr(GLOBALS, longName='moonray_threads', niceName='Threads (0: all)', attributeType='long',
                      defaultValue=0, minValue=0)
+    for name, label in SWITCHES:
+        if missing(name):
+            cmds.addAttr(GLOBALS, longName='moonray_' + name, niceName=label, attributeType='bool')
 
 
 def _setting(name):
@@ -71,7 +79,7 @@ def _setting(name):
 def create_tab():
     ensure_settings()
     cmds.columnLayout(adjustableColumn=True)
-    for name in ('exec_mode', 'threads', *(v[0] for v in VARIABLES)):
+    for name in ('exec_mode', 'threads', *(s[0] for s in SWITCHES), *(v[0] for v in VARIABLES)):
         cmds.attrControlGrp(attribute=f'{GLOBALS}.moonray_{name}')
     cmds.text(label='Images are always written as OpenEXR.', align='left')
     cmds.setParent('..')
@@ -102,6 +110,7 @@ def _environment(paths):
         'MULTI_USD_VERSION': os.path.basename(usd).replace('USD_', ''),
         # hdMoonray reads the frame time from the UsdImagingDelegate, which scene indices replace.
         'USDIMAGINGGL_ENGINE_ENABLE_SCENE_INDEX': '0',
+        'HDMOONRAY_DISABLE_RENDER': '1',  # the delegate only writes RDL
         'RDL2_DSO_PATH': paths['rdl2_dso_path'],
         'MOONRAY_CLASS_PATH': paths['class_path'],
     })
@@ -145,32 +154,55 @@ def _layer_members(layer):
             for n in nodes]
 
 
-def _export(path, camera):
-    """Export the current frame and render layer, as it would render, with this camera."""
+def _shutter(camera):
+    """Half the time the camera's shutter is open, in frames, centered on the frame. 0 without motion blur."""
+    return cmds.camera(camera, query=True, shutterAngle=True) / 720 if _setting('motion_blur') else 0.0
+
+
+def _export(path, camera, aspect, paths, env):
+    """Export the current frame and render layer, as it would render, with this camera. Returns render settings."""
     cmds.loadPlugin('mayaUsdPlugin', quiet=True)
-    frame = cmds.currentTime(query=True)
+    frame, shutter = cmds.currentTime(query=True), _shutter(camera)
     options = {
         'file': path,
-        'frameRange': (frame, frame),
+        # MoonRay blurs along a line between the ends of the shutter. What can't blur, like visibility, is taken from
+        # the frame itself.
+        'frameRange': (frame - shutter, frame + shutter),
+        'frameStride': shutter or 1.0,
         'shadingMode': 'useRegistry',
-        # shortcut: standardSurface and openPBR are reduced to UsdPreviewSurface. MaterialX keeps them, but Maya's
-        # file textures then become MayaND_* nodes MoonRay doesn't have; switch when hdMoonray translates those.
+        # For shaders moonray_usd.py doesn't know.
         'convertMaterialsTo': ['UsdPreviewSurface'],
-        # MayaUSD's default is catmullClark, which would smooth every polygon mesh.
+        # MayaUSD's default is catmullClark, which would smooth every polygon mesh. moonray_usd.py picks them.
         'defaultMeshScheme': 'none',
         'defaultCameras': True,  # persp and friends are cameras to render too
         'renderLayerMode': 'currentLayer',
+        'exportComponentTags': False,  # one GeomSubset each
     }
     members = _layer_members(cmds.editRenderLayerGlobals(query=True, currentRenderLayer=True))
     if members is None:
         cmds.mayaUSDExport(**options)
-        return
-    selected = cmds.ls(selection=True, long=True)
-    try:
-        cmds.select([*members, camera], replace=True)
-        cmds.mayaUSDExport(selection=True, **options)
-    finally:
-        cmds.select(selected, replace=True) if selected else cmds.select(clear=True)
+    else:
+        selected = cmds.ls(selection=True, long=True)
+        try:
+            cmds.select([*members, camera], replace=True)
+            cmds.mayaUSDExport(selection=True, **options)
+        finally:
+            cmds.select(selected, replace=True) if selected else cmds.select(clear=True)
+    # Imported here: USD's Python comes with mayaUsdPlugin.
+    import moonray_usd
+    from pxr import Usd
+    stage = Usd.Stage.Open(path)
+    settings = moonray_usd.complete(stage, camera, aspect, shutter, paths['usd'] + '/bin/oiiotool.exe', env)
+    stage.Save()
+    return settings
+
+
+def _short(path):
+    """The 8.3 path of a folder whose name isn't ASCII (a user's name in %TEMP%): mayaUSDExport can't open others."""
+    buffer = ctypes.create_unicode_buffer(1024)
+    if not path.isascii() and ctypes.windll.kernel32.GetShortPathNameW(path, buffer, len(buffer)):
+        return buffer.value
+    return path
 
 
 def render_frame(camera, width, height, path, cancelled=lambda: False):
@@ -179,38 +211,42 @@ def render_frame(camera, width, height, path, cancelled=lambda: False):
     camera = _transform(camera)
     paths = _paths()
     env = _environment(paths)
-    # shortcut: no motion blur, and every frame starts new processes and translates the whole scene; export a frame
-    # range with samples and keep the translator alive when that time matters.
-    work = tempfile.mkdtemp(prefix='moonray_maya_')
+    # shortcut: every frame starts new processes and translates the whole scene; keep the translator alive when that
+    # time matters.
+    work = _short(tempfile.mkdtemp(prefix='moonray_maya_'))
     partial = path[:-len('.exr')] + '.partial.exr'
     try:
-        usd = os.path.join(work, 'scene.usdc').replace('\\', '/')
-        rdl = os.path.join(work, 'scene').replace('\\', '/')
-        _export(usd, camera)
+        # The processes run in this folder and get names only: MoonRay can't open every path with non-ASCII characters.
+        settings = _export(os.path.join(work, 'scene.usdc').replace('\\', '/'), camera, width / height, paths, env)
+        settings.update({'moonray:sceneVariable:' + v[0]: _setting(v[0]) for v in VARIABLES})
+        aovs = [name for name in ('depth', 'normal') if _setting('aov_' + name)]
         job = os.path.join(work, 'job.json')
         with open(job, 'w') as f:
             json.dump({
-                'usd': usd,
-                'rdl': rdl,
+                'usd': 'scene.usdc',
+                'rdl': 'scene',
                 # mayaUSDExport's prim path of the camera, whose shape it merges into the transform.
                 'camera': camera.replace('|', '/').replace(':', '_'),
                 'frame': cmds.currentTime(query=True),
                 'size': [width, height],
-                'window_policy': FILM_FIT[cmds.getAttr(camera + '.filmFit')],
-                'settings': {'moonray:sceneVariable:' + v[0]: _setting(v[0]) for v in VARIABLES},
+                'motion_blur': _shutter(camera) > 0,
+                'aovs': aovs,
+                'settings': settings,
             }, f)
         mayapy = os.path.join(os.environ['MAYA_LOCATION'], 'bin', 'mayapy.exe')
         translate = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'moonray_translate.py')
         _run([mayapy, translate, job], env, os.path.join(work, 'translate.log'), cancelled)
 
-        command = [paths['moonray'], '-in', rdl + '.rdla', rdl + '.rdlb', rdl + '_outputs.rdla', '-out', partial,
+        command = [paths['moonray'], '-in', 'scene.rdla', 'scene.rdlb', 'scene_outputs.rdla', '-out', 'image.exr',
                    '-exec_mode', EXEC_MODES[_setting('exec_mode')]]
         if _setting('threads'):
             command += ['-threads', str(_setting('threads'))]
-        os.makedirs(os.path.dirname(path), exist_ok=True)
         _run(command, env, os.path.join(work, 'moonray.log'), cancelled)
-        if not os.path.exists(partial):
+        image = os.path.join(work, 'aovs.exr' if aovs else 'image.exr')
+        if not os.path.exists(image):
             raise RuntimeError(f'MoonRay: no image written for {path}')
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        shutil.move(image, partial)
         os.replace(partial, path)  # an earlier image stays until its replacement is complete
     finally:
         if os.path.exists(partial):
@@ -230,10 +266,11 @@ def image_path(camera, temporary=False):
     path = cmds.renderSettings(genericFrameImageName=number, camera=camera,
                                layer=cmds.editRenderLayerGlobals(query=True, currentRenderLayer=True),
                                **{'fullPathTemp' if temporary else 'fullPath': True})[0]
-    root, extension = os.path.splitext(path)
-    # Maya's names can also end in the frame number, or have no extension (outFormatControl 1).
-    bare = cmds.getAttr(GLOBALS + '.outFormatControl') == 1 or extension[1:].isdigit()
-    return (path if bare else root) + '.exr'
+    if cmds.getAttr(GLOBALS + '.outFormatControl') == 1:  # no extension
+        return path + '.exr'
+    # Maya's names can also end in the frame number, its default: name.png.0001 becomes name.0001.exr.
+    root, extension, number = re.fullmatch(r'(.*?)(\.[^\W\d]\w*)?([._]?-?\d+)?', path).groups()
+    return root + (number or '') + '.exr' if extension else path + '.exr'
 
 
 # Batch: Render -r moonray, and Maya's Batch Render
@@ -256,8 +293,11 @@ def batch_render():
     size = cmds.getAttr('defaultResolution.width'), cmds.getAttr('defaultResolution.height')
     for frame in _frames():
         cmds.currentTime(frame)
-        for camera in cameras:
-            path = image_path(camera)
+        paths = [image_path(camera) for camera in cameras]
+        for camera, path in zip(cameras, paths):
+            if paths.count(path) > 1:  # no <Camera> in the name: a folder each, or they'd replace each other
+                folder, name = os.path.split(path)
+                path = f"{folder}/{camera.strip('|').replace('|', '_').replace(':', '_')}/{name}"
             if cmds.getAttr(GLOBALS + '.skipExistingFrames') and os.path.exists(path):
                 om.MGlobal.displayInfo(f'MoonRay: skipped, exists: {path}')
                 continue

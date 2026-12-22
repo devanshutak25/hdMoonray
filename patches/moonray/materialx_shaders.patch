@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 03:30:17 +0530
-Subject: [PATCH 1/6] Windows: junction include link and absolute ISPC header
+Subject: [PATCH 1/7] Windows: junction include link and absolute ISPC header
  dir
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -40,7 +40,7 @@ index 28cd8574c6aa80fe27b3bf61d800d87c92666f27..1f1b732866d303502034207a9d5a779c
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 05:52:36 +0530
-Subject: [PATCH 2/6] Windows build of the MaterialX shaders, and variant fixes
+Subject: [PATCH 2/7] Windows build of the MaterialX shaders, and variant fixes
 
 - Skip mod/ (needs scene_rdl2's Python bindings), the unused Boost.Python and
   MaterialX lookups, and the RATS-based tests on Windows.
@@ -804,7 +804,7 @@ index f00e87558f028cafc3a2d31f66b5ca488d25dae5..13fab5a0d32d23b93f2df465e8ea8ab2
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 06:16:15 +0530
-Subject: [PATCH 3/6] ND_texcoord_vector2: return the raw texture coordinate
+Subject: [PATCH 3/7] ND_texcoord_vector2: return the raw texture coordinate
 
 It returned (u, -v). With the image nodes' OIIO flip (t = 1 - v) that sampled
 images at 1 + v, i.e. upside down under periodic wrap and outside the image
@@ -847,7 +847,7 @@ index 9325574bcbefb9df0a14b71ff96385c4607d40bd..eb130c7458e691b10fa24e05f74efc62
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 06:29:59 +0530
-Subject: [PATCH 4/6] heighttonormal stub: return a neutral encoded tangent
+Subject: [PATCH 4/7] heighttonormal stub: return a neutral encoded tangent
  normal
 
 The stub (MoonRay maps can't convolve) returned the render-space N, which
@@ -892,7 +892,7 @@ index f53d0b86a6d9df737b8285ef6e80ac23d1564e6a..ad108dba43e3ff1f01cc8e9c4050a6bb
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 18:28:21 +0530
-Subject: [PATCH 5/6] modulo: floored, and exact in ISPC
+Subject: [PATCH 5/7] modulo: floored, and exact in ISPC
 
 MaterialX modulo is floored (x - y floor(x/y)); the C++ used fmod. ISPC's fast
 division can land just below an integer quotient, so 2 mod 2 returned 2 in
@@ -944,7 +944,7 @@ index f88a2c9c4b01a7a98919e2bf3d70d20ad9a4e807..3fcb2e6795d61fcd41152a8d7ac2b036
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 29 Nov 2026 22:20:13 +0530
-Subject: [PATCH 6/6] ND_bump_vector3: real bump from the bound height
+Subject: [PATCH 6/7] ND_bump_vector3: real bump from the bound height
 
 Re-evaluates the height at shading states offset by the pixel footprint (scalar
 and ISPC) and applies Cycles' surface-gradient formula. scale defaults to 1 (spec);
@@ -1159,3 +1159,128 @@ index 1398be193327b2bec5d8f84c69a49e2e128292a7..0754dd8461a7f5d782e4c2f239c2123a
              "flags" : "FLAGS_BINDABLE",
              "label" : "Scale",
              "name" : "scale",
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Wed, 23 Dec 2026 01:16:54 +0530
+Subject: [PATCH 7/7] Normal maps on mirrored texture coordinates; bump driven
+ by UVs
+
+The default bitangent of ND_normalmap_* and ND_hextilednormalmap follows the
+texture coordinates. ND_texcoord_vector2 returns the state's st for index 0,
+which has the offsets of a bump node.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../texcoord/ND_texcoord_vector2/ND_texcoord_vector2.cc       | 4 +++-
+ .../texcoord/ND_texcoord_vector2/ND_texcoord_vector2.ispc     | 4 +++-
+ .../math/normalmap/ND_normalmap_float/ND_normalmap_float.cc   | 1 +
+ .../math/normalmap/ND_normalmap_float/ND_normalmap_float.ispc | 1 +
+ .../normalmap/ND_normalmap_vector2/ND_normalmap_vector2.cc    | 1 +
+ .../normalmap/ND_normalmap_vector2/ND_normalmap_vector2.ispc  | 1 +
+ .../texture/hextilednormalmap/ND_hextilednormalmap_vector3.cc | 1 +
+ .../hextilednormalmap/ND_hextilednormalmap_vector3.ispc       | 1 +
+ 8 files changed, 12 insertions(+), 2 deletions(-)
+
+diff --git a/dso/map/geometric/texcoord/ND_texcoord_vector2/ND_texcoord_vector2.cc b/dso/map/geometric/texcoord/ND_texcoord_vector2/ND_texcoord_vector2.cc
+index 6bfed0506170282e3577c0b47983e737e5aa274b..e4e132aaae8210bcd323798be54d43dd3a113d06 100644
+--- a/dso/map/geometric/texcoord/ND_texcoord_vector2/ND_texcoord_vector2.cc
++++ b/dso/map/geometric/texcoord/ND_texcoord_vector2/ND_texcoord_vector2.cc
+@@ -73,7 +73,9 @@ ND_texcoord_vector2::sample(const Map* self, moonray::shading::TLState *tls,
+ 
+         // Check for "st" attribute first
+         if (state.isProvided(stKey)) {
+-            outValue = state.getAttribute(moonray::shading::TypedAttributeKey<Vec2f>(stKey));
++            // The state's own coordinate has the value of "st", and the offsets of a bump node.
++            outValue = me->mIspc.mIndex == 0 ? state.getSt() :
++                       state.getAttribute(moonray::shading::TypedAttributeKey<Vec2f>(stKey));
+         }
+         // If "st" not available, check for "uv" attribute
+         else if (state.isProvided(uvKey)) {
+diff --git a/dso/map/geometric/texcoord/ND_texcoord_vector2/ND_texcoord_vector2.ispc b/dso/map/geometric/texcoord/ND_texcoord_vector2/ND_texcoord_vector2.ispc
+index eb130c7458e691b10fa24e05f74efc6281d67bc4..c5883049ca4a1cb4c37b0e9f899c96844fa6ff80 100644
+--- a/dso/map/geometric/texcoord/ND_texcoord_vector2/ND_texcoord_vector2.ispc
++++ b/dso/map/geometric/texcoord/ND_texcoord_vector2/ND_texcoord_vector2.ispc
+@@ -33,7 +33,9 @@ sample(const uniform Map *            uniform  map,
+ 
+         // Check for "st" attribute first
+         if (isProvided(state, stKey)) {
+-            outValue = getVec2fAttribute(tls, state, stKey);
++            // The state's own coordinate has the value of "st", and the offsets of a bump node.
++            if (me->mIndex == 0) outValue = state.mSt;
++            else outValue = getVec2fAttribute(tls, state, stKey);
+         }
+         // If "st" not available, check for "uv" attribute
+         else if (isProvided(state, uvKey)) {
+diff --git a/dso/map/math/normalmap/ND_normalmap_float/ND_normalmap_float.cc b/dso/map/math/normalmap/ND_normalmap_float/ND_normalmap_float.cc
+index 457c1815c6c68071946a5b6ad02852b97c85a5e6..87dbf85073d3380c990734ce6b27e6fa22d9b483 100644
+--- a/dso/map/math/normalmap/ND_normalmap_float/ND_normalmap_float.cc
++++ b/dso/map/math/normalmap/ND_normalmap_float/ND_normalmap_float.cc
+@@ -78,6 +78,7 @@ ND_normalmap_float::sample(const Map* self, moonray::shading::TLState *tls,
+     Vec3f B;
+     if (me->mIspc.mBitangentUseDefault) {
+         B = normalize(cross(T, N));
++        if (dot(B, state.getdPdt()) > 0.f) B = -B; // mirrored texture coordinates
+     } else {
+         B = evalVec3f(me, bitangentAttr, tls, state);
+     }
+diff --git a/dso/map/math/normalmap/ND_normalmap_float/ND_normalmap_float.ispc b/dso/map/math/normalmap/ND_normalmap_float/ND_normalmap_float.ispc
+index c1c3eaf6b3f1e69dc1a5c6c3c9716536e2ff47cc..78855205671b9386e2f02e9e5571ad3d5ff0db25 100644
+--- a/dso/map/math/normalmap/ND_normalmap_float/ND_normalmap_float.ispc
++++ b/dso/map/math/normalmap/ND_normalmap_float/ND_normalmap_float.ispc
+@@ -51,6 +51,7 @@ sample(const uniform Map *            uniform  map,
+     varying Vec3f B;
+     if (me->mBitangentUseDefault) {
+         B = normalize(cross(T, N));
++        if (dot(B, getdPdt(state)) > 0.f) B = neg(B); // mirrored texture coordinates
+     } else {
+         B = evalBitangentAttr(map, tls, state);
+     }
+diff --git a/dso/map/math/normalmap/ND_normalmap_vector2/ND_normalmap_vector2.cc b/dso/map/math/normalmap/ND_normalmap_vector2/ND_normalmap_vector2.cc
+index 1813e3d77154a4e4379978975ee21e13db6d243c..cdde77ee8bf85f63afeefe5500e2e3d1b94772ec 100644
+--- a/dso/map/math/normalmap/ND_normalmap_vector2/ND_normalmap_vector2.cc
++++ b/dso/map/math/normalmap/ND_normalmap_vector2/ND_normalmap_vector2.cc
+@@ -78,6 +78,7 @@ ND_normalmap_vector2::sample(const Map* self,
+     Vec3f B;
+     if (me->mIspc.mBitangentUseDefault) {
+         B = normalize(cross(T, N));
++        if (dot(B, state.getdPdt()) > 0.f) B = -B; // mirrored texture coordinates
+     } else {
+         B = evalVec3f(me, bitangentAttr, tls, state);
+     }
+diff --git a/dso/map/math/normalmap/ND_normalmap_vector2/ND_normalmap_vector2.ispc b/dso/map/math/normalmap/ND_normalmap_vector2/ND_normalmap_vector2.ispc
+index a000652ca7bf184232959279414dd0af86fa6e37..3a43e4983e45b30bebd630151f190aefc5b1f730 100644
+--- a/dso/map/math/normalmap/ND_normalmap_vector2/ND_normalmap_vector2.ispc
++++ b/dso/map/math/normalmap/ND_normalmap_vector2/ND_normalmap_vector2.ispc
+@@ -51,6 +51,7 @@ sample(const uniform Map *            uniform  map,
+     varying Vec3f B;
+     if (me->mBitangentUseDefault) {
+         B = normalize(cross(T, N));
++        if (dot(B, getdPdt(state)) > 0.f) B = neg(B); // mirrored texture coordinates
+     } else {
+         B = evalBitangentAttr(map, tls, state);
+     }
+diff --git a/dso/map/texture/hextilednormalmap/ND_hextilednormalmap_vector3.cc b/dso/map/texture/hextilednormalmap/ND_hextilednormalmap_vector3.cc
+index cf777a1aa0069e8ca10c817ea0a44a0f41c548ff..7c2bf159daaba898108a28af4861df4015377950 100644
+--- a/dso/map/texture/hextilednormalmap/ND_hextilednormalmap_vector3.cc
++++ b/dso/map/texture/hextilednormalmap/ND_hextilednormalmap_vector3.cc
+@@ -176,6 +176,7 @@ ND_hextilednormalmap_vector3::sample(const Map* self,
+     Vec3f B;
+     if (me->mIspc.mBitangentUseDefault) {
+         B = normalize(cross(T, N));
++        if (dot(B, state.getdPdt()) > 0.f) B = -B; // mirrored texture coordinates
+     } else {
+         B = evalVec3f(me, bitangentAttr, tls, state);
+     }
+diff --git a/dso/map/texture/hextilednormalmap/ND_hextilednormalmap_vector3.ispc b/dso/map/texture/hextilednormalmap/ND_hextilednormalmap_vector3.ispc
+index ca5a21737ee8123289a9918e06869de72553ad42..008499bb173f1c749ff0292e7abcb2d327b4540a 100644
+--- a/dso/map/texture/hextilednormalmap/ND_hextilednormalmap_vector3.ispc
++++ b/dso/map/texture/hextilednormalmap/ND_hextilednormalmap_vector3.ispc
+@@ -96,6 +96,7 @@ sample(const uniform Map*            uniform map,
+     varying Vec3f B;
+     if (me->mBitangentUseDefault) {
+         B = normalize(cross(T, N));
++        if (dot(B, getdPdt(state)) > 0.f) B = neg(B); // mirrored texture coordinates
+     } else {
+         B = evalVec3f(map, tls, state, bitangentAttr);
+     }

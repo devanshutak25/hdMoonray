@@ -5,6 +5,7 @@
 # leave a copy; merged shares must be less noisy than each. Writes <out_dir>/partial_*.exr and checkpoints.
 import math
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -16,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import harness  # noqa: E402
 
 out_dir, *extra = harness.start_in_dir()
+import moonray_hydra  # noqa: E402
 from moonray_hydra import partial  # noqa: E402
 
 scene = bpy.context.scene
@@ -95,6 +97,29 @@ scene.frame_set(1)
 finished = render('finished_a')
 check(error(finished, render('finished_b')) < 1e-4, 'resuming a finished frame changes it')
 
+# Many short steps: a resumed frame must not end before it has all its samples, also where tiles stick out of the image.
+get_render_settings = moonray_hydra.MoonRayHydraRenderEngine.get_render_settings
+moonray_hydra.MoonRayHydraRenderEngine.get_render_settings = lambda self, kind: get_render_settings(self, kind) | {
+    'moonray:sceneVariable:checkpoint_mode': 1, 'moonray:sceneVariable:checkpoint_quality_steps': 2}
+s.use_resume = False
+render('steps_part', 8)
+s.use_resume = True
+render('steps')
+check(samples_in(files[1]) == 16 * 16 * 64, f'a frame resumed in short steps ended at {samples_in(files[1]) / 64}')
+moonray_hydra.MoonRayHydraRenderEngine.get_render_settings = lambda self, kind: get_render_settings(self, kind) | {
+    'moonray:sceneVariable:checkpoint_mode': 0}
+
+# Another program has the file open while the frame ends, then lets go.
+s.use_resume = False
+render('locked_part', 8)
+s.use_resume = True
+reader = subprocess.Popen(['powershell', '-NoProfile', '-Command', f"$f = [IO.File]::Open('{files[1]}', 'Open', 'Read', "
+                           "'Read'); 'open'; Start-Sleep 4; $f.Close()"], stdout=subprocess.PIPE, text=True)
+reader.stdout.readline()
+render('locked')
+reader.wait()
+check(samples_in(files[1]) == 16 * 16 * 64, 'the last checkpoint was lost while another program read the file')
+
 # The resumed part alone: an image with the first part blackened in the checkpoint must come out darker.
 s.use_resume = False
 render('part', 8)
@@ -166,7 +191,8 @@ for mode in ('uniform', 'adaptive'):
     check(bpy.ops.moonray.merge_shares(directory=str(out_dir), files=files_arg) == {'FINISHED'}, 'the operator failed')
     merged = {k.split('.', 1)[1]: v for k, v in
               harness.read_exr(out_dir / f'partial_{mode}_share1_merged.exr')[0].items()}
-    compare(f'{mode}_merged', merged, reference, limit)
+    # None of the merged samples are the reference's: expect 1.41 times its noise. noisy is at 1.73, a share at 2.24.
+    compare(f'{mode}_merged', merged, reference, limit / 0.75)
     check(np.allclose(merged['Samples.X'], sum(i['Samples.X'] for i in shares)), f'{mode}: samples do not add up')
     each = np.mean([error(i, reference) for i in shares])
     check(error(merged, reference) < 0.75 * each, f'{mode}: merged {error(merged, reference)}, a share {each}')

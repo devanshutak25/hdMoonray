@@ -55,12 +55,17 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
         self._updated = None  # viewport: original IDs whose geometry settings are out of date
         self._motion = None  # an objects.Motion: final renders with motion blur
         self._crypto_meta = {}
+        self._checkpoint_path = None  # of the render in progress
         self._share = None  # metadata of one machine's share of a frame
 
     # Blender calls get_render_settings() from these, after syncing the depsgraph; material networks need it.
     def update(self, data, depsgraph):
         self._depsgraph, self._context, self._updated, self._motion = depsgraph, None, None, None
         if not (self.is_preview or bake.active()):
+            if self.engine_ptr and objects.shutter(depsgraph.scene_eval):
+                # Persistent Data: sampling moves the depsgraph, which then forgets what was edited since the last render.
+                import _bpy_hydra
+                _bpy_hydra.engine_update(self.engine_ptr, depsgraph, None)
             self._motion = objects.sample_motion(self, depsgraph)
         super().update(data, depsgraph)
 
@@ -97,6 +102,7 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
         scene = depsgraph.scene_eval
         s, final = scene.moonray, not self.is_preview and not bake.active()
         split = final and s.use_split
+        self._checkpoint_path = None
         self._share = f'{s.split_machine}/{s.split_machines}' if split else None
         variables = {'num_machines': s.split_machines if split else -1,
                      'machine_id': s.split_machine - 1 if split else -1,
@@ -131,6 +137,7 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
             self.report({'WARNING'}, f"Rendering from the start, can't go on from {path}: {problem}. "
                                      "It is kept with the ending .bak")
         # A resumed render has no deep data of the samples before.
+        self._checkpoint_path = path
         return {'checkpointFile': path, 'resumeRender': resume, 'deepOutput': None}
 
     def _scene_overrides(self, engine_type, scene):
@@ -153,7 +160,8 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
                   'reloadTextures': panels.texture_reloads,
                   'deepOutput': _frame_path(s.deep_path, frame) if files and s.use_deep else None,
                   # Alpha 1 where the camera sees the world, as Cycles does (MoonRay leaves it 0 where it sees lights).
-                  'opaqueBackground': not scene.render.film_transparent}
+                  'opaqueBackground': not scene.render.film_transparent,
+                  'noDefaultLight': True}  # a scene without lights and world is black
         if files and s.use_rdla:
             render['rdlOutput'] = _frame_path(s.rdla_path, frame)
         return {'variable': variables, 'render': render}
@@ -164,6 +172,9 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
         finally:
             if self._motion:  # the depsgraph is at shutter open
                 objects.frame_set(self, self._motion.frame)
+        if self._checkpoint_path and os.path.exists(self._checkpoint_path + partial.PART):
+            self.report({'ERROR'}, f"The last checkpoint is incomplete or couldn't replace {self._checkpoint_path}, "
+                                   f"which another program may have open: it is {partial.PART} next to it")
         # The compositor's Cryptomatte node finds layers and names through these.
         stamp = {**self._crypto_meta, **({partial.SHARE: self._share} if self._share else {})}
         if stamp:

@@ -341,6 +341,11 @@ def _object_params(ob):
                       mesh_resolution=s.subdivision_resolution, adaptive_error=s.adaptive_error)
     if ob.type == 'CURVES' or ob.particle_systems:
         params.update(curves_subtype=int(s.curve_shape), tessellation_rate=s.curve_tessellation)
+    if ob.type == 'VOLUME':
+        path = _vdb_file(ob.data)
+        if path:  # hdMoonray only knows a grid named density
+            grid = next((export.density_grid(slot.material) for slot in ob.material_slots if slot.material), 'density')
+            params.update(model=path, density_grid=grid)
     return params
 
 
@@ -411,6 +416,9 @@ def _vdb_file(volume):
 def _filter(ob, f, depsgraph):
     """A light filter's JSON, or None if it isn't complete."""
     target = f.target.evaluated_get(depsgraph) if f.target else ob
+    if f.target and target.hide_render and depsgraph.scene_eval.render.use_persistent_data:
+        _warn_once(f"light '{ob.name}', filter '{f.name}': with Persistent Data Blender doesn't move '{target.name}', "
+                   "which is disabled in renders, so the filter can stay where it was")
     if f.type == 'INTENSITY':
         return {'type': 'IntensityLightFilter',
                 'params': {'intensity': f.intensity, 'exposure': f.exposure, 'color': list(f.color),
@@ -496,7 +504,11 @@ def _light_params(ob):
         params.update(sidedness='2-sided' if s.two_sided else 'regular')
         if light.shape in ('SQUARE', 'RECTANGLE'):
             params['spread'] = light.spread / math.pi
-    if light.type != 'SUN':
+    if light.type == 'SUN':  # Blender's export sends a quarter of the strength and half the angle
+        params['angular_extent'] = math.degrees(light.angle)
+        # MoonRay normalizes to the irradiance pi. hdMoonray always normalizes a sun without a size.
+        params['intensity'] = light.energy / math.pi if light.normalize or not light.angle else light.energy
+    else:
         texture = s.texture and images.texture(s.texture, lambda m: _warn_once(f"light '{ob.name}': {m}"))
         params['texture'] = texture or {'asset': ''}
         if s.clear_radius or s.clear_radius_falloff:
@@ -665,6 +677,18 @@ def _point_vectors(data, name, count):
     return _get(attr.data, 'vector', np.float32, 3)
 
 
+def _velocity_unit(ob, velocity, fps):
+    """What makes units per second of an object's velocities: 1, but for Mantaflow's liquids. Blender 5.3 ignores Time
+    Scale there and is only right at 25 frames per second, in Cycles too (measured: tests/blender_velocity.py)."""
+    domain = next((m.domain_settings for m in ob.modifiers if m.type == 'FLUID' and m.fluid_type == 'DOMAIN'), None)
+    if domain is None:
+        return 1.0
+    if not velocity.any():
+        print(f"MoonRay: '{ob.name}' has no velocities in its cache, so no blur: bake the mesh again with Speed "
+              "Vectors on and the cache's Format set to Uni Cache (Blender 5.3 doesn't write them to OpenVDB)")
+    return 25.0 / fps * domain.time_scale
+
+
 def _path(ob, data, points, motion):
     """An object's points at shutter open, half way (None: on the straight line) and at close, all in its space at
     shutter open. points: the depsgraph's. The motion comes from one source, the velocities or the other samples."""
@@ -673,14 +697,15 @@ def _path(ob, data, points, motion):
     middle = None
     velocity = _point_vectors(data, 'velocity', len(points)) if s.velocity_blur else None
     if velocity is not None:
-        # Seconds since the moment the points are from. Cycles takes the attribute as units per second too.
+        # Seconds since the moment the points are from. Alembic caches and Cycles have units per second too.
         frame = motion.frame + motion.interval[0]
         begin = (frame - math.floor(frame)) / motion.fps if s.velocity_whole_frames else 0.0
         length = (motion.interval[1] - motion.interval[0]) / motion.fps
         acceleration = _point_vectors(data, 'acceleration', len(points))
         # The scale is one of time, so that Frames Per Second makes seconds of frames for both attributes.
+        scale = s.velocity_scale * _velocity_unit(ob, velocity, motion.fps)
         start, middle, end = velocity_path(points, velocity, acceleration, [
-            t * s.velocity_scale for t in (begin, begin + length / 2, begin + length)])
+            t * scale for t in (begin, begin + length / 2, begin + length)])
         if begin == 0:
             start = points
         if acceleration is None and curve is None:
@@ -908,8 +933,9 @@ class MoonRayObjectSettings(bpy.types.PropertyGroup):
     velocity_blur: P.BoolProperty(
         name="Velocity Blur",
         description="Blur by the points' \"velocity\" attribute, in units per second, instead of comparing two frames: "
-                    "for fluids and caches whose topology changes. An \"acceleration\" attribute, if there is one, "
-                    "curves the path")
+                    "for fluids and caches whose topology changes. Liquids need Speed Vectors and the Uni Cache "
+                    "format, Alembic caches exported velocities. An \"acceleration\" attribute, if there is one, curves the "
+                    "path")
     velocity_scale: P.FloatProperty(
         name="Velocity Scale", default=1.0, soft_min=0.0, soft_max=10.0,
         description="Multiplies the velocity; the frame rate if the attribute is in units per frame")
@@ -962,7 +988,8 @@ class MoonRayLightFilter(bpy.types.PropertyGroup):
     enabled: P.BoolProperty(name="Enabled", default=True)
     type: P.EnumProperty(name="Type", default='GOBO', items=FILTER_TYPES, update=_filter_type_changed)
     target: P.PointerProperty(type=bpy.types.Object, name="Object",
-                              description="Object that places the filter; without one the light does")
+                              description="Object that places the filter; without one the light does. If it moves, "
+                                          "leave it enabled in renders (or turn Persistent Data off)")
     image: P.PointerProperty(type=bpy.types.Image, name="Image")
     angle: P.FloatProperty(name="Angle", default=math.radians(45), min=0.02, max=3.1, subtype='ANGLE',
                            description="Field of view of the projection (spot lights use their cone)")

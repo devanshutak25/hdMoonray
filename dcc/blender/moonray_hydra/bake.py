@@ -66,8 +66,18 @@ def bake_overrides(depsgraph):
     if _job is None:
         return {}
     ob = next(i for i in depsgraph.ids if isinstance(i, bpy.types.Object) and i.original == _job.object)
-    out = {'camera': {'class': 'BakeCamera', 'bakeGeometry': host.address(ob, _job.index)},
+    # Rays start this far above the surface: a texel, as MoonRay interpolates the positions between texels, which cuts
+    # through curved surfaces. Its own default grows with the distance from the camera, past objects nearby.
+    # shortcut: the texel of a UV map that fills the image; use the UVs' area if objects close together matter.
+    r = depsgraph.scene_eval.render
+    camera = depsgraph.scene.camera.evaluated_get(depsgraph)
+    bias = max(1.5 * max(ob.dimensions) / min(r.resolution_x, r.resolution_y),
+               1e-5 * (ob.matrix_world.translation - camera.matrix_world.translation).length)
+    out = {'camera': {'class': 'BakeCamera', 'bakeGeometry': host.address(ob, _job.index), 'bias': bias,
+                      'use_relative_bias': False},
            'render': {'opaqueBackground': False}}
+    if _job.type != 'COMBINED':
+        out['render']['world:volume'] = None  # it would dim the light, and what rays see
     if _job.type == 'AO':
         # MoonRay's maps can't trace rays (ND_ambientocclusion is a stub that gives 1), so this is the direct light of
         # a white world, the only light, on white diffuse surfaces.
@@ -77,11 +87,9 @@ def bake_overrides(depsgraph):
                                          'max_shadow_distance': _job.distance}}
         out.update(light=lights, material=_materials(depsgraph, lambda surface: True),
                    variable={'enable_shadowing': True})
-        out['render']['world:volume'] = None  # it would dim the light
     elif _job.type in NORMALS:
         out['material'] = _materials(depsgraph, _is_emission)  # nothing scatters light there: no normal
         # MoonRay's normals are in the render camera's space.
-        camera = depsgraph.scene.camera.evaluated_get(depsgraph)
         _job.camera = np.array(camera.matrix_world.normalized().to_3x3())
         if _job.type == 'NORMAL_TANGENT':
             _job.world = np.array(ob.matrix_world.to_3x3())
@@ -91,18 +99,35 @@ def bake_overrides(depsgraph):
 
 # --- tangent space -------------------------------------------------------------------------------------------
 
+def _triangulate(mesh):
+    """Turns the polygons into the triangles Blender renders, with the UVs and normals they had."""
+    tris, layer = mesh.loop_triangles, mesh.uv_layers.active
+    corners, faces = objects._get(tris, 'loops', np.int32, 3).ravel(), objects._get(tris, 'polygon_index', np.int32)
+    co = objects._get(mesh.vertices, 'co', np.float32, 3).ravel()
+    verts = objects._get(mesh.loops, 'vertex_index', np.int32)[corners]
+    slots = objects._get(mesh.polygons, 'material_index', np.int32)[faces]
+    normals = objects._get(mesh.corner_normals, 'vector', np.float32, 3)[corners]
+    name, uvs = layer.name, objects._get(layer.uv, 'vector', np.float32, 2)[corners]
+    mesh.clear_geometry()
+    mesh.vertices.add(len(co) // 3)
+    mesh.vertices.foreach_set('co', co)
+    mesh.loops.add(len(corners))
+    mesh.loops.foreach_set('vertex_index', verts)
+    mesh.polygons.add(len(faces))
+    mesh.polygons.foreach_set('loop_start', np.arange(0, len(corners), 3, np.int32))
+    mesh.polygons.foreach_set('material_index', slots)
+    mesh.uv_layers.new(name=name).uv.foreach_set('vector', uvs.ravel())
+    mesh.attributes.new('custom_normal', 'FLOAT_VECTOR', 'CORNER').data.foreach_set('vector', normals.ravel())
+    mesh.update()
+
+
 def _corner_frames(ob, index):
     """(UVs, frames) of the corners of a submesh's triangles, in object space: (triangles, 3, 2) and (triangles, 3, 7),
     a frame being normal, tangent and the bitangent's sign."""
     mesh = ob.to_mesh()
     try:
         if objects._get(mesh.polygons, 'loop_total', np.int32).max() > 4:  # calc_tangents refuses them
-            import bmesh
-            bm = bmesh.new()
-            bm.from_mesh(mesh)
-            bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
-            bm.to_mesh(mesh)
-            bm.free()
+            _triangulate(mesh)
         uvs = mesh.uv_layers.active  # the one Blender's Hydra export gives MoonRay
         mesh.calc_tangents(uvmap=uvs.name)
         frames = np.concatenate([objects._get(mesh.corner_normals, 'vector', np.float32, 3),
@@ -122,17 +147,33 @@ def rasterize(uvs, values, width, height):
     high = np.minimum(np.floor(p.max(axis=1) + 1e-6), (width - 1, height - 1)).astype(int)
     e1, e2 = p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]
     area = e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]
-    # shortcut: a Python loop over the triangles that hold a texel; batch the small ones if millions are too slow.
-    for i in np.flatnonzero((low <= high).all(axis=1) & (area != 0)):
-        (x0, y0), (x1, y1) = low[i], high[i]
-        x, y = np.arange(x0, x1 + 1) - p[i, 0, 0], np.arange(y0, y1 + 1)[:, None] - p[i, 0, 1]
+    size = high - low + 1
+    texels = size[:, 0] * size[:, 1]
+    valid, large = (size > 0).all(axis=1) & (area != 0), texels > 256
+
+    def weights(i, x, y):
+        x, y = x - p[i, 0, 0], y - p[i, 0, 1]
         b = (x * e2[i, 1] - y * e2[i, 0]) / area[i]
         c = (y * e1[i, 0] - x * e1[i, 1]) / area[i]
-        a = 1 - b - c
-        inside = (a >= -1e-6) & (b >= -1e-6) & (c >= -1e-6)
-        box = slice(y0, y1 + 1), slice(x0, x1 + 1)
-        image[box][inside] = np.stack([a[inside], b[inside], c[inside]], axis=1) @ values[i]
+        return np.stack([1 - b - c, b, c], axis=-1)
+
+    for i in np.flatnonzero(valid & large):
+        (x0, y0), (x1, y1) = low[i], high[i]
+        w = weights(i, np.arange(x0, x1 + 1), np.arange(y0, y1 + 1)[:, None])
+        inside, box = (w >= -1e-6).all(axis=-1), (slice(y0, y1 + 1), slice(x0, x1 + 1))
+        image[box][inside] = w[inside] @ values[i]
         covered[box] |= inside
+    small = np.flatnonzero(valid & ~large)
+    for start in range(0, len(small), 8192):  # many bounding boxes at once: a loop takes a minute per million
+        ids = small[start:start + 8192]
+        i, count = np.repeat(ids, texels[ids]), texels[ids]
+        k = np.arange(len(i)) - np.repeat(np.cumsum(count) - count, count)  # counts each box's texels
+        x, y = low[i, 0] + k % size[i, 0], low[i, 1] + k // size[i, 0]
+        w = weights(i, x, y)
+        inside = (w >= -1e-6).all(axis=-1)
+        x, y = x[inside], y[inside]
+        image[y, x] = np.einsum('tk,tkv->tv', w[inside], values[i[inside]])
+        covered[y, x] = True
     return image, covered
 
 
@@ -190,6 +231,8 @@ def grow(rgb, filled, pixels):
 def _read_pass(path, name, channels):
     """One pass of a multilayer EXR as a bottom-up array, one layer per channel."""
     import OpenImageIO as oiio
+    if not Path(path).is_file():
+        raise RuntimeError("the render was cancelled")
     found = {}
     for part in range(oiio.ImageBuf(path).nsubimages):  # Blender writes one part per pass
         buf = oiio.ImageBuf(path, part, 0)
@@ -253,7 +296,7 @@ class MOONRAY_OT_bake(bpy.types.Operator):
             (r, 'resolution_x'), (r, 'resolution_y'), (r, 'resolution_percentage'), (r, 'use_border'), (r, 'filepath'),
             (r, 'use_compositing'), (r, 'use_sequencer'), (layer, 'use_pass_combined'),
             (layer, 'moonray_use_filters'), (scene, 'world'))]
-        media, file_format = settings.media_type, settings.file_format
+        media, file_format, depth = settings.media_type, settings.file_format, settings.color_depth
         aovs, world = len(layer.moonray_aovs), None
         results = {}  # image -> [colours, filled texels]
         try:
@@ -262,6 +305,7 @@ class MOONRAY_OT_bake(bpy.types.Operator):
                 r.resolution_percentage, r.use_border = 100, False
                 r.use_compositing = r.use_sequencer = False
                 settings.media_type = 'MULTI_LAYER_IMAGE'
+                settings.color_depth = '32'  # half floats are 0.25 apart at 300 m
                 layer.use_pass_combined = True
                 layer.moonray_use_filters = False  # they work on the image, and the bake camera has no lens to read
                 if aov:
@@ -293,7 +337,7 @@ class MOONRAY_OT_bake(bpy.types.Operator):
         finally:
             _job = None
             settings.media_type = media
-            settings.file_format = file_format
+            settings.file_format, settings.color_depth = file_format, depth
             for o, k, v in saved:
                 setattr(o, k, v)
             while len(layer.moonray_aovs) > aovs:
