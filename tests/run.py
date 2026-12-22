@@ -23,6 +23,9 @@ from typing import NamedTuple
 from package_check import BLENDER, HERE, HUSK, MAYAPY, ROOT
 from runtime_layout import maya_module
 
+sys.path.insert(0, str(ROOT / 'dcc/maya/scripts'))
+from moonray_job import Job
+
 BUILD = ROOT / 'build/tests'
 BLENDER, HUSK, MAYAPY = Path(BLENDER), Path(HUSK), Path(MAYAPY)
 HOUDINI = {'husk_checks', 'husk_delegate', 'hydra_edits', 'solaris_render'}
@@ -32,6 +35,7 @@ PACKAGES = {'package_blender', 'package_houdini', 'package_maya'}  # package_che
 WINDOW = {'blender_ui', 'blender_viewport_gui'}  # open a Blender window
 BY_EYE = {'blender_bump', 'blender_cameras', 'blender_cornell', 'blender_lights', 'blender_material_gallery',
           'blender_materials', 'blender_showcase', 'blender_world'}  # write images for a person to judge
+TIMEOUT = 3600  # seconds for a script: only a hang takes that long
 SLOW = ('blender_node_sweep', 'blender_translator_gaps', 'blender_spaces')  # started first, not left to run alone
 ON_REQUEST = (f"Only when named: by eye {', '.join(sorted(BY_EYE))}; opens a window {', '.join(sorted(WINDOW))}; "
               f"needs the zips in build/dist {', '.join(sorted(PACKAGES))}")
@@ -230,8 +234,19 @@ def run(name, folders, out, threads, record):
     env.update({k: str(v) for k, v in extra.items()})
     start, log = time.time(), out / 'log.txt'
     with open(log, 'wb') as f:
-        code = subprocess.run([str(c) for c in args], cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=f,
-                              stderr=subprocess.STDOUT).returncode
+        process = subprocess.Popen([str(c) for c in args], cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=f,
+                                   stderr=subprocess.STDOUT)
+        job = Job()
+        job.add(process)
+        try:
+            code = process.wait(TIMEOUT)
+        except BaseException as e:  # too long, or Ctrl+C
+            job.stop()
+            process.kill()  # if it isn't in the job
+            process.wait()
+            if not isinstance(e, subprocess.TimeoutExpired):
+                raise
+            return False, time.time() - start, f'stopped after {TIMEOUT} s: it hangs?', log
     marked = [line for line in log.read_text('utf-8', 'replace').splitlines() if marker in line]
     if code:
         note = f'exit code {code if code < 256 else hex(code)}'

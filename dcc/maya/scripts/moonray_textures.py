@@ -3,6 +3,7 @@
 
 import array
 import ctypes
+import functools
 import hashlib
 import math
 import os
@@ -15,6 +16,8 @@ from concurrent.futures import ThreadPoolExecutor
 import maya.api.OpenMaya as om
 import maya.cmds as cmds
 
+from moonray_maya import _short
+
 
 class Textures:
     """Converts image files for MoonRay. path() gives where a file will be; write() makes the missing ones."""
@@ -26,7 +29,17 @@ class Textures:
         self.arguments = {}
         self.managed = cmds.colorManagementPrefs(query=True, cmEnabled=True)
         self.space = cmds.colorManagementPrefs(query=True, renderingSpaceName=True)
-        self.folder = os.environ.get('MOONRAY_TX_CACHE') or os.path.join(tempfile.gettempdir(), 'moonray_tx')
+
+    @functools.cached_property
+    def folder(self):
+        """The cache folder. MoonRay reads its path in the Windows code page: only ASCII is safe."""
+        folder = os.environ.get('MOONRAY_TX_CACHE') or os.path.join(tempfile.gettempdir(), 'moonray_tx')
+        os.makedirs(folder, exist_ok=True)  # only what exists has a short path
+        folder = _short(folder)
+        if not folder.isascii():
+            self.scene.warn(f"textures may render magenta: MoonRay can't read every path with non-ASCII characters, and "
+                            f'{folder} has no short one. Set MOONRAY_TX_CACHE to an ASCII folder')
+        return folder
 
     def path(self, path, space, tiles=None):
         """tiles is a regular expression with the UDIM in group 1, for a path with <UDIM>."""
@@ -94,7 +107,6 @@ class Textures:
         stem, extension = os.path.splitext(name)
         path = os.path.join(self.folder, f'{stem}_{hashlib.sha1(content or data).hexdigest()[:16]}{extension}')
         if not os.path.exists(path):
-            os.makedirs(self.folder, exist_ok=True)
             partial = f'{path}.{os.getpid()}.partial'
             with open(partial, 'wb') as f:
                 f.write(data)
@@ -149,7 +161,6 @@ class Textures:
     def write(self):
         if not self.jobs:
             return
-        os.makedirs(self.folder, exist_ok=True)
 
         def convert(item):
             target, (source, *arguments) = item

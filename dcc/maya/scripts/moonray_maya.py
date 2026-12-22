@@ -22,6 +22,8 @@ import maya.api.OpenMaya as om
 import maya.cmds as cmds
 import maya.mel as mel
 
+from moonray_job import Job
+
 NAME = 'moonray'
 GLOBALS = 'defaultRenderGlobals'
 RENDER_VIEW = 'renderView'
@@ -42,7 +44,7 @@ VARIABLES = (
     ('min_adaptive_samples', 'Adaptive: Min Samples', 16, 1),
     ('max_adaptive_samples', 'Adaptive: Max Samples', 4096, 1),
 )
-SAMPLING_MODES = {'uniform': 0, 'adaptive': 2}  # MoonRay's numbers
+SAMPLING_MODES = 'uniform', 'adaptive'  # MoonRay's names
 SWITCHES = (
     ('motion_blur', 'Motion Blur (camera Shutter Angle)'),
     ('aov_depth', 'Depth in the Image (Z)'),
@@ -52,6 +54,8 @@ SWITCHES = (
     ('denoise', 'Denoise (Open Image Denoise)'),
 )
 CRYPTOMATTES = 'off', 'object', 'material'
+MAX_MESSAGES = 10  # of a render process, in the Script Editor
+_job = Job(kill_on_close=True)  # the render processes end with Maya, however it ends
 
 
 class Cancelled(Exception):
@@ -159,11 +163,26 @@ def _environment(paths):
     return env
 
 
+def _report(output):
+    """Show what a process that ended well has to say. A Fatal: is an object or texture MoonRay gave up on."""
+    messages = dict.fromkeys(re.findall(r'\b(?:Fatal|Error|MoonRay): [^\n]*', re.sub(r'\x1b\[\d*m', '', output)))
+    messages = sorted(messages, key=lambda m: not m.startswith('Fatal'))
+    for message in messages[:MAX_MESSAGES]:
+        if message.startswith('Fatal'):
+            om.MGlobal.displayError(f'MoonRay: the render failed in part, its image is wrong. {message}')
+        else:
+            om.MGlobal.displayWarning('MoonRay: ' + message.removeprefix('MoonRay: '))
+    if len(messages) > MAX_MESSAGES:
+        om.MGlobal.displayWarning(f'MoonRay: {len(messages) - MAX_MESSAGES} more messages. MOONRAY_MAYA_KEEP_FILES=1 '
+                                  'keeps the logs')
+
+
 def _run(command, env, log, cancelled):
-    """Run a process, polling cancelled(). Its output goes to the file log, whose end an error quotes."""
+    """Run a process, polling cancelled(). Its output goes to the file log: an error quotes its end."""
     with open(log, 'w') as out:
         process = subprocess.Popen(command, env=env, cwd=os.path.dirname(log), stdin=subprocess.DEVNULL, stdout=out,
                                    stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)
+        _job.add(process)
         while True:
             try:
                 code = process.wait(0.2)
@@ -173,10 +192,12 @@ def _run(command, env, log, cancelled):
                     process.kill()
                     process.wait()
                     raise Cancelled
+    with open(log, encoding='utf-8', errors='replace') as f:
+        output = f.read().replace('\0', '')  # mayapy writes some lines as UTF-16
     if code:
-        with open(log, errors='replace') as f:
-            tail = ''.join(f.readlines()[-30:])
+        tail = '\n'.join(output.splitlines()[-30:])
         raise RuntimeError(f'MoonRay: {os.path.basename(command[0])} failed (exit code {code}):\n{tail}')
+    _report(output)
 
 
 # Frames
@@ -300,7 +321,7 @@ def render_frame(camera, width, height, path, cancelled=lambda: False):
         # The processes run in this folder and get names only: MoonRay can't open every path with non-ASCII characters.
         settings = _export(os.path.join(work, 'scene.usdc').replace('\\', '/'), camera, width / height, paths, env)
         settings.update({'moonray:sceneVariable:' + v[0]: _setting(v[0]) for v in VARIABLES})
-        settings['moonray:sceneVariable:sampling_mode'] = list(SAMPLING_MODES.values())[_setting('sampling_mode')]
+        settings['moonray:sceneVariable:sampling_mode'] = SAMPLING_MODES[_setting('sampling_mode')]
         settings['moonray:sceneVariable:target_adaptive_error'] = _setting('target_adaptive_error')
         aovs, denoise = _aovs(), _setting('denoise')
         job = os.path.join(work, 'job.json')

@@ -29,8 +29,8 @@ Upstream MoonRay supports Linux/macOS only. The Windows port started from the co
 | `patches/` | The Windows port: one mailbox of commits per OpenMoonRay repository, against the commit in `patches/UPSTREAM` |
 | `scripts/` | Toolchain, source checkout, environment, packaging and metadata scripts |
 | `ports/`, `triplets/`, `vcpkg.json` | Third-party dependencies ([ports/README.md](../ports/README.md)) |
-| `dcc/` | hdMoonray built per DCC, the Blender extension, the Houdini package |
-| `tests/` | Render tests run inside Blender and Houdini |
+| `dcc/` | hdMoonray built per DCC, the Blender extension, the Houdini package, the Maya module |
+| `tests/` | Tests: plain Python, and renders in Blender, Houdini and Maya |
 | `src/`, `tools/`, `build/`, `install/` | Generated, ignored by git |
 
 ### Changing the MoonRay sources
@@ -40,32 +40,40 @@ Upstream MoonRay supports Linux/macOS only. The Windows port started from the co
 
 ## Test commands
 
-Run from the repository root. `tests/run.py` needs plain Python, Blender 5.3 (`HDMOONRAY_BLENDER` names another
-`blender.exe`) and the installed delegate:
+Run from the repository root. `tests/run.py` needs plain Python, and for each host its program and installed delegate;
+it lists what it skips. `HDMOONRAY_BLENDER`, `HDMOONRAY_HUSK` and `HDMOONRAY_MAYA` name another `blender.exe`,
+`husk.exe` (with its `hython.exe`) and `mayapy.exe`. `maya_features` needs MtoA too:
 
 ```powershell
 python tests\run.py                      # everything that checks itself: minutes, longer on a busy machine
 python tests\run.py test_host blender_objects
+python tests\run.py -j 1 maya_render maya_scene maya_features
+python tests\run.py --install build\stage      # other delegates than install\blender, houdini and maya; --core: MoonRay
 python tests\run.py --addon build\dist\stage   # an installed or packaged copy (the folder that holds moonray_hydra)
 python tests\run.py --record before      # then edit, record again and compare
 python tests\run.py --record after
 python tests\run.py --compare before after
 ```
 
-It copies the extension from the working tree into `build\tests` together with the installed `paths.json`, so edits are
-tested without installing. Images and logs go to `build\tests\run` (`run2` if another run is using it), emptied by each
-run. `-j N` sets how many scripts run at a time.
+It copies the Blender extension and the Maya module from the working tree into `build\tests`, each with the installed
+`paths.json`, so edits are tested without installing. Images and logs go to `build\tests\run` (`run2` if another run is
+using it), emptied by each run. `-j N` sets how many scripts run at a time. A script that takes an hour is stopped, with
+all it started, and fails.
 
 A recording holds every setting the extension sends to Hydra, per script and output file, so a refactoring should give 0
 differences. Renders take 1 sample then: a script's own checks may fail, which is noted, not counted as a failure.
 
-`test_*.py` need no Blender (`tests/plain.py` loads the extension's modules). The Blender scripts share
-`tests/harness.py`; the comment at the top of each says what it checks. Only when named:
+`test_*.py` need no Blender or Maya (`tests/plain.py` loads the extension's modules, `tests/plain_maya.py` stands in for
+Maya). `tests/nd_classes.txt` lists MoonRay's `ND_*` classes: `test_nd_classes.py` compares it with the installed core,
+and says when it is out of date. The Blender scripts share `tests/harness.py`; the comment at the top of each says what
+it checks. Only when named:
 
 - judged by eye, mostly `*_moonray.png` / `*_cycles.png` pairs: `blender_bump`, `blender_cameras`, `blender_cornell`,
   `blender_lights`, `blender_material_gallery`, `blender_materials`, `blender_showcase`, `blender_world`;
 - opening a Blender window: `blender_ui` (screenshots of the Properties tabs and some nodes, to review the layout) and
-  `blender_viewport_gui` (checks the viewport by screenshot).
+  `blender_viewport_gui` (checks the viewport by screenshot);
+- needing the zips of `scripts\package.py` in `build\dist`: `package_blender`, `package_houdini`, `package_maya`. Each
+  installs one in a new folder, renders with it and checks where the DLLs came from.
 
 Some scripts take extra arguments (a test or case name, a Cryptomatte type, an execution mode). Run those directly; all
 have the same command line, with absolute paths:

@@ -1,8 +1,12 @@
 # The recordings of tests/run.py: what normalise() removes and keeps, and how differences() pairs the renders:
 #   python tests/test_run.py
+import subprocess
+import sys
 import tempfile
+import time
 from pathlib import Path
 
+import run
 from run import differences, normalise, unique
 
 
@@ -39,4 +43,22 @@ assert differences(one, one) == []
 assert differences(one, two) == ['b.exr: only in the second: {"samples": 2}']
 assert differences({'c.exr': {'xform': [1, 2]}}, {'c.exr': {'xform': [1, 5]}}) == ['c.exr xform[1]: 2 -> 5']
 assert len(differences({'x': [1]}, {'x': [1, 2]})) == 1
+
+# A script that hangs is stopped with what it started, and nothing else is.
+HANG = ('import subprocess, sys, time\n'
+        'print("started", subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"]).pid, flush=True)\n'
+        'time.sleep(120)')
+running = lambda pid: f'"{pid}"' in subprocess.run(
+    ['tasklist', '/fi', f'PID eq {pid}', '/fo', 'csv', '/nh'], capture_output=True, text=True).stdout
+other = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])
+try:
+    run.TIMEOUT, run.command = 3, lambda *args: run.Command([sys.executable, '-c', HANG])
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        passed, seconds, note, log = run.run('hangs', {}, Path(tmp), 1, None)
+        child = int(log.read_text().split('started ')[1])
+    assert not passed and seconds < 60 and 'stopped after 3 s' in note, (passed, seconds, note)
+    time.sleep(0.5)
+    assert not running(child) and other.poll() is None
+finally:
+    other.kill()
 print('RUN_OK')

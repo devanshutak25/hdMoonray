@@ -25,6 +25,8 @@ import moonray_maya
 import moonray_outputs
 
 moonray_maya.ensure_settings()
+reports, report = [], moonray_maya._report  # what the render processes print
+moonray_maya._report = lambda output: (reports.append(output), report(output))
 
 
 def options(**values):
@@ -207,6 +209,8 @@ region, _ = render("region", 1000, 4)
 assert {p for p, pixel in region.items() if pixel["A"] > 0} == {(x, y) for x in range(20, 40) for y in range(10, 15)}
 check("adaptive", rgb(region[30, 12]), rgb(objects[30, 12]))
 
+errors = [line for text in reports for line in text.splitlines() if "Error: " in line or "Fatal: " in line]
+assert reports and not errors, errors  # a setting the delegate refuses, such as the sampling mode
 assert not failed, f"wrong pixels: {failed}"
 print("MOONRAY_TEST_OK", out)
 sys.stdout.flush()

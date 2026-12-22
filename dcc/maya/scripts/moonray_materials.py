@@ -3,6 +3,7 @@
 dictionaries of tests/plain_maya.py."""
 
 import math
+import operator
 import os
 import re
 
@@ -52,6 +53,12 @@ class Network:
             if not isinstance(x, Ref) and _color(x) == (1.0, 1.0, 1.0):
                 return y
         return self.node('ND_multiply_color3', in1=_color(a), in2=_color(b))
+
+    def math(self, op, a, b):
+        """'max', 'min' or 'divide' of floats or nodes."""
+        if isinstance(a, Ref) or isinstance(b, Ref):
+            return self.node(f'ND_{op}_color3', in1=_color(a), in2=_color(b))
+        return {'max': max, 'min': min, 'divide': operator.truediv}[op](a, b)
 
     def one_minus(self, a):
         if isinstance(a, Ref):
@@ -265,6 +272,15 @@ def _surface(n, node, names):
         v = value(key)
         return isinstance(v, Ref) or v > 0
 
+    specular, metalness = value('specular'), value('metalness')
+    metallic, edge = metalness, value('specular_color')
+    if names is STANDARD and (isinstance(specular, Ref) or specular < 1) and metalness != 0:
+        # Its specular weight only darkens metal's edges, but MoonRay's metal has the weight specular * metallic.
+        edge = n.mul(specular, edge)
+        specular = n.math('max', specular, metalness)
+        metallic = n.math('divide', metalness, n.math('max', n.math('min', specular, 1.0), 1e-6))
+        if metallic == 1 and metalness < 1:
+            metallic = 0.9999  # a constant 1 turns the diffuse part off
     base = n.mul(value('base'), value('color'))
     subsurface = value('subsurface')
     out = {}
@@ -276,8 +292,8 @@ def _surface(n, node, names):
         largest = max(max(scale), 1e-6)
         out.update(scattering_color=tuple(x / largest for x in scale), bssrdf=2,
                    scattering_radius=n.scalar(n.mul(subsurface, radius * largest)))
-    out.update(albedo=base, metallic=value('metalness'), metallic_color=base,
-               metallic_edge_color=value('specular_color'), specular=value('specular'), roughness=value('roughness'),
+    out.update(albedo=base, metallic=metallic, metallic_color=base,
+               metallic_edge_color=edge, specular=specular, roughness=value('roughness'),
                refractive_index=float(n.scene.get(node, names['ior'])), anisotropy=value('anisotropy'),
                diffuse_roughness=value('diffuse_roughness'), presence=n.scalar(value('opacity', 1.0)),
                thin_geometry=bool(n.scene.get(node, names['thin'])))

@@ -1,6 +1,7 @@
 # Shared by tests/test_maya_*.py: Maya nodes as dictionaries, for the translation (dcc/maya/scripts) in plain Python.
 import json
 import sys
+import types
 from pathlib import Path
 from typing import NamedTuple
 
@@ -11,7 +12,8 @@ sys.path.insert(0, str(ROOT / 'dcc/maya/scripts'))
 # (install/core/coredata).
 CLASSES = {c['class']: {a['name'] for a in c['attrs']} for c in
            json.loads((ROOT / 'dcc/blender/moonray_hydra/shader_nodes.json').read_text('utf-8'))}
-CLASSES.update({name: {'in1', 'in2'} for name in ('ND_multiply_color3', 'ND_add_color3', 'ND_subtract_color3')},
+CLASSES.update({name: {'in1', 'in2'} for name in (
+    'ND_multiply_color3', 'ND_add_color3', 'ND_subtract_color3', 'ND_max_color3', 'ND_min_color3', 'ND_divide_color3')},
                ND_mix_color3={'bg', 'fg', 'mix'}, ND_normalmap_float={'in', 'scale'},
                ND_bump_vector3={'height', 'scale'})
 
@@ -115,6 +117,24 @@ class Textures:
     def generated(self, name, pixels):
         self.images[name] = pixels
         return name + '.tx'
+
+
+def stub_maya():
+    """Stands in for Maya's modules, for moonray_maya.py and moonray_textures.py. Returns the messages they show, as
+    (display function, text)."""
+    shown = []
+    show = {name: staticmethod(lambda text, name=name: shown.append((name, text)))
+            for name in ('displayInfo', 'displayWarning', 'displayError')}
+    modules = {name: types.ModuleType(name) for name in (
+        'maya', 'maya.api', 'maya.api.OpenMaya', 'maya.cmds', 'maya.mel')}
+    sys.modules.update(modules)
+    for name, module in modules.items():
+        parent, _, child = name.rpartition('.')
+        if parent:
+            setattr(modules[parent], child, module)
+    modules['maya.api.OpenMaya'].MGlobal = type('MGlobal', (), show)
+    modules['maya.cmds'].colorManagementPrefs = lambda **kw: False
+    return shown
 
 
 def warned(scene, *words):

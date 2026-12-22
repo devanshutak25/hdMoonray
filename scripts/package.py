@@ -2,10 +2,10 @@ r"""Zip self-contained Blender, Houdini and Maya builds of the MoonRay plugin.
 
 Each zip carries the delegate, MoonRay core (bin, rdl2dso, coredata, shaders) and only the vcpkg/OIDN DLLs those
 binaries import, with relative paths instead of this machine's build paths, and the licence texts of all of them. Stops
-if a piece is missing.
+if a piece is missing. Scripts and Houdini's node files come from the sources, not from the install folder.
 
-Run from a shell with the MSVC environment (dumpbin), after `ninja install` in build\core, hd-blender, hd-houdini,
-hd-maya and scripts\stage_houdini.py:
+Run from a shell with the MSVC environment (dumpbin), after `ninja install` in build\core, hd-blender, hd-houdini
+and hd-maya:
   . scripts\env.ps1; python scripts\package.py [blender houdini maya] [--out build\dist] [--install install]
 
 Writes moonray_<host>_<version>.zip. Blender: Preferences > Get Extensions > Install from Disk. Houdini and Maya: unzip
@@ -18,6 +18,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
@@ -121,13 +122,10 @@ def stage(dcc, dst, install, core):
     shutil.copytree(src / 'plugin', dst / 'plugin')
     for d in ('rdl2dso', 'coredata', 'shaders'):
         shutil.copytree(core / d, dst / d)
-    # Without these MoonRay renders on the CPU, and Houdini has no MoonRay nodes: nobody would see an error.
-    need = [dst / 'shaders/OptixGPUPrograms.ptx']
-    if dcc == 'houdini':
-        need.append(dst / 'plugin/houdini/otls')
-    for path in need:
-        if not path.exists():
-            raise SystemExit(f'{path} is missing: see the steps at the top of package.py')
+    # Without it MoonRay renders on the CPU: nobody would see an error.
+    ptx = dst / 'shaders/OptixGPUPrograms.ptx'
+    if not ptx.exists():
+        raise SystemExit(f'{ptx} is missing: see the steps at the top of package.py')
     idx = lib_index(layout(src, core)['dll_dirs'])
     loaded = [src / 'bin/hydramoonray.dll', *(idx[d.lower()] for d in OIDN_DEVICES)]
     if dcc == 'maya':
@@ -161,8 +159,7 @@ def zip_dir(src, zpath):
 
 def blender(work, install, core):
     # Everything inside the extension, so "Install from Disk" works as is. paths.json is relative to it.
-    src = install / 'blender/addon/moonray_hydra'
-    shutil.copytree(src, work, ignore=shutil.ignore_patterns('__pycache__', 'paths.json'))
+    shutil.copytree(ROOT / 'dcc/blender/moonray_hydra', work, ignore=shutil.ignore_patterns('__pycache__', 'paths.json'))
     stage('blender', work, install, core)
     write_json(work / 'paths.json', packaged())
 
@@ -171,6 +168,7 @@ def houdini(work, install, core):
     root = work / 'moonray_houdini'
     root.mkdir()
     stage('houdini', root, install, core)
+    subprocess.run([sys.executable, ROOT / 'scripts/stage_houdini.py', '--dst', root / 'plugin/houdini'], check=True)
     paths = packaged('$MOONRAY_ROOT')
     write_json(work / 'moonray.json', {
         'enable': "houdini_version >= '22.0' and houdini_version < '22.1'", 'load_package_once': True, 'env': [
@@ -186,7 +184,7 @@ def houdini(work, install, core):
 def maya(work, install, core):
     root = work / 'moonray_maya'
     for d in ('plug-ins', 'scripts', 'renderDesc'):
-        shutil.copytree(install / 'maya' / d, root / d, ignore=shutil.ignore_patterns('__pycache__', 'paths.json'))
+        shutil.copytree(ROOT / 'dcc/maya' / d, root / d, ignore=shutil.ignore_patterns('__pycache__', 'paths.json'))
     stage('maya', root, install, core)
     built = json.loads((install / 'maya/scripts/paths.json').read_text())
     write_json(root / 'scripts/paths.json', {**packaged('..'), 'moonray': '../bin/moonray.exe',

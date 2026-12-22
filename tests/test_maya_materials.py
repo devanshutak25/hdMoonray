@@ -97,6 +97,19 @@ has(surface('openPBRSurface', coatWeight=1.0, fuzzWeight=0.5, emissionLuminance=
     clearcoat=1.0, clearcoat_refractive_index=1.6, fuzz=0.1, emission=WHITE, transmission=0.5, presence=0.5,
     thin_geometry=True, metallic=0.7)
 
+# Metal has all its weight whatever the specular is: MoonRay's is specular * metallic. Not in openPBR
+for kind in ('standardSurface', 'aiStandardSurface'):
+    has(surface(kind, metalness=1.0, specular=0.0), specular=1.0, metallic=1.0, metallic_edge_color=(0.0,) * 3)
+    has(surface(kind, metalness=0.5, specular=0.8), specular=0.8, metallic=0.625, metallic_edge_color=(0.8,) * 3)
+    has(surface(kind, metalness=0.5, specular=0.2), specular=0.5, metallic=0.9999)  # 1 would have no diffuse part
+    has(surface(kind, metalness=0.0, specular=0.2), specular=0.2, metallic=0.0)
+    inputs = surface(kind, metalness=RED, specular=0.2)
+    weight = 'ND_max_color3', dict(in1=(0.2,) * 3, in2=image())
+    has(inputs, specular=weight, metallic=('ND_divide_color3', dict(in1=image(), in2=('ND_max_color3', dict(
+        in1=('ND_min_color3', dict(in1=weight, in2=WHITE)), in2=(1e-6,) * 3)))))
+has(surface('openPBRSurface', baseMetalness=1.0, specularWeight=0.5), specular=0.5, metallic=1.0,
+    metallic_edge_color=WHITE)
+
 # A texture on every input that takes one: MoonRay has all the attributes (in tree()).
 for kind, names in (('standardSurface', moonray_materials.STANDARD), ('openPBRSurface', moonray_materials.OPENPBR)):
     constant = 'ior', 'coat_ior', 'thin', 'radius', 'radius_scale'

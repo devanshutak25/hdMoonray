@@ -14,7 +14,7 @@ Maya 2026. Blender and Houdini render on the CPU or on NVIDIA GPUs.
 | XPU mode (CUDA / OptiX) | Works, falls back to the CPU without a GPU |
 | Blender 5.3 | Final, viewport and preview renders, Blender and MoonRay shader nodes, physical skies, volumes, passes, motion blur, denoising, baking, checkpoints. Full list: [dcc/blender/README.md](dcc/blender/README.md) |
 | Houdini 22.0.429, 22.0.508 | Renders from the USD Render ROP and husk: MoonRay shader nodes, light linking, displacement, AOVs from render vars, motion blur of objects, deforming meshes and instancers. Interactive edits pass scripted tests, but **the viewport has not been tried by hand**. Geometry lights and light filters don't work yet |
-| Maya 2026 | Final frames only: Maya and Arnold standard surfaces, textures, displacement, lights, motion blur, depth and normals. Tested on small scenes in batch, **not in the Render View or on production scenes**. See [dcc/maya/README.md](dcc/maya/README.md) |
+| Maya 2026 | Final frames only: Maya and Arnold standard surfaces, textures, displacement, lights, motion blur, AOVs, light groups, Cryptomatte, denoising. Tested on small scenes in batch, **not in the Render View or on production scenes**. See [dcc/maya/README.md](dcc/maya/README.md) |
 | Nuke | Not started |
 
 ## How it fits together
@@ -96,13 +96,14 @@ Manager with "Auto load" on, then pick **MoonRay** in Render Settings > Render U
 
 ### Zips for other machines
 
-`python scripts\package.py`, from an `env.ps1` shell with the Blender and Houdini plugins built, writes self-contained zips
-to `build\dist`. There is no zip for Maya yet.
+`python scripts\package.py`, from an `env.ps1` shell with all three plugins built, writes self-contained zips to
+`build\dist`. Name `blender`, `houdini` or `maya` for only some. `python tests\run.py package_blender`
+(`package_houdini`, `package_maya`) installs a zip in a new folder and renders with it.
 
 ## Tests
 
-`python tests\run.py` checks the Blender extension against the installed build. Houdini, Maya and the rest:
-[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#test-commands) and [dcc/maya/README.md](dcc/maya/README.md#test).
+`python tests\run.py` checks the three plugins against the installed builds, and skips those that aren't there. More:
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#test-commands).
 
 ## Credits and license
 

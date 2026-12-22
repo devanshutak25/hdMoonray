@@ -5,6 +5,7 @@ import re
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -43,6 +44,30 @@ full = lambda p: p.replace('$MOONRAY_HOUDINI', 'D:/plugin').replace('$MOONRAY_CO
 assert {'dll_dirs': [full(p) for p in env['PATH']['value']], 'plugin_dir': full(env['PXR_PLUGINPATH_NAME']['value']),
         'rdl2_dso_path': full(env['RDL2_DSO_PATH']), 'class_path': full(env['MOONRAY_CLASS_PATH'])} == expected
 assert packaged('..')['dll_dirs'] == ['../bin']
+
+# The scripts are the working tree's, whatever is installed.
+with tempfile.TemporaryDirectory() as tmp:
+    install, commands = Path(tmp, 'install'), []
+    for d in ('blender/addon/moonray_hydra', 'maya/plug-ins', 'maya/scripts', 'maya/renderDesc'):
+        (install / d).mkdir(parents=True)
+        (install / d / 'old.py').write_text('old')
+    (install / 'maya/scripts/paths.json').write_text('{"usd_version": "0.25.5"}')
+    originals = package.stage, package.subprocess
+    package.stage = lambda *args: None
+    package.subprocess = SimpleNamespace(run=lambda command, check: commands.append(list(map(str, command))))
+    package.blender(Path(tmp, 'blender'), install, None)
+    for host in (package.houdini, package.maya):
+        work = Path(tmp, host.__name__)
+        work.mkdir()
+        host(work, install, None)
+    package.stage, package.subprocess = originals
+    names = lambda folder: {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob('*')
+                            if p.is_file() and '__pycache__' not in p.parts and p.name != 'paths.json'}
+    assert names(Path(tmp, 'blender')) == names(DCC / 'blender/moonray_hydra')
+    for d in ('plug-ins', 'scripts', 'renderDesc'):
+        assert names(Path(tmp, 'maya/moonray_maya', d)) == names(DCC / 'maya' / d)
+    (_, script, _, folder), = commands
+    assert script.endswith('stage_houdini.py') and Path(folder) == Path(tmp, 'houdini/moonray_houdini/plugin/houdini')
 
 # DLLs are followed through each other; one that nobody provides stops the packaging.
 imports = {'a.dll': {'b.dll', 'kernel32.dll', 'usd_tf.dll'}, 'b.dll': {'a.dll', 'c.dll'}, 'c.dll': set()}

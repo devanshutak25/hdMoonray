@@ -11,6 +11,7 @@ Tested in batch, with small scenes compared to Arnold's image. The Render View a
 2. A `mayapy` process loads that USD in the hdMoonray delegate, built against MayaUSD's USD 0.25.5. Settings go in as
    `moonray:sceneVariable:<name>` render settings, as in Solaris. The delegate writes the scene as RDL.
 3. `moonray.exe` renders the RDL to an EXR.
+4. `denoise.exe` and MayaUSD's `oiiotool.exe` finish the image, if it is denoised or has a Cryptomatte.
 
 Why not `usdrecord`: MayaUSD ships it, but it has no way to pass render settings. `UsdImagingGL.Engine` takes settings
 but gives Python no pixels. Rendering through RDL is what hdMoonray's own `hd_usd2rdl` is for.
@@ -51,16 +52,20 @@ Command line:
 `-help` after `-r moonray` lists the flags. A failed render gives a non-zero exit code. Several renderable cameras get a
 folder each, unless the file name has `<Camera>`. Set `MOONRAY_MAYA_KEEP_FILES=1` to keep each frame's files.
 
+What MoonRay reports goes to the Script Editor: `Error:` lines as warnings, `Fatal:` lines (such as a texture it can't
+open, which renders magenta) as errors. The image is written all the same, and the exit code stays 0. The render
+processes end with Maya, even if it is killed.
+
 ## Test
 
 ```powershell
-$env:MAYA_MODULE_PATH = "D:\hdMoonray\install\maya\modules;$env:MAYA_MODULE_PATH"
-$env:MOONRAY_TEST_OUT = "D:\hdMoonray\build\maya"
-& "D:\Program Files\Maya2026\bin\mayapy.exe" D:\hdMoonray\tests\maya_render.py    # prints MOONRAY_TEST_OK
-& "D:\Program Files\Maya2026\bin\mayapy.exe" D:\hdMoonray\tests\maya_scene.py     # the same, checks pixel values
+cd D:\hdMoonray
+python tests\run.py test_maya_lights test_maya_materials test_maya_outputs test_maya_processes    # without Maya
+python tests\run.py -j 1 maya_render maya_scene maya_features    # small renders; maya_features needs MtoA
 ```
 
-mayapy may print a stack trace after that line, while it shuts down.
+They test the working tree's scripts with the installed delegate, and have Maya preferences of their own. mayapy may
+print a stack trace in the log while it shuts down.
 
 ## What renders
 
@@ -68,11 +73,13 @@ mayapy may print a stack trace after that line, while it shuts down.
   are in that space already. Textures are converted to it from the color space of their file node.
 - **Materials**: standardSurface, openPBRSurface, aiStandardSurface, lambert, blinn, phong, phongE and surfaceShader
   become `DwaBaseMaterial`. Other shaders use the UsdPreviewSurface MayaUSD makes of them, or render grey, with a
-  warning. blinn and phong get a soft highlight without Arnold's sharp reflections.
+  warning. As in Arnold, the specular weight of a standard surface leaves metal alone but for its edges. blinn and phong
+  get a soft highlight without Arnold's sharp reflections.
 - **Textures**: file nodes with place2dTexture (repeat, offset, rotate, frame), UV sets, UDIM tiles, color gain, offset,
   exposure and invert, alpha, single channels; aiImage with its scale, offset, flip, multiply and UDIM tiles; bump2d,
   aiBump2d and aiNormalMap. The first render converts each file to a mip-mapped `.tx` in `%TEMP%\moonray_tx`
-  (`MOONRAY_TX_CACHE` changes the folder).
+  (`MOONRAY_TX_CACHE` changes the folder). If the folder's path isn't ASCII, MoonRay gets its short (8.3) path. On a
+  drive without short paths textures can render magenta, with a warning: use an ASCII folder there.
 - **Procedural textures and utility nodes** (ramp, checker, noise, multiplyDivide) are baked each frame, 1 to 2 s each,
   to an image of 1024x1024 over the UV square, which repeats outside it. It has 8 bits per channel: values above 1 are
   cut. Not baked, and one color with a warning: 3D textures, projections, and networks with a file texture that needs
@@ -89,15 +96,28 @@ mayapy may print a stack trace after that line, while it shuts down.
 - **Motion blur**: off by default. The MoonRay tab's Motion Blur (`-motionBlur 1`) blurs moving and deforming objects
   and cameras along straight lines, over the camera's Shutter Angle, centered on the
   frame. The scene is evaluated at three times for it.
-- **AOVs**: the MoonRay tab's depth and normals (`-depthAov 1`, `-normalAov 1`) go into the same EXR: `Z`, the distance
-  from the camera's plane in centimeters (infinite without an object), and `N.X`, `N.Y`, `N.Z` in camera space.
+- **AOVs**: switches on the MoonRay tab, all in the same EXR:
+
+  | Setting | Flag | Channels |
+  |---|---|---|
+  | Depth | `-depthAov 1` | `Z`, the distance from the camera's plane in centimeters (infinite without an object) |
+  | Normals | `-normalAov 1` | `N.X`, `N.Y`, `N.Z`, in camera space |
+  | Lighting Passes | `-lightingPasses 1` | `Diffuse Direct`, `Diffuse Indirect`, `Diffuse Color`, the same three for `Glossy` and `Transmission`, `Emission`, `Environment`, each with `.R`, `.G`, `.B`. Without the `Color` ones they add up to the image |
+  | Light Groups | `-lightGroups 1` | `Combined_<name>.R`, `.G`, `.B` for each of Arnold's AOV Light Groups but `default` |
+  | Cryptomatte | `-cryptomatte 1` (object) or `2` (material) | `CryptoObject00` to `02` or `CryptoMaterial00` to `02`, with the names in the header |
+
+- **Denoise** (`-denoise 1`): Open Image Denoise on the image itself, not on the AOVs.
+- **Adaptive sampling** (`-samplingMode 1`): between Min and Max Samples (`-minSamples`, `-maxSamples`), until the Target
+  Error (`-targetError`).
+- **Render region**: Maya's, black outside it.
 
 A scene of 400 spheres (a million faces) takes 10 s for a frame of 480x270 with 2 samples: 2.5 s to export, 3 s to
 translate, 4.5 s in MoonRay. The translation doesn't start a render of its own (`HDMOONRAY_DISABLE_RENDER`).
 
 ## Limits
 
-- Output is always EXR, whatever the image format setting says. No other AOVs, denoising or render regions.
+- Output is always EXR, whatever the image format setting says. No AOVs of your own.
+- One Cryptomatte per render. Scenes of about 700 objects or more get no names in its header; the mattes work.
 - No vector displacement or light filters. No mirror, stagger or coverage of place2dTexture. Rotate UV with a different
   repeat in U and V is approximate. aiImage without Swap ST, Single Channel, UV Set and wrap modes other than periodic.
 - Textures on lights: area lights and sky domes only, with color gain (aiImage: multiply) and exposure, but no offset,

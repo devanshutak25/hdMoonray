@@ -22,6 +22,8 @@ LUMINANCE = (0.2126, 0.7152, 0.0722)  # Blender's linear Rec.709 luminance, for 
 SOCKET_TYPES = {'VALUE': FLOAT, 'INT': FLOAT, 'BOOLEAN': FLOAT, 'RGBA': C3, 'VECTOR': V3, 'SHADER': 'shader'}
 # Ops with an ND_<op>_<type>FA variant (vector or colour op float).
 FA_OPS = {'add', 'subtract', 'multiply', 'divide', 'modulo', 'power', 'max', 'min'}
+# Ops without an ND_<op>_color3.
+VECTOR_OPS = {'sin', 'cos', 'tan', 'sqrt', 'exp', 'ln', 'asin', 'acos'}
 
 
 FLT_MAX = 3.4028234663852886e38
@@ -305,6 +307,8 @@ class Builder:
             return V(a.t, tuple(float(PY_UNARY[op](x)) for x in a.const))
         if a.const is not None and op in PY_COLOR:
             return V(a.t, PY_COLOR[op](a.const))
+        if a.t == C3 and op in VECTOR_OPS:
+            return self.cast(self.unary(op, self.cast(a, V3)), C3)
         return self.nd(op, a.t, **{'in': a})
 
     def add(self, a, b): return self.binop('add', a, b)
