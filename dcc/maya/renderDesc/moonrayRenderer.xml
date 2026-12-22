@@ -27,6 +27,14 @@
 	<attr n="motionBlur" s="defaultRenderGlobals.moonray_motion_blur" t="boolean" h="Blur by the camera's Shutter Angle"/>
 	<attr n="depthAov" s="defaultRenderGlobals.moonray_aov_depth" t="boolean" h="Add the depth to the image (channel Z)"/>
 	<attr n="normalAov" s="defaultRenderGlobals.moonray_aov_normal" t="boolean" h="Add the normals to the image (channels N.X, N.Y, N.Z)"/>
+	<attr n="lightingPasses" s="defaultRenderGlobals.moonray_aov_lighting" t="boolean" h="Add the lighting passes to the image"/>
+	<attr n="lightGroups" s="defaultRenderGlobals.moonray_aov_light_groups" t="boolean" h="Add a pass for each of Arnold's AOV Light Groups"/>
+	<attr n="cryptomatte" s="defaultRenderGlobals.moonray_cryptomatte" t="int" h="0: off, 1: object, 2: material"/>
+	<attr n="denoise" s="defaultRenderGlobals.moonray_denoise" t="boolean" h="Denoise the image with Open Image Denoise"/>
+	<attr n="samplingMode" s="defaultRenderGlobals.moonray_sampling_mode" t="int" h="0: uniform, 1: adaptive"/>
+	<attr n="minSamples" s="defaultRenderGlobals.moonray_min_adaptive_samples" t="int" h="Adaptive: least samples per pixel"/>
+	<attr n="maxSamples" s="defaultRenderGlobals.moonray_max_adaptive_samples" t="int" h="Adaptive: most samples per pixel"/>
+	<attr n="targetError" s="defaultRenderGlobals.moonray_target_adaptive_error" t="float" h="Adaptive: error to stop at"/>
 	<attr n="execMode" s="defaultRenderGlobals.moonray_exec_mode" t="int" h="0: auto, 1: vectorized, 2: scalar, 3: xpu (GPU)"/>
 	<attr n="threads" s="defaultRenderGlobals.moonray_threads" t="int" h="Render threads, 0 for all"/>
 </renderer>

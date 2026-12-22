@@ -39,12 +39,19 @@ VARIABLES = (
     ('max_volume_depth', 'Max Volume Depth', 1, 0),
     ('max_presence_depth', 'Max Presence Depth', 16, 0),
     ('max_hair_depth', 'Max Hair Depth', 5, 0),
+    ('min_adaptive_samples', 'Adaptive: Min Samples', 16, 1),
+    ('max_adaptive_samples', 'Adaptive: Max Samples', 4096, 1),
 )
+SAMPLING_MODES = {'uniform': 0, 'adaptive': 2}  # MoonRay's numbers
 SWITCHES = (
     ('motion_blur', 'Motion Blur (camera Shutter Angle)'),
     ('aov_depth', 'Depth in the Image (Z)'),
     ('aov_normal', 'Normals in the Image (N, camera space)'),
+    ('aov_lighting', 'Lighting Passes in the Image'),
+    ('aov_light_groups', "Light Groups in the Image (Arnold's AOV Light Group)"),
+    ('denoise', 'Denoise (Open Image Denoise)'),
 )
+CRYPTOMATTES = 'off', 'object', 'material'
 
 
 class Cancelled(Exception):
@@ -64,6 +71,15 @@ def ensure_settings():
     if missing('exec_mode'):
         cmds.addAttr(GLOBALS, longName='moonray_exec_mode', niceName='Execution Mode', attributeType='enum',
                      enumName=':'.join(EXEC_MODES))
+    if missing('sampling_mode'):
+        cmds.addAttr(GLOBALS, longName='moonray_sampling_mode', niceName='Sampling Mode', attributeType='enum',
+                     enumName=':'.join(SAMPLING_MODES))
+    if missing('target_adaptive_error'):
+        cmds.addAttr(GLOBALS, longName='moonray_target_adaptive_error', niceName='Adaptive: Target Error',
+                     attributeType='double', defaultValue=10.0, minValue=0.0)
+    if missing('cryptomatte'):
+        cmds.addAttr(GLOBALS, longName='moonray_cryptomatte', niceName='Cryptomatte', attributeType='enum',
+                     enumName=':'.join(CRYPTOMATTES))
     if missing('threads'):
         cmds.addAttr(GLOBALS, longName='moonray_threads', niceName='Threads (0: all)', attributeType='long',
                      defaultValue=0, minValue=0)
@@ -79,7 +95,8 @@ def _setting(name):
 def create_tab():
     ensure_settings()
     cmds.columnLayout(adjustableColumn=True)
-    for name in ('exec_mode', 'threads', *(s[0] for s in SWITCHES), *(v[0] for v in VARIABLES)):
+    for name in ('exec_mode', 'threads', *(s[0] for s in SWITCHES), 'cryptomatte', 'sampling_mode',
+                 'target_adaptive_error', *(v[0] for v in VARIABLES)):
         cmds.attrControlGrp(attribute=f'{GLOBALS}.moonray_{name}')
     cmds.text(label='Images are always written as OpenEXR.', align='left')
     cmds.setParent('..')
@@ -88,14 +105,39 @@ def create_tab():
 # Processes
 
 def _paths():
-    """This build's runtime paths, written by dcc/CMakeLists.txt."""
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'paths.json')) as f:
-        return json.load(f)
+    """The runtime paths: absolute from dcc/CMakeLists.txt, relative to this folder from scripts/package.py."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(here, 'paths.json')) as f:
+        paths = json.load(f)
+    for key in ('plugin_dir', 'rdl2_dso_path', 'class_path', 'moonray'):
+        paths[key] = os.path.normpath(os.path.join(here, paths[key]))
+    paths['dll_dirs'] = [os.path.normpath(os.path.join(here, p)) for p in paths['dll_dirs']]
+    return paths
+
+
+def version():
+    return _paths()['version']
+
+
+def _usd(wanted):
+    """The folder of the USD version the delegate was built against. MayaUSD installs several side by side, and Maya may
+    run on another one of them."""
+    cmds.loadPlugin('mayaUsdPlugin', quiet=True)
+    plugin = cmds.pluginInfo('mayaUsdPlugin', query=True, path=True)
+    folder = os.path.dirname(plugin)
+    found = []
+    while not found and folder != os.path.dirname(folder):
+        folder = os.path.dirname(folder)
+        found = sorted(name for name in os.listdir(folder) if re.fullmatch(r'USD_[\d.]+', name))
+    if 'USD_' + wanted not in found:
+        raise RuntimeError(f'MoonRay needs a MayaUSD that comes with USD {wanted}, such as 0.34.5. The loaded one '
+                           f'({plugin}) has {", ".join(found) or "no USD_<version> folder"}')
+    return f'{folder}/USD_{wanted}'.replace('\\', '/')
 
 
 def _environment(paths):
     """Environment of the render processes: MoonRay and MayaUSD's USD 0.25.5, whichever USD this Maya runs on."""
-    usd = paths['usd']
+    usd = paths['usd'] = _usd(paths['usd_version'])
     maya_bin = os.path.join(os.environ['MAYA_LOCATION'], 'bin')
     usd_dlls = [usd + '/bin', usd + '/lib', usd + '/plugin/usd']
     env = dict(os.environ)
@@ -154,6 +196,45 @@ def _layer_members(layer):
             for n in nodes]
 
 
+def _aovs():
+    """The AOVs of the settings, as moonray_outputs.py names them."""
+    import moonray_outputs
+    aovs = [name for name in ('depth', 'normal') if _setting('aov_' + name)]
+    if _setting('aov_lighting'):
+        aovs += [name for name in moonray_outputs.AOVS if name not in ('depth', 'normal')]
+    if _setting('aov_light_groups'):
+        aovs.append(moonray_outputs.LIGHT_GROUPS)
+    if _setting('cryptomatte'):
+        aovs.append(moonray_outputs.CRYPTOMATTES[_setting('cryptomatte') - 1])
+    return aovs
+
+
+def _region(width, height):
+    """moonray.exe's arguments for Maya's render region: its pixels, from the bottom left, the last ones included."""
+    if not cmds.getAttr(GLOBALS + '.useRenderRegion'):
+        return []
+    left, right, bottom, top = (cmds.getAttr(f'{GLOBALS}.{side}') for side in (
+        'leftRegion', 'rightRegion', 'bottomRegion', 'topRegion'))
+    return ['-sub_viewport', *map(str, (left, bottom, min(right + 1, width), min(top + 1, height)))]
+
+
+def _finish(work, paths, env, aovs, denoise, cancelled):
+    """The name of the finished image: denoised, and with what a Cryptomatte needs."""
+    import moonray_outputs
+    if denoise:
+        _run([os.path.join(os.path.dirname(paths['moonray']), 'denoise.exe'), '-mode', 'oidn', '-in', 'image.exr',
+              '-albedo', 'albedo.exr', '-normals', 'normals.exr', '-out', 'denoised.exr'], env,
+             os.path.join(work, 'denoise.log'), cancelled)
+    if not aovs:
+        return 'denoised.exr' if denoise else 'image.exr'
+    with open(os.path.join(work, 'scene_image.json')) as f:
+        command = moonray_outputs.finish(paths['usd'] + '/bin/oiiotool.exe', json.load(f), denoise)
+    if not command:
+        return 'aovs.exr'
+    _run(command, env, os.path.join(work, 'oiiotool.log'), cancelled)
+    return 'finished.exr'
+
+
 def _shutter(camera):
     """Half the time the camera's shutter is open, in frames, centered on the frame. 0 without motion blur."""
     return cmds.camera(camera, query=True, shutterAngle=True) / 720 if _setting('motion_blur') else 0.0
@@ -161,7 +242,6 @@ def _shutter(camera):
 
 def _export(path, camera, aspect, paths, env):
     """Export the current frame and render layer, as it would render, with this camera. Returns render settings."""
-    cmds.loadPlugin('mayaUsdPlugin', quiet=True)
     frame, shutter = cmds.currentTime(query=True), _shutter(camera)
     options = {
         'file': path,
@@ -211,6 +291,7 @@ def render_frame(camera, width, height, path, cancelled=lambda: False):
     camera = _transform(camera)
     paths = _paths()
     env = _environment(paths)
+    import moonray_usd  # here, as in _export
     # shortcut: every frame starts new processes and translates the whole scene; keep the translator alive when that
     # time matters.
     work = _short(tempfile.mkdtemp(prefix='moonray_maya_'))
@@ -219,18 +300,21 @@ def render_frame(camera, width, height, path, cancelled=lambda: False):
         # The processes run in this folder and get names only: MoonRay can't open every path with non-ASCII characters.
         settings = _export(os.path.join(work, 'scene.usdc').replace('\\', '/'), camera, width / height, paths, env)
         settings.update({'moonray:sceneVariable:' + v[0]: _setting(v[0]) for v in VARIABLES})
-        aovs = [name for name in ('depth', 'normal') if _setting('aov_' + name)]
+        settings['moonray:sceneVariable:sampling_mode'] = list(SAMPLING_MODES.values())[_setting('sampling_mode')]
+        settings['moonray:sceneVariable:target_adaptive_error'] = _setting('target_adaptive_error')
+        aovs, denoise = _aovs(), _setting('denoise')
         job = os.path.join(work, 'job.json')
         with open(job, 'w') as f:
             json.dump({
                 'usd': 'scene.usdc',
                 'rdl': 'scene',
                 # mayaUSDExport's prim path of the camera, whose shape it merges into the transform.
-                'camera': camera.replace('|', '/').replace(':', '_'),
+                'camera': moonray_usd.usd_name(camera),
                 'frame': cmds.currentTime(query=True),
                 'size': [width, height],
                 'motion_blur': _shutter(camera) > 0,
                 'aovs': aovs,
+                'denoise': denoise,
                 'settings': settings,
             }, f)
         mayapy = os.path.join(os.environ['MAYA_LOCATION'], 'bin', 'mayapy.exe')
@@ -238,11 +322,11 @@ def render_frame(camera, width, height, path, cancelled=lambda: False):
         _run([mayapy, translate, job], env, os.path.join(work, 'translate.log'), cancelled)
 
         command = [paths['moonray'], '-in', 'scene.rdla', 'scene.rdlb', 'scene_outputs.rdla', '-out', 'image.exr',
-                   '-exec_mode', EXEC_MODES[_setting('exec_mode')]]
+                   '-exec_mode', EXEC_MODES[_setting('exec_mode')], *_region(width, height)]
         if _setting('threads'):
             command += ['-threads', str(_setting('threads'))]
         _run(command, env, os.path.join(work, 'moonray.log'), cancelled)
-        image = os.path.join(work, 'aovs.exr' if aovs else 'image.exr')
+        image = os.path.join(work, _finish(work, paths, env, aovs, denoise, cancelled))
         if not os.path.exists(image):
             raise RuntimeError(f'MoonRay: no image written for {path}')
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -354,6 +438,7 @@ def register():
         cmds.renderer(NAME, unregisterRenderer=True)
     cmds.renderer(NAME, rendererUIName='MoonRay',
                   renderProcedure='moonrayRender',
+                  renderRegionProcedure='mayaRenderRegion',
                   renderSequenceProcedure='mayaRenderSequence',
                   commandRenderProcedure='moonrayBatchRender',
                   batchRenderProcedure='moonrayBatchRender',

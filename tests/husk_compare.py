@@ -14,17 +14,16 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
+sys.path.insert(0, str(ROOT / 'scripts'))
+from runtime_layout import environment
+
 HUSK = os.environ.get('HDMOONRAY_HUSK', 'C:/Program Files/Side Effects Software/Houdini 22.0.429/bin/husk.exe')
 SCENES = {'basic': ['-c', '/cam', '-r', '480', '320'], 'features': ['-s', '/Render/settings']}
 
 
 def render(core, houdini, scene, mode, out, threads):
     """(exit code, seconds, log)"""
-    env = dict(os.environ)
-    env['PATH'] = os.pathsep.join(map(str, (houdini / 'bin', core / 'bin', ROOT / 'build/vcpkg_installed/x64-windows/bin',
-                                            ROOT / 'tools/oidn/bin', env['PATH'])))
-    env.update(PXR_PLUGINPATH_NAME=str(houdini / 'plugin/pxr'), RDL2_DSO_PATH=str(core / 'rdl2dso'),
-               MOONRAY_CLASS_PATH=str(core / 'coredata'), HDMOONRAY_EXEC_MODE=mode)
+    env = {**environment(houdini, core), 'HDMOONRAY_EXEC_MODE': mode}
     log = out.with_suffix('.log')
     out.unlink(missing_ok=True)
     start = time.time()

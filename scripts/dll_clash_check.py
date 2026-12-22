@@ -14,9 +14,10 @@ import subprocess
 import sys
 from collections import defaultdict
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OURS = [os.path.join(ROOT, p) for p in (r"install\core\bin", r"build\vcpkg_installed\x64-windows\bin",
-                                        r"tools\oidn\bin", r"install\core\rdl2dso")]
+from runtime_layout import ROOT, layout
+
+CORE = layout(ROOT / "install/core", ROOT / "install/core")
+OURS = [*CORE["dll_dirs"], CORE["rdl2_dso_path"]]
 
 
 def dlls(dirs):

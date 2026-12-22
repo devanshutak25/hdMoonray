@@ -9,5 +9,6 @@
     "rdl2_dso_path": "@MOONRAY_CORE@/rdl2dso",
     "class_path": "@MOONRAY_CORE@/coredata",
     "moonray": "@MOONRAY_CORE@/bin/moonray.exe",
-    "usd": "@MAYAUSD_ROOT@"
+    "usd_version": "@USD_VERSION@",
+    "version": "@PLUGIN_VERSION@"
 }

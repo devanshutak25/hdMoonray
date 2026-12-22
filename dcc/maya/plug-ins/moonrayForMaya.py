@@ -9,8 +9,8 @@ def maya_useNewAPI():
 
 
 def initializePlugin(plugin):
-    om.MFnPlugin(plugin, 'hdMoonray', '0.1.0', 'Any')
     import moonray_maya
+    om.MFnPlugin(plugin, 'hdMoonray', moonray_maya.version(), 'Any')
     moonray_maya.register()
 
 
