@@ -1,4 +1,6 @@
 # MoonRay for Blender: registers the hdMoonray Hydra delegate and exposes it as a render engine.
+import ctypes
+import functools
 import json
 import math
 import os
@@ -26,6 +28,19 @@ def _setup_runtime():
 
     from pxr import Plug
     Plug.Registry().RegisterPlugins([absp(paths['plugin_dir'])])
+
+
+@functools.cache
+def _last_render_error():
+    from pxr import Plug
+    delegate = ctypes.CDLL(Plug.Registry().GetPluginWithName('hd_moonray_debug').path)
+    return getattr(delegate, 'hdMoonray_lastRenderError', None)  # an older delegate has none
+
+
+def _render_error(viewport=False):
+    """Why the last frame didn't start, or '': Blender shows no error of a delegate (RndrRenderer.cc)."""
+    text, read = ctypes.create_string_buffer(1000), _last_render_error()
+    return text.value.decode('utf-8', 'replace') if read and read(viewport, text, len(text)) else ''
 
 
 def _frame_path(path, frame):
@@ -172,6 +187,8 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
         finally:
             if self._motion:  # the depsgraph is at shutter open
                 motion.frame_set(self, self._motion.time.frame)
+        if self.engine_ptr and (error := _render_error()):
+            self.report({'ERROR'}, f"MoonRay couldn't render the frame: {error}")
         if self._checkpoint_path and os.path.exists(self._checkpoint_path + partial.PART):
             self.report({'ERROR'}, f"The last checkpoint is incomplete or couldn't replace {self._checkpoint_path}, "
                                    f"which another program may have open: it is {partial.PART} next to it")
@@ -181,6 +198,11 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
             result = self.get_result()
             for key, value in stamp.items():
                 result.stamp_data_add_field(key, value)
+
+    def view_draw(self, context, depsgraph):
+        super().view_draw(context, depsgraph)
+        if self.engine_ptr and (error := _render_error(viewport=True)):
+            self.update_stats("MoonRay couldn't render", error)  # Blender drops the reports of a viewport
 
     def update_render_passes(self, scene, render_layer):
         for name, _, channels, chan_id, kind in passes.enabled_passes(render_layer, scene):

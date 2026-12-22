@@ -48,6 +48,8 @@ it lists what it skips. `HDMOONRAY_BLENDER`, `HDMOONRAY_HUSK` and `HDMOONRAY_MAY
 python tests\run.py                      # everything that checks itself: minutes, longer on a busy machine
 python tests\run.py test_host blender_objects
 python tests\run.py -j 1 maya_render maya_scene maya_features
+python tests\run.py -j 1 --threads 8    # one script at a time, on 8 processors
+python tests\run.py --core build\stage\core moonray_unicode moonray_normal_maps
 python tests\run.py --install build\stage      # other delegates than install\blender, houdini and maya; --core: MoonRay
 python tests\run.py --addon build\dist\stage   # an installed or packaged copy (the folder that holds moonray_hydra)
 python tests\run.py --record before      # then edit, record again and compare
@@ -57,11 +59,16 @@ python tests\run.py --compare before after
 
 It copies the Blender extension and the Maya module from the working tree into `build\tests`, each with the installed
 `paths.json`, so edits are tested without installing. Images and logs go to `build\tests\run` (`run2` if another run is
-using it), emptied by each run. `-j N` sets how many scripts run at a time. A script that takes an hour is stopped, with
+using it), emptied by each run. `-j N` sets how many scripts run at a time. `--threads N` keeps each script, with all it
+starts, on N of the machine's processors, whatever the host. Without it they share all of them: MoonRay in Blender and
+Houdini starts a thread for nearly every one, and `blender -t` doesn't change that. A script that takes an hour is stopped, with
 all it started, and fails.
 
 A recording holds every setting the extension sends to Hydra, per script and output file, so a refactoring should give 0
 differences. Renders take 1 sample then: a script's own checks may fail, which is noted, not counted as a failure.
+
+`moonray_*.py` run the programs of the core that `--core` names, in the environment of `scripts\moonray_env.ps1`:
+`moonray_unicode` (files in folders that aren't ASCII) and `moonray_normal_maps` (normal maps on mirrored UVs).
 
 `test_*.py` need no Blender or Maya (`tests/plain.py` loads the extension's modules, `tests/plain_maya.py` stands in for
 Maya). `tests/nd_classes.txt` lists MoonRay's `ND_*` classes: `test_nd_classes.py` compares it with the installed core,
@@ -85,7 +92,7 @@ have the same command line, with absolute paths:
 # Debug: $env:HDMOONRAY_RDLA_OUTPUT='build/blender_scene.rdla'; $env:HDM_LOG_FILE='stdout' (prim syncs)
 ```
 
-MoonRay itself (`python tests\moonray_normal_maps.py` checks normal maps on mirrored UVs in it), and Houdini:
+MoonRay itself, and Houdini:
 
 ```powershell
 . scripts\moonray_env.ps1               # runtime PATH, RDL2_DSO_PATH, MOONRAY_CLASS_PATH
@@ -175,11 +182,13 @@ How the extension gets around Blender's Hydra export (all render settings, from 
   `view_layer_eval`, only they have the frame's animation. The same for the add-on's own properties. Blender copies an
   assignment from Python to the evaluated ID only if the property has an update callback: `objects.tagged` gives every
   property one. Adding or removing collection items (light filters) in Python needs `update_tag()` on the ID.
+- **Errors**: Blender shows none of the delegate's. When a frame doesn't start, `render()` and `view_draw()` get the reason
+  from `hdMoonray_lastRenderError` (`RndrRenderer.cc`) through ctypes: a report, or text in the viewport's corner.
 - **Changed settings without a dirty prim**: `RenderDelegate::applyHostOverrides()` runs in every `_Execute` and
   re-applies the JSON that changed. A property that *replaces* Hydra data (subdivision) tags the mesh instead, so that
   Blender sends the original again.
 - **Light linking**: `lightLink`/`shadowLink` in the light's JSON name a category; objects list theirs. Light sets are
-  cached by a hash of their contents, so a changed link drops the cache and relinks every geometry.
+  found by their contents (`LightLinks.cc`), and a changed link relinks every geometry.
 - **Motion blur** (final renders, `motion.py`): the engine moves the depsgraph to shutter close
   (`RenderEngine.frame_set`), records transforms and points, then renders at shutter open. Shading is therefore evaluated at shutter open, not mid-frame.
   Instances (along straight lines, also when they turn) and particle hair: instances are matched by emitter, source and persistent ID and
@@ -285,23 +294,21 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
 
 - Translator approximations left (warned on the console): Add Shader of two non-emissive shaders is a 50/50 mix
   (MoonRay mixes parameters, not lobes, and clamps colours at 1, so doubling the colours doesn't undo the half);
-  Hosek / Wilkie skies are multiple scattering with fitted dust; Gabor is Perlin; Voronoi points differ from Cycles, 2D/4D are 3D,
-  Detail is ignored, Smooth F1 Color/Position use the nearest cell; Light Path outputs are constants except
-  ray-type -> Mix Shader -> Output (RaySwitchMaterial); Bevel, Ambient Occlusion, Shader to RGB, Holdout, Thin Film
-  unsupported; equidistant fisheye on non-square images is circular (Cycles' is an
+  Hosek / Wilkie skies are multiple scattering with fitted dust; Gabor is Perlin; Voronoi points differ from Cycles,
+  1D/2D/4D are 3D, Detail is ignored, Smooth F1 Color/Position use the nearest cell; Light Path outputs are constants
+  except ray-type -> Mix Shader -> Output (RaySwitchMaterial); Bevel, Ambient Occlusion, Shader to RGB, Thin Film
+  unsupported; Holdout is transparent; equidistant fisheye on non-square images is circular (Cycles' is an
   ellipse; `FisheyeCamera` has one scale for both axes);
-  mirror ball, lens polynomial, central cylindrical render perspective; tangent normal maps are a little off on
-  unevenly scaled objects (the tangent frame is in world space). Subsurface looks more saturated than Cycles'
-  random walk; a Diffuse+Glossy mix is darker; Cycles' bump shadowing term is not reproduced.
+  mirror ball, lens polynomial, central cylindrical and cubemap face cameras render perspective;
+  tangent normal maps are a little off on unevenly scaled objects (the tangent frame is in world space).
+  Subsurface looks more saturated than Cycles' random walk; a Diffuse+Glossy mix is darker; Cycles' bump shadowing term is not reproduced.
 - Glitter in vectorized mode can be much slower than scalar with few large or extremely dense flakes (a four-sphere
   sheet with densities 4-1000: 375 s vs 82 s); equal at the defaults (density 100, size 0.01). Not looked into.
-- Checker Texture with Generated coordinates on a flat plane is speckled: rounding at a cell boundary.
 - `Rgb` sockets can't go below 0 (TMI, ImageMap offset); shader nodes can't reference objects, so the ProjectCamera*
   maps are left out of the Add menu (`nodes.UNLISTED`).
 - Only one Cryptomatte type per render. `RndrRenderer.cc` declares three `pbr::CryptomatteBuffer` methods itself
   (`Cryptomatte.h` isn't installed; `shortcut:` comment).
-- Emissive light group labels follow the material.
-- An unlinked light added to existing light sets leaves their hash keys stale (duplicate sets only).
+- Emissive light group labels follow the material: it gets none if its objects are in different groups.
 - No motion blur for volumes or the viewport; no shadow catcher or holdout (MoonRay has
   neither); see `dcc/blender/README.md`.
 - Arras distributed rendering and the Qt apps are not ported. Unit tests are off.
@@ -319,11 +326,11 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
 - Several renderers in one process take turns (`RndrRenderer`, `sDriverMutex`), as MoonRay has one render driver. A viewport
   gives way to final renders and previews, then starts again; a preview waits for a running final render; after a
   cancelled render the next one can wait 2 s. Tested with nested previews and two Hydra engines, not with real windows.
-- With Persistent Data: a changed frame is prepared twice; passes that are turned off go on rendering until the engine is
+- With Persistent Data: passes that are turned off go on rendering until the engine is
   freed; a moved camera loads geometry and shaders again, so that Normal and Position stay in camera space.
 - Orbiting a viewport doesn't do that: Normal and Position stay in the space of its first camera.
-- A frame that fails to start is black in Blender, or the previous image with Persistent Data, with only an error on the
-  console: Blender doesn't read the delegate's `huskErrorStatus`, and Python has no way to it.
+- A frame that fails to start is black in Blender, or the previous image with Persistent Data. Blender reports why,
+  and an animation stops there without writing that frame.
 - World volumes hide the sky, so light portals give no light in them.
 - Two-stage EXR output of `moonray.exe` writes to `/tmp` and fails: set `two_stage_output` to false.
 

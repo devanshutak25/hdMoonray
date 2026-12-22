@@ -1,6 +1,7 @@
 """Runs the tests, or records what the extension sends to Hydra and compares two recordings.
 
-  python tests/run.py [names]                every test that checks itself: plain (test_*.py), Blender, Houdini, Maya
+  python tests/run.py [names]                every test that checks itself: plain (test_*.py), MoonRay, Blender,
+                                             Houdini, Maya
   python tests/run.py --record NAME [names]  record every headless Blender script, at 1 sample per pixel
   python tests/run.py --compare A B          the differences between two recordings
 
@@ -9,9 +10,12 @@ delegate yet, are skipped and listed. Blender and Maya get a copy of the working
 installed first except the delegates. Everything is written to build/tests."""
 import argparse
 import concurrent.futures
+import ctypes
 import hashlib
 import json
 import os
+import queue
+import random
 import re
 import shutil
 import subprocess
@@ -21,14 +25,14 @@ from pathlib import Path
 from typing import NamedTuple
 
 from package_check import BLENDER, HERE, HUSK, MAYAPY, ROOT
-from runtime_layout import maya_module
+from runtime_layout import environment, maya_module
 
 sys.path.insert(0, str(ROOT / 'dcc/maya/scripts'))
 from moonray_job import Job
 
 BUILD = ROOT / 'build/tests'
 BLENDER, HUSK, MAYAPY = Path(BLENDER), Path(HUSK), Path(MAYAPY)
-HOUDINI = {'husk_checks', 'husk_delegate', 'hydra_edits', 'solaris_render'}
+HOUDINI = {'husk_checks', 'husk_delegate', 'husk_geometry', 'husk_render', 'hydra_edits', 'solaris_render'}
 PACKAGES = {'package_blender', 'package_houdini', 'package_maya'}  # package_check.py with a zip of scripts/package.py
 
 # A new script runs by default; these only when named.
@@ -156,8 +160,11 @@ def host_of(name):
     return 'Python', Path(sys.executable), ''
 
 
-def missing(name, install, addon):
+def missing(name, install, addon, core):
     """Why a script can't run here, or None."""
+    moonray = core / 'bin/moonray.exe'
+    if name.startswith('moonray_') and not moonray.is_file():
+        return f'no {moonray}: build and install MoonRay core first (README.md, Build), or give its folder with --core'
     host, program, variable = host_of(name)
     if not program.is_file():
         return f'no {host} at {program}: set {variable}'
@@ -199,6 +206,10 @@ def command(name, folders, out, threads, record):
     houdini = {'HOUDINI_USER_PREF_DIR': out / 'houdini__HVER__', 'HOUDINI_PACKAGE_DIR': install / 'houdini/packages'}
     if name.startswith('test_'):
         return Command([*python, script, addon], marker='')
+    if name.startswith('moonray_'):
+        env = environment(folders['core'], folders['core'])  # what scripts/moonray_env.ps1 sets
+        return Command([*python, script, folders['core'], out],
+                       env={k: env[k] for k in ('PATH', 'RDL2_DSO_PATH', 'MOONRAY_CLASS_PATH')})
     if name in PACKAGES:
         return Command([*python, HERE / 'package_check.py', name.removeprefix('package_'), out])
     if name.startswith('husk_'):  # get the delegate from their arguments
@@ -217,14 +228,24 @@ def command(name, folders, out, threads, record):
                     *([script] if record else [])], BLENDER.parent, marker='RECORDED' if record else 'MOONRAY_TEST_OK')
 
 
+def processor_sets(threads, jobs):
+    """An affinity mask for each script that runs at a time: threads processors, apart from the others' as long as there
+    are enough. They start anywhere, as another run may be at work."""
+    kernel32, own, system = ctypes.windll.kernel32, ctypes.c_size_t(), ctypes.c_size_t()
+    kernel32.GetProcessAffinityMask(ctypes.c_void_p(-1), ctypes.byref(own), ctypes.byref(system))
+    bits = [1 << i for i in range(64) if own.value >> i & 1]
+    first = random.randrange(len(bits))
+    return [sum({bits[(first + job * threads + i) % len(bits)] for i in range(threads)}) for job in range(jobs)]
+
+
 def tail(log):
     """The end of a log, without MoonRay's report on each render."""
     noise = re.compile(r'\d\d:\d\d:\d\d .*\| |Render prep time|Starting render prep|.* render +\| Saved')
     return [line for line in log.read_text('utf-8', 'replace').splitlines() if line and not noise.match(line)][-25:]
 
 
-def run(name, folders, out, threads, record):
-    """(passed, seconds, note, log) of one script."""
+def run(name, folders, out, threads, record, mask=None):
+    """(passed, seconds, note, log) of one script. mask: one of processor_sets()."""
     out = out / name
     out.mkdir()
     args, cwd, extra, marker = command(name, folders, out, threads, record)
@@ -238,6 +259,8 @@ def run(name, folders, out, threads, record):
                                    stderr=subprocess.STDOUT)
         job = Job()
         job.add(process)
+        if mask:  # what it starts inherits this
+            ctypes.windll.kernel32.SetProcessAffinityMask(ctypes.c_void_p(int(process._handle)), ctypes.c_size_t(mask))
         try:
             code = process.wait(TIMEOUT)
         except BaseException as e:  # too long, or Ctrl+C
@@ -257,14 +280,14 @@ def run(name, folders, out, threads, record):
     return not code and bool(marked), time.time() - start, note, log
 
 
-def run_all(names, addon, record, jobs, install, core):
+def run_all(names, addon, record, jobs, threads, install, core):
     if record:
         out = fresh(BUILD / 'recordings' / record)
         if not out:
             sys.exit(f'Recording {record!r} is in use')
     else:
         out = next(filter(None, (fresh(BUILD / f'run{n}') for n in ('', *range(2, 100)))))
-    skipped = {n: why for n in names if (why := missing(n, install, addon))}
+    skipped = {n: why for n in names if (why := missing(n, install, addon, core))}
     names = [n for n in names if n not in skipped]
     if not addon:
         in_blender = any(n.startswith('blender_') for n in names)
@@ -282,9 +305,20 @@ def run_all(names, addon, record, jobs, install, core):
             print(''.join(f'    {line}\n' for line in tail(log)) + f'    ({log})', flush=True)
 
     folders = {'addon': addon, 'install': install, 'core': core, 'maya': maya}
-    args = folders, out, max(1, os.cpu_count() // jobs), record
+    args = folders, out, threads or max(1, os.cpu_count() // jobs), record
+    masks = queue.SimpleQueue()
+    for mask in processor_sets(threads, jobs) if threads else [None] * jobs:
+        masks.put(mask)
+
+    def run_limited(name):
+        mask = masks.get()
+        try:
+            return run(name, *args, mask)
+        finally:
+            masks.put(mask)
+
     with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
-        tests = {pool.submit(run, n, *args): n
+        tests = {pool.submit(run_limited, n): n
                  for n in sorted(names, key=lambda n: n not in SLOW) if n not in WINDOW}
         try:
             for test in concurrent.futures.as_completed(tests):
@@ -294,7 +328,7 @@ def run_all(names, addon, record, jobs, install, core):
             raise
     for name in names:  # one at a time: they take screenshots after fixed waits
         if name in WINDOW:
-            report(name, *run(name, *args))
+            report(name, *run_limited(name))
     print(f'{len(names) - len(failed)}/{len(names)} {"recorded" if record else "passed"} in {time.time() - start:.0f} s'
           + (f", failed: {', '.join(sorted(failed))}" if failed else '')
           + (f", {len(skipped)} skipped: {', '.join(sorted(skipped))}" if skipped else ''))
@@ -313,14 +347,19 @@ def main():
     ap.add_argument('--install', type=Path, default=ROOT / 'install', metavar='DIR',
                     help='the folder of the installed delegates (default install)')
     ap.add_argument('--core', type=Path, default=ROOT / 'install/core', metavar='DIR',
-                    help='the installed MoonRay core, for husk_* (default install/core)')
+                    help='the installed MoonRay core, for husk_* and moonray_* (default install/core)')
     ap.add_argument('-j', type=int, default=4, metavar='N', help='scripts at a time (default 4)')
+    ap.add_argument('--threads', type=int, metavar='N', help='processors for each script and all it starts. Without it '
+                    'the scripts share all, and MoonRay in Blender and Houdini takes nearly every one')
     args = ap.parse_args()
+    if args.threads is not None and args.threads < 1:
+        ap.error('--threads takes 1 or more')
     sys.stdout.reconfigure(errors='replace')  # logs hold characters the console may lack
     if args.compare:
         return compare(*args.compare)
 
-    scripts = {p.stem for kind in ('test', 'blender', 'maya') for p in HERE.glob(f'{kind}_*.py')} | HOUDINI | PACKAGES
+    scripts = {p.stem for kind in ('test', 'moonray', 'blender', 'maya')
+               for p in HERE.glob(f'{kind}_*.py')} | HOUDINI | PACKAGES
     if args.record:
         if not re.fullmatch(r'[\w-]+', args.record):  # it names a folder that is emptied
             sys.exit(f'A recording is named with letters, digits, - and _, not {args.record!r}')
@@ -334,7 +373,8 @@ def main():
     if addon and not (addon / 'moonray_hydra/paths.json').is_file():
         sys.exit(f'{addon / "moonray_hydra/paths.json"} is missing: --addon takes the folder that holds an '
                  'installed or packaged moonray_hydra')
-    passed = run_all(names, addon, args.record, max(1, args.j), args.install.resolve(), args.core.resolve())
+    passed = run_all(names, addon, args.record, max(1, args.j), args.threads,
+                     args.install.resolve(), args.core.resolve())
     if not args.names and not args.record:
         print(ON_REQUEST)
     return passed

@@ -1,4 +1,5 @@
-# The recordings of tests/run.py: what normalise() removes and keeps, and how differences() pairs the renders:
+# The recordings of tests/run.py: what normalise() removes and keeps, and how differences() pairs the renders; and the
+# limits on a script, its time and its processors:
 #   python tests/test_run.py
 import subprocess
 import sys
@@ -61,4 +62,17 @@ try:
     assert not running(child) and other.poll() is None
 finally:
     other.kill()
+
+# --threads: a script and what it starts get that many processors, others than the scripts beside it.
+own = run.processor_sets(64, 1)[0].bit_count()  # fewer than the machine's if this test is limited itself
+masks = run.processor_sets(2, 3)
+assert [m.bit_count() for m in masks] == [min(2, own)] * 3, masks
+assert (masks[0] | masks[1] | masks[2]).bit_count() == min(6, own), masks
+MASK = ('import ctypes; own = ctypes.c_size_t(); system = ctypes.c_size_t(); ctypes.windll.kernel32'
+        '.GetProcessAffinityMask(ctypes.c_void_p(-1), ctypes.byref(own), ctypes.byref(system)); print("mask", own.value)')
+run.command = lambda *args: run.Command([sys.executable, '-c', 'import subprocess, sys, time; time.sleep(0.5); '
+                                         f'subprocess.run([sys.executable, "-c", {MASK!r}])'], marker='mask')
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+    log = run.run('limited', {}, Path(tmp), 2, None, masks[0])[3].read_text()
+assert int(log.split()[1]) == masks[0], (log, masks)
 print('RUN_OK')
