@@ -2,10 +2,11 @@
 # DwaBaseMaterial, mixed with a DwaMetalMaterial):
 #   blender.exe -b --factory-startup --python tests\blender_moonray_nodes.py -- <addon_parent> <out.png>
 import sys, json, bpy
-addon_parent, out = sys.argv[sys.argv.index('--') + 1:]
-sys.path.insert(0, addon_parent)
-import moonray_hydra  # noqa: E402
-moonray_hydra.register()
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent))
+import harness  # noqa: E402
+
+out, = harness.start()
 from moonray_hydra import export, nodes  # noqa: E402
 scene = bpy.context.scene
 scene.render.engine = 'HYDRA_MOONRAY'
@@ -16,8 +17,7 @@ for c in nodes.NODE_CLASSES:
     try:
         n = nt.nodes.new(c.bl_idname)
         b = export.Builder('/x')
-        b.emit(n, n.outputs[0])
-        json.dumps(b.nodes)
+        json.dumps(b.network(b.emit(n, n.outputs[0])))
     except Exception as e:
         bad.append((c.bl_idname, repr(e)))
 assert not bad, bad
@@ -52,13 +52,10 @@ ms = mix.sockets()
 nt.links.new(base.outputs[0], ms['material0'])
 nt.links.new(metal.outputs[0], ms['material1'])
 nt.links.new(mix.outputs[0], outn.inputs['Surface'])
-assert '"DwaMixMaterial"' in export.material_network(mat, '/scene/M_X')
+assert "'DwaMixMaterial'" in str(export.translate_material(mat, '/scene/M_X')[0])
 scene.render.resolution_x, scene.render.resolution_y = 320, 240
 scene.moonray.pixel_samples = 4
-scene.render.filepath = out
-bpy.ops.render.render(write_still=True)
-from pathlib import Path
-assert Path(out).exists()
+harness.render(out)
 # Panel states, values and usage survive save and reload
 m.use_fake_user = True
 blend = str(Path(out).with_suffix('.blend'))

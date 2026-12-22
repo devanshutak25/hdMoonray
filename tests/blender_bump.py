@@ -7,12 +7,10 @@ from pathlib import Path
 
 import bpy
 
-addon_parent, out_dir = sys.argv[sys.argv.index('--') + 1:]
-out_dir = Path(out_dir)
-out_dir.mkdir(parents=True, exist_ok=True)
-sys.path.insert(0, addon_parent)
-import moonray_hydra  # noqa: E402
-moonray_hydra.register()
+sys.path.insert(0, str(Path(__file__).parent))
+import harness  # noqa: E402
+
+out_dir, = harness.start_in_dir()
 
 scene = bpy.context.scene
 bpy.ops.object.select_all(action='SELECT')
@@ -180,10 +178,7 @@ scene.render.resolution_x, scene.render.resolution_y = 800, 400
 scene.render.image_settings.color_mode = 'RGB'
 scene.moonray.pixel_samples = 8
 scene.cycles.samples = 64
-for engine, name in (('HYDRA_MOONRAY', 'moonray'), ('CYCLES', 'cycles')):
-    scene.render.engine = engine
-    scene.render.filepath = str(out_dir / f"bump_{name}.png")
-    bpy.ops.render.render(write_still=True)
+harness.render_both(out_dir / 'bump')
 scene.render.engine = 'HYDRA_MOONRAY'
 bpy.ops.wm.save_as_mainfile(filepath=str(out_dir / "bump.blend"))
 print("MOONRAY_TEST_OK")

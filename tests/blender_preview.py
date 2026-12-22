@@ -11,12 +11,10 @@ from pathlib import Path
 
 import bpy
 
-addon_parent, out_dir = sys.argv[sys.argv.index('--') + 1:][:2]
-out_dir = Path(out_dir)
-out_dir.mkdir(parents=True, exist_ok=True)
-sys.path.insert(0, addon_parent)
-import moonray_hydra  # noqa: E402
-moonray_hydra.register()
+sys.path.insert(0, str(Path(__file__).parent))
+import harness  # noqa: E402
+
+out_dir, *_ = harness.start_in_dir()
 
 s = bpy.context.scene
 s.render.engine = 'HYDRA_MOONRAY'
@@ -84,7 +82,4 @@ try:
 except Exception as e:  # the tiles are there anyway
     print('no mosaic:', e)
 print('PREVIEW_DONE', len(bad), 'failing')
-if bad:
-    print('\n'.join(bad))
-    sys.exit(1)
-print('MOONRAY_TEST_OK')
+harness.finish(bad)

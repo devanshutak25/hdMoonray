@@ -1,18 +1,20 @@
 # MoonRay node layout: for every MoonRay shader node class, checks that each MoonRay attribute is exactly one input
-# socket, inside the panel of its section (nodes._sections), that section toggles are panel toggles, that menus have
+# socket, inside the panel of its section (Shader.section_of), that section toggles are panel toggles, that menus have
 # shader_nodes.json's enum items, that defaults and ranges match, that socket names are unique within a panel, and that
 # Blender's socket usage inference greys out exactly the inputs the "enable if" / "disable when" wiring should, in a few
 # toggle/enum/number states. Then a few cases from the metadata audit (build/agent_audit/report.md):
 #   blender.exe -b --factory-startup --python tests\blender_node_layout.py -- <addon_parent>
 # Prints MOONRAY_TEST_OK, or the failures and MOONRAY_TEST_FAIL.
 import sys
+from pathlib import Path
+
 import bpy
 
-addon_parent = sys.argv[sys.argv.index('--') + 1:][0]
-sys.path.insert(0, addon_parent)
-import moonray_hydra  # noqa: E402
-moonray_hydra.register()
-from moonray_hydra import nodes  # noqa: E402
+sys.path.insert(0, str(Path(__file__).parent))
+import harness  # noqa: E402
+
+harness.start()
+from moonray_hydra import catalogue, nodes  # noqa: E402
 
 bpy.context.scene.render.engine = 'HYDRA_MOONRAY'
 nt = bpy.data.materials.new('Layout').node_tree
@@ -33,13 +35,13 @@ def close(a, b):
 
 def expected_usage(c, values):
     """Which attributes the inner tree's wiring uses, given the values of the condition attributes: an attribute is
-    used when no disable clause holds (nodes._clauses), and the attribute of a clause's k-th term also when the
+    used when no disable clause holds (Shader.conditions), and the attribute of a clause's k-th term also when the
     clauses after it don't hold and the clause's terms before k do (the switches on it are reached)."""
-    by_name = c.ATTRS_BY_NAME
+    shader, by_name = catalogue.SHADERS[c.CLASS], c.ATTRS_BY_NAME
     used = set()
     for a in c.ATTRS:
-        clauses = nodes._clauses(a, by_name)
-        holds = [[nodes._holds(by_name[k], op, v, values[k]) for k, op, v in cl] for cl in clauses]
+        clauses = shader.conditions(a['name'])
+        holds = [[catalogue.holds(by_name[k], op, v, values[k]) for k, op, v in cl] for cl in clauses]
         if not any(all(h) for h in holds):
             used.add(a['name'])
         for i, cl in enumerate(clauses):
@@ -52,8 +54,8 @@ def expected_usage(c, values):
 
 
 for c in nodes.NODE_CLASSES:
-    shader = next(s for s in nodes.SHADERS if s['class'] == c.CLASS)
-    titles, section_of, toggles = nodes._sections(shader)
+    shader = catalogue.SHADERS[c.CLASS]
+    titles, section_of, toggles = shader.sections, shader.section_of, shader.toggles
     try:
         n = nt.nodes.new(c.bl_idname)
     except Exception as e:
@@ -69,7 +71,7 @@ for c in nodes.NODE_CLASSES:
     if set(items) != set(ids):
         fail(c.CLASS, "interface inputs and moonray_ids differ")
     panels = [i for i in tree.interface.items_tree if i.item_type == 'PANEL']
-    if [p.name for p in panels] != [nodes.nice(t) for t in titles]:
+    if [p.name for p in panels] != [catalogue.nice(t) for t in titles]:
         fail(c.CLASS, f"panels {[p.name for p in panels]} != sections {titles}")
     sockets = n.sockets()
     if len(sockets) != len(want) or len(n.inputs) != len(want):
@@ -84,7 +86,7 @@ for c in nodes.NODE_CLASSES:
             continue
         i = section_of[name]
         panel = item.parent.name if item.parent is not None and item.parent.name else None
-        if panel != (nodes.nice(titles[i]) if i >= 0 else None):
+        if panel != (catalogue.nice(titles[i]) if i >= 0 else None):
             fail(c.CLASS, f"{name} in panel {panel!r}, section {titles[i] if i >= 0 else None!r}")
         is_toggle = toggles.get(i) == name
         if item.is_panel_toggle != is_toggle:
@@ -102,7 +104,7 @@ for c in nodes.NODE_CLASSES:
                 fail(c.CLASS, f"link socket {name} shows a value")
             continue
         if 'enum' in a:
-            titles_ = [t for _, t in nodes._items(a)]
+            titles_ = [t for _, t in catalogue.enum_items(a)]
             if menus.get(name) != titles_ or len(set(titles_)) != len(titles_):
                 fail(c.CLASS, f"menu {name} items {menus.get(name)} != {titles_}")
             for key, _ in a['enum']:  # every item is selectable on the node
@@ -110,10 +112,10 @@ for c in nodes.NODE_CLASSES:
                     nodes._assign(s, a, key)
                 except Exception as e:
                     fail(c.CLASS, f"menu {name} can't take {key!r}: {e}")
-            nodes._assign(s, a, nodes._enum_default(a))
-            if item.default_value != dict(nodes._items(a))[nodes._enum_default(a)]:
+            nodes._assign(s, a, catalogue.default(a))
+            if item.default_value != dict(catalogue.enum_items(a))[catalogue.default(a)]:
                 fail(c.CLASS, f"menu {name} interface default {item.default_value!r}")
-        got, exp = nodes._get(s, a), nodes._default(a)
+        got, exp = nodes._get(s, a), catalogue.default(a)
         if isinstance(got, list):
             exp = (list(exp) + [1.0] * len(got))[:len(got)]
         if not close(got, exp):
@@ -138,7 +140,7 @@ for c in nodes.NODE_CLASSES:
     for state in range(4):
         values = {}
         for a in conds:
-            s, v = sockets[a['name']], nodes._default(a)
+            s, v = sockets[a['name']], catalogue.default(a)
             if state == 1 and isinstance(v, bool):
                 v = not v
             if state == 2 and 'enum' in a:
@@ -203,3 +205,5 @@ for f in fails[:200]:
     print('FAIL', f)
 print('CLASSES', len(nodes.NODE_CLASSES), 'FAILURES', len(fails))
 print('MOONRAY_TEST_OK' if not fails else 'MOONRAY_TEST_FAIL')
+if fails:
+    sys.exit(1)

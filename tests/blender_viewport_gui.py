@@ -4,7 +4,7 @@
 # Switches the 3D viewport to Rendered shading, then edits materials (Blender and MoonRay nodes), the world (colour,
 # HDRI, procedural dome), objects, the light, the camera and a MoonRay setting, screenshotting the viewport after each
 # edit. Each check compares a screenshot with the one before the edit. Prints MOONRAY_GUI_OK or MOONRAY_GUI_FAIL,
-# writes <out_dir>/results.json, then quits Blender (exit code 0 unless something crashed).
+# writes <out_dir>/results.json, then quits Blender (exit code 1 if a check failed).
 import json
 import math
 import sys
@@ -15,12 +15,10 @@ from pathlib import Path
 import bpy
 import numpy as np
 
-addon_parent, out_dir = sys.argv[sys.argv.index('--') + 1:][:2]
-out_dir = Path(out_dir)
-out_dir.mkdir(parents=True, exist_ok=True)
-sys.path.insert(0, addon_parent)
-import moonray_hydra  # noqa: E402
-moonray_hydra.register()
+sys.path.insert(0, str(Path(__file__).parent))
+import harness  # noqa: E402
+
+out_dir, *_args = harness.start_in_dir()
 
 scene = bpy.context.scene
 scene.render.engine = 'HYDRA_MOONRAY'
@@ -295,7 +293,6 @@ STEPS = [
 
 
 # Optional step names after <out_dir> run only those steps; "pre:<step>" applies a step before Rendered mode starts.
-_args = sys.argv[sys.argv.index('--') + 3:]
 for a in _args:
     if a.startswith('pre:'):
         next(s for s in STEPS if s[0] == a[4:])[1]()
@@ -376,6 +373,8 @@ def tick():
     ok = all(r['ok'] for r in results)
     (out_dir / 'results.json').write_text(json.dumps(results, indent=1))
     log('MOONRAY_GUI_OK' if ok else 'MOONRAY_GUI_FAIL', sum(r['ok'] for r in results), '/', len(results))
+    if not ok:
+        harness.failed()
     bpy.ops.wm.quit_blender()
     return None
 

@@ -5,9 +5,11 @@
 # than 2% + 0.02 (12% for ops with singularities; Gabor is approximated and only reported). Voronoi features use MoonRay's
 # own random points, so only their statistics can match (Scale 40: about 1600 cells in view).
 import sys, bpy
-addon_parent, out = sys.argv[sys.argv.index('--') + 1:][:2]
-sys.path.insert(0, addon_parent)
-import moonray_hydra; moonray_hydra.register()
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent))
+import harness  # noqa: E402
+
+out, *only = harness.start()
 s = bpy.context.scene
 bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete()
 bpy.ops.mesh.primitive_plane_add(size=2); plane = bpy.context.object
@@ -97,7 +99,6 @@ VORONOI = ['F1:Distance', 'F1:Color', 'F1:Position', 'F2:Distance', 'F2:Color', 
            'F2:Distance:CHEBYCHEV', 'F1:Position:MINKOWSKI']
 cases = [('math', o) for o in MATH] + [('vec', o) for o in VEC] + [('tex', t) for t in TEX] +     [(k, m) for k in ('sep', 'comb') for m in ('RGB', 'HSV', 'HSL')] + [('voronoi', v) for v in VORONOI] +     [('ramp', r) for r in ('ShaderNodeFloatCurve', 'ShaderNodeRGBCurve', 'ShaderNodeValToRGB', 'ShaderNodeBlackbody',
                            'ShaderNodeWavelength')]
-only = sys.argv[sys.argv.index('--') + 3:]
 APPROX = {'ShaderNodeTexGabor'}  # approximated by Perlin noise
 SINGULAR = {'DIVIDE', 'POWER', 'LOGARITHM', 'INVERSE_SQRT', 'TANGENT'}  # a few huge pixels: looser tolerance
 lines, bad = [], []
@@ -108,7 +109,7 @@ for kind, op in cases:
     for eng, mode in (('HYDRA_MOONRAY', 'scalar'), ('HYDRA_MOONRAY', 'vectorized'), ('CYCLES', 'cycles')):
         s.render.engine = eng
         if eng == 'HYDRA_MOONRAY': s.moonray.execution_mode = mode
-        f = f'{out}_{mode}.exr'; s.render.filepath = f; bpy.ops.render.render(write_still=True)
+        f = f'{out}_{mode}.exr'; harness.render(f)
         r[mode] = stats(f)
     tol = lambda a, b: all(abs(x - y) <= 0.02 * max(1.0, abs(y)) + 0.02 for x, y in zip(a, b))
     flag = ('OK ' if tol(r['scalar'], r['vectorized']) else 'VEC') + (' ' if tol(r['scalar'], r['cycles']) else ' CYC')
@@ -120,8 +121,5 @@ for kind, op in cases:
     if flag.startswith('VEC') or (mean_off and op not in APPROX):
         bad.append(line)
 open(out + '_sweep.txt', 'w').write('\n'.join(lines))
-print('\n'.join(bad))
 print('SWEEP_DONE', len(lines), 'cases,', len(bad), 'failing')
-if bad:
-    sys.exit(1)
-print('MOONRAY_TEST_OK')
+harness.finish(bad)

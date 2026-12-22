@@ -1,16 +1,15 @@
-# Blender world -> hdMoonray environment, sent as the "moonray:light:/scene/World" render setting (JSON, see
-# applyOverride in Light.cc). Blender's Hydra export only knows a constant colour or a single HDRI:
+# Blender world -> hdMoonray environment, sent as the world dome's override (host.py, Light.cc). Blender's Hydra
+# export only knows a constant colour or a single HDRI:
 # - a constant Background, or one equirectangular Environment Texture (optionally turned by a Mapping node, which
 #   Blender's export already applies to the dome), stays an EnvLight with Blender's values (strength, visibility);
 # - anything else is translated like a material (export.py) into a map of the view direction, which hdMoonray puts
 #   on a MeshLight dome: MoonRay's EnvLight only takes images, and the user chose not to bake worlds to images;
 # - a MoonRay Environment node (EnvLight) sets the EnvLight's attributes directly.
-import json
 import math
 
 import mathutils
 
-from . import nodes
+from . import host, nodes
 from .export import C3, FLOAT, TRANSLATORS, V, V3, Builder, _image_path, _image_srgb
 
 
@@ -155,38 +154,37 @@ def _visibility(world):
     return params
 
 
-def world_setting(world):
-    """JSON for hdMoonray's "moonray:light:/scene/World" setting, or "" to keep Blender's export."""
+def _override(world):
+    """The world dome's override, or None to keep Blender's export."""
     tree = world.node_tree if world is not None and world.use_nodes else None
     out = tree and tree.get_output_node('CYCLES')
     if not out:
-        return ""
+        return None
     node = _linked_node(out.inputs['Surface'])
     if node is None:
-        return json.dumps({'params': {'intensity': 0.0}})
+        return {'params': {'intensity': 0.0}}
     warnings = []
     params = _visibility(world)
     result = {'params': params}
     try:
         if isinstance(node, nodes.MoonRayNode) and node.KIND == 'world':
-            b = Builder('/scene/World/mr_world', warn=warnings)
-            node.export(b, node.outputs[0])
-            params.update(b.nodes[-1]['params'])
+            b = Builder(f'{host.WORLD}/mr_world', warn=warnings)
+            params.update(b.network(node.export(b, node.outputs[0]))['nodes'][-1]['params'])
             # Blender doesn't place the dome for worlds it can't read: give it Blender's usual orientation.
             # MoonRay's texture_rotation spins the image in its own plane, which tears an environment map: turn the dome
             # around the vertical axis instead.
             turn = mathutils.Matrix.Rotation(math.radians(params.pop('texture_rotation', 0.0)), 4, 'Z')
             dome = mathutils.Matrix([BLENDER_DOME_XFORM[i:i + 4] for i in range(0, 16, 4)])
             result['xform'] = [c for row in dome @ turn.transposed() for c in row]
-            return json.dumps(result)
+            return result
         if node.bl_idname not in ('ShaderNodeBackground', 'ShaderNodeEmission'):
             warnings.append(f"world output from {node.bl_idname} isn't supported")
-            return ""
+            return None
         color_in, strength_in = node.inputs['Color'], node.inputs['Strength']
         src = _linked_node(color_in)
         if not strength_in.is_linked and src is None:
             params.update(texture="", color=list(color_in.default_value)[:3], intensity=strength_in.default_value)
-            return json.dumps(result)
+            return result
         if not strength_in.is_linked and src is not None and src.bl_idname == 'ShaderNodeTexEnvironment' \
                 and _image_path(src.image) and src.projection == 'EQUIRECTANGULAR':
             vec = _linked_node(src.inputs['Vector'])
@@ -194,20 +192,26 @@ def world_setting(world):
                     vec.bl_idname == 'ShaderNodeMapping' and _rotation_only(vec)):
                 params.update(texture={'asset': _image_path(src.image)}, color=[1.0, 1.0, 1.0],
                               intensity=strength_in.default_value)
-                return json.dumps(result)
+                return result
         # Anything else: a procedural environment on a MeshLight dome.
-        b = WorldBuilder('/scene/World/mr_world', warnings)
+        b = WorldBuilder(f'{host.WORLD}/mr_world', warnings)
         color = b.mul(b.value(color_in, C3), b.value(strength_in, FLOAT))
         if color.const is not None:
             params.update(texture="", color=list(color.const), intensity=1.0)
-            return json.dumps(result)
-        root = next(x for x in b.nodes if x['path'] == color.ref)
-        b.nodes.remove(root)
-        b.nodes.append(root)  # the root last: hdMoonray's map
+            return result
         # texture="": Blender's export puts a placeholder colour image on the dome, which would tint the map.
         params.update(texture="", color=[1.0, 1.0, 1.0], intensity=1.0)
-        result['map'] = {'nodes': b.nodes, 'connections': b.connections}
-        return json.dumps(result)
+        result['map'] = b.network(color)
+        return result
     finally:
         for w in warnings:
             print(f"MoonRay: world '{world.name}': {w}")
+
+
+def world_overrides(depsgraph):
+    try:
+        override = _override(depsgraph.scene.world)
+    except Exception as e:  # never lose the render over the world: fall back to Blender's export
+        print(f"MoonRay: the world couldn't be translated ({e!r}); using Blender's export")
+        override = None
+    return {'light': {host.WORLD: override}}

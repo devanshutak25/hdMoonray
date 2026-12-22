@@ -7,12 +7,12 @@ from pathlib import Path
 
 import bpy
 import numpy as np
-import OpenImageIO as oiio
 
-addon_parent, out = sys.argv[sys.argv.index('--') + 1:][:2]
-sys.path.insert(0, addon_parent)
+sys.path.insert(0, str(Path(__file__).parent))
+import harness  # noqa: E402
+
+out, *mode = harness.start()
 import moonray_hydra  # noqa: E402
-moonray_hydra.register()
 
 scene = bpy.context.scene
 scene.render.engine = 'HYDRA_MOONRAY'
@@ -20,7 +20,7 @@ scene.render.resolution_x = scene.render.resolution_y = 128
 scene.moonray.pixel_samples = 16
 scene.moonray.denoise = False
 # Execution mode from the command line (default auto, i.e. vectorized): the groups must add up to Combined in each.
-scene.moonray.execution_mode = sys.argv[sys.argv.index('--') + 3] if len(sys.argv) > sys.argv.index('--') + 3 else 'auto'
+scene.moonray.execution_mode = (mode or ['auto'])[0]
 layer = scene.view_layers[0]
 GROUPS = ('key', 'fill', 'glow', 'env')
 for g in GROUPS:
@@ -46,14 +46,12 @@ world = scene.world
 world.node_tree.nodes['Background'].inputs['Color'].default_value = (0.1, 0.25, 0.1, 1)
 world.lightgroup = 'env'
 
-passes = {name: ch for name, _, ch, *_ in moonray_hydra._passes(layer)}
+passes = {name: ch for name, _, ch, *_ in moonray_hydra.passes.enabled_passes(layer)}
 for g in GROUPS:
     assert passes[f'Combined_{g}'] == 3, passes
 
 scene.render.image_settings.media_type = 'MULTI_LAYER_IMAGE'
-scene.render.filepath = out
-bpy.ops.render.render(write_still=True)
-assert Path(out).exists(), "no image written"
+harness.render(out)
 
 # Compositor: the Render Layers node offers every light group pass.
 tree = bpy.data.node_groups.new('LG', 'CompositorNodeTree')
@@ -64,18 +62,7 @@ missing = {f'Combined_{g}' for g in GROUPS} - offered
 assert not missing, f"Render Layers node lacks {missing}; has {sorted(offered)}"
 
 # Pixels: each group lights something; together they make the beauty.
-def read_exr(path):
-    """{channel name: 2D array} over every part: Blender 5 writes multilayer EXRs with one part per pass."""
-    out_channels = {}
-    for sub in range(oiio.ImageBuf(path).nsubimages):
-        buf = oiio.ImageBuf(path, sub, 0)
-        s = buf.spec()
-        px = buf.get_pixels(oiio.FLOAT).reshape(s.height, s.width, s.nchannels)
-        out_channels.update({n: px[:, :, i] for i, n in enumerate(s.channelnames)})
-    return out_channels
-
-
-exr = read_exr(out)
+exr, _ = harness.read_exr(out)
 
 
 def channels(prefix, comps='RGB'):

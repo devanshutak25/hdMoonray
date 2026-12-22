@@ -7,12 +7,10 @@ from pathlib import Path
 
 import bpy
 
-addon_parent, out_dir = sys.argv[sys.argv.index('--') + 1:][:2]
-out_dir = Path(out_dir)
-out_dir.mkdir(parents=True, exist_ok=True)
-sys.path.insert(0, addon_parent)
-import moonray_hydra  # noqa: E402
-moonray_hydra.register()
+sys.path.insert(0, str(Path(__file__).parent))
+import harness  # noqa: E402
+
+out_dir, *_ = harness.start_in_dir()
 
 scene = bpy.context.scene
 bpy.ops.object.select_all(action='SELECT')
@@ -174,10 +172,7 @@ cam.data.dof.aperture_blades = 6
 scene.render.resolution_x, scene.render.resolution_y = 960, 540
 scene.moonray.pixel_samples = 16
 scene.cycles.samples, scene.cycles.use_denoising = 128, False
-for engine, label in (('HYDRA_MOONRAY', 'moonray'), ('CYCLES', 'cycles')):
-    scene.render.engine = engine
-    scene.render.filepath = str(out_dir / f"showcase_{label}.png")
-    bpy.ops.render.render(write_still=True)
+harness.render_both(out_dir / 'showcase')
 scene.render.engine = 'HYDRA_MOONRAY'
 bpy.ops.wm.save_as_mainfile(filepath=str(out_dir / "showcase.blend"))
 print("MOONRAY_TEST_OK")

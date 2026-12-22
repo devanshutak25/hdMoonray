@@ -7,12 +7,10 @@ from pathlib import Path
 
 import bpy
 
-args = sys.argv[sys.argv.index('--') + 1:]
-addon_parent, out_dir = args[0], Path(args[1])
-hdri = args[2] if len(args) > 2 else None
-sys.path.insert(0, addon_parent)
-import moonray_hydra  # noqa: E402
-moonray_hydra.register()
+sys.path.insert(0, str(Path(__file__).parent))
+import harness  # noqa: E402
+
+out_dir, *hdri = harness.start_in_dir()
 
 scene = bpy.context.scene
 bpy.ops.object.select_all(action='SELECT')
@@ -48,14 +46,6 @@ LIGHTS = {
     'area_ellipse': dict(type='AREA', shape='ELLIPSE', size=2.0, size_y=0.5, energy=200, location=(0, -1, 3)),
 }
 
-
-def render(tag):
-    for engine, name in (('HYDRA_MOONRAY', 'moonray'), ('CYCLES', 'cycles')):
-        scene.render.engine = engine
-        scene.render.filepath = str(out_dir / f"lights_{tag}_{name}.png")
-        bpy.ops.render.render(write_still=True)
-
-
 for tag, p in LIGHTS.items():
     p = dict(p)
     loc, rot = p.pop('location', (0, 0, 3)), p.pop('rotation', (0, 0, 0))
@@ -65,13 +55,13 @@ for tag, p in LIGHTS.items():
     obj = bpy.data.objects.new(tag, data)
     obj.location, obj.rotation_euler = loc, rot
     scene.collection.objects.link(obj)
-    render(tag)
+    harness.render_both(out_dir / f'lights_{tag}')
     bpy.data.objects.remove(obj)
 
 if hdri:
     nodes, links = world.node_tree.nodes, world.node_tree.links
     env = nodes.new('ShaderNodeTexEnvironment')
-    env.image = bpy.data.images.load(hdri)
+    env.image = bpy.data.images.load(hdri[0])
     links.new(env.outputs['Color'], nodes['Background'].inputs['Color'])
-    render('hdri')
+    harness.render_both(out_dir / 'lights_hdri')
 print("MOONRAY_TEST_OK")

@@ -15,12 +15,10 @@ from pathlib import Path
 import bpy
 import mathutils
 
-addon_parent, out_dir, *only = sys.argv[sys.argv.index('--') + 1:]
-out_dir = Path(out_dir)
-out_dir.mkdir(parents=True, exist_ok=True)
-sys.path.insert(0, addon_parent)
-import moonray_hydra  # noqa: E402
-moonray_hydra.register()
+sys.path.insert(0, str(Path(__file__).parent))
+import harness  # noqa: E402
+
+out_dir, *only = harness.start_in_dir()
 
 TOL = 0.02
 s = bpy.context.scene
@@ -252,14 +250,7 @@ def pixels(f):
 def render(name, lit):
     s.moonray.denoise = False
     s.moonray.pixel_samples, s.cycles.samples = (16, 64) if lit else (4, 4)
-    tag = name.replace(':', '_')
-    files = []
-    for eng, e in (('HYDRA_MOONRAY', 'moonray'), ('CYCLES', 'cycles')):
-        s.render.engine = eng
-        s.render.filepath = str(out_dir / f'spaces_{tag}_{e}.exr')
-        bpy.ops.render.render(write_still=True)
-        files.append(pixels(s.render.filepath))
-    return files
+    return [pixels(f) for f in harness.render_both(out_dir / f"spaces_{name.replace(':', '_')}")]
 
 
 lines, bad, scale = [], [], None
@@ -285,7 +276,4 @@ for name in [*EMISSION, *LIT]:
 (out_dir / 'spaces.txt').write_text('\n'.join(lines))
 print('\n'.join(lines))
 print('SPACES_DONE', len(bad), 'failing')
-if bad:
-    print('\n'.join(bad))
-    sys.exit(1)
-print('MOONRAY_TEST_OK')
+harness.finish(bad)

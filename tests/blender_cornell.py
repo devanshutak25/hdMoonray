@@ -7,10 +7,10 @@ from pathlib import Path
 
 import bpy
 
-addon_parent, out = sys.argv[sys.argv.index('--') + 1:]
-sys.path.insert(0, addon_parent)
-import moonray_hydra  # noqa: E402
-moonray_hydra.register()
+sys.path.insert(0, str(Path(__file__).parent))
+import harness  # noqa: E402
+
+out, = harness.start()
 
 scene = bpy.context.scene
 bpy.ops.object.select_all(action='SELECT')
@@ -105,8 +105,6 @@ s.pixel_samples, s.light_samples, s.bsdf_samples = 10, 2, 2
 s.max_depth, s.max_diffuse_depth, s.max_glossy_depth, s.max_mirror_depth = 8, 4, 4, 6
 
 scene.render.image_settings.color_mode = 'RGB'  # black outside the box, not transparent
-scene.render.filepath = out
-bpy.ops.render.render(write_still=True)
-assert Path(out).exists(), "no image written"
+harness.render(out)
 bpy.ops.wm.save_as_mainfile(filepath=str(Path(out).with_suffix('.blend')))
 print("MOONRAY_TEST_OK", out)

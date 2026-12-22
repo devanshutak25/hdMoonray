@@ -8,7 +8,7 @@ import bpy
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
 
 from . import bake
-from .nodes import nice
+from .catalogue import nice
 from .panels import ENGINE_ID, Panel
 
 SCENE_VARIABLES = {a['name']: a for g in json.loads((Path(__file__).parent / 'scene_variables.json').read_text())

@@ -7,12 +7,13 @@ from pathlib import Path
 import bpy
 import numpy as np
 
+from . import host
+from .passes import BUILTIN_PASSES
+
 # type -> (label, view layer flag, pass name, channels)
-TYPES = {'COMBINED': ("Combined", 'use_pass_combined', 'Combined', 'RGB'),
-         'DIFFUSE_COLOR': ("Diffuse Color", 'use_pass_diffuse_color', 'Diffuse Color', 'RGB'),
-         'EMIT': ("Emission", 'use_pass_emit', 'Emission', 'RGB'),
-         'NORMAL': ("Normal (World)", 'use_pass_normal', 'Normal', 'XYZ'),
-         'POSITION': ("Position", 'use_pass_position', 'Position', 'XYZ')}
+TYPES = {key: ("Normal (World)" if key == 'NORMAL' else name, flag, name, ids[:3])
+         for key in ('COMBINED', 'DIFFUSE_COLOR', 'EMIT', 'NORMAL', 'POSITION')
+         for flag, name, _, _, ids, *_ in BUILTIN_PASSES if flag == f'use_pass_{key.lower()}'}
 
 _target = None  # (original object, submesh index) while a bake renders
 
@@ -21,14 +22,13 @@ def active():
     return _target is not None
 
 
-def camera_settings(depsgraph):
+def bake_overrides(depsgraph):
     """Replaces the render camera while baking."""
     if _target is None:
         return {}
     ob = next(i for i in depsgraph.ids if isinstance(i, bpy.types.Object) and i.original == _target[0])
-    return {'moonray:camera:class': 'BakeCamera',
-            'moonray:camera:bakeGeometry': f'/scene/O_{ob.as_pointer():016X}/SM_{_target[1]:04d}',
-            'moonray:opaqueBackground': False}
+    return {'camera': {'class': 'BakeCamera', 'bakeGeometry': host.address(ob, _target[1])},
+            'render': {'opaqueBackground': False}}
 
 
 def grow(rgb, filled, pixels):

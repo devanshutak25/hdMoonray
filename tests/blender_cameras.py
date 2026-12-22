@@ -7,11 +7,10 @@ from pathlib import Path
 
 import bpy
 
-addon_parent, out_dir = sys.argv[sys.argv.index('--') + 1:][:2]
-out_dir = Path(out_dir)
-sys.path.insert(0, addon_parent)
-import moonray_hydra  # noqa: E402
-moonray_hydra.register()
+sys.path.insert(0, str(Path(__file__).parent))
+import harness  # noqa: E402
+
+out_dir, *cases = harness.start_in_dir()
 
 scene = bpy.context.scene
 bpy.ops.object.select_all(action='SELECT')
@@ -67,18 +66,13 @@ def fisheye_equisolid():
 
 CASES = {'dof': dof, 'shift': shift, 'ortho': ortho, 'equirect': equirect,
          'fisheye_equidistant': fisheye_equidistant, 'fisheye_equisolid': fisheye_equisolid}
-cases = sys.argv[sys.argv.index('--') + 3:] or list(CASES)
-
-for case in cases:
+scene.moonray.pixel_samples = 8
+scene.moonray.denoise = False
+scene.cycles.samples, scene.cycles.use_denoising = 64, False
+for case in cases or CASES:
     # Back to the default camera, then apply the case.
     cam.type, cam.shift_x, cam.shift_y, cam.dof.use_dof = 'PERSP', 0, 0, False
     cam_obj.location, cam_obj.rotation_euler = (0, -8, 2.5), (math.radians(82), 0, 0)
     CASES[case]()
-    for engine, label in (('HYDRA_MOONRAY', 'moonray'), ('CYCLES', 'cycles')):
-        scene.render.engine = engine
-        scene.moonray.pixel_samples = 8
-        scene.moonray.denoise = False
-        scene.cycles.samples, scene.cycles.use_denoising = 64, False
-        scene.render.filepath = str(out_dir / f"camera_{case}_{label}.png")
-        bpy.ops.render.render(write_still=True)
+    harness.render_both(out_dir / f'camera_{case}')
 print("MOONRAY_TEST_OK")

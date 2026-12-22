@@ -5,6 +5,7 @@ import bpy
 from bpy.props import EnumProperty
 
 from . import bake, objects
+from .passes import LIGHTS
 
 ENGINE_ID = 'HYDRA_MOONRAY'
 texture_reloads = 0  # raised by "Reload Textures"; hdMoonray reloads when it changes
@@ -48,12 +49,11 @@ class MOONRAY_OT_reload_textures(bpy.types.Operator):
 # --- view layer ----------------------------------------------------------------------------------------------
 
 # Ready-made AOVs: name, kind, expression or state variable.
-_LIGHTS = '[<L.>O]'
 AOV_PRESETS = {
     'ALBEDO': ("Albedo", 'shader', 'albedo'), 'ROUGHNESS': ("Roughness", 'shader', 'roughness'),
     'SHADING_NORMAL': ("Shading Normal", 'shader', 'normal'), 'EMISSION': ("Material Emission", 'shader', 'emission'),
-    'DIRECT': ("Direct Light", 'lpe', 'C<..>' + _LIGHTS), 'INDIRECT': ("Indirect Light", 'lpe', 'C<..>.+' + _LIGHTS),
-    'CAUSTICS': ("Caustics", 'lpe', 'C<RD><.[GS]>+' + _LIGHTS), 'MOTION': ("Motion Vector", 'state', 'motionvec'),
+    'DIRECT': ("Direct Light", 'lpe', 'C<..>' + LIGHTS), 'INDIRECT': ("Indirect Light", 'lpe', 'C<..>.+' + LIGHTS),
+    'CAUSTICS': ("Caustics", 'lpe', 'C<RD><.[GS]>+' + LIGHTS), 'MOTION': ("Motion Vector", 'state', 'motionvec'),
     'WORLD_POSITION': ("World Position", 'state', 'Wp')}
 
 

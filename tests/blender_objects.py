@@ -11,12 +11,11 @@ import bpy
 import numpy as np
 import OpenImageIO as oiio
 
-args = sys.argv[sys.argv.index('--') + 1:]
-out_dir = Path(args[1])
-out_dir.mkdir(parents=True, exist_ok=True)
-sys.path.insert(0, args[0])
+sys.path.insert(0, str(Path(__file__).parent))
+import harness  # noqa: E402
+
+out_dir, *only = harness.start_in_dir()
 import moonray_hydra  # noqa: E402
-moonray_hydra.register()
 
 print = functools.partial(print, flush=True)
 SIZE = 64
@@ -48,15 +47,9 @@ def reset():
 def render(name):
     """The Combined pass, top row first."""
     path = out_dir / f'{name}.exr'
-    bpy.context.scene.render.filepath = str(path)
-    bpy.ops.render.render(write_still=True)
-    for part in range(oiio.ImageBuf(str(path)).nsubimages):
-        buf = oiio.ImageBuf(str(path), part, 0)
-        names = buf.spec().channelnames
-        if any('Combined.R' in n for n in names):
-            px = buf.get_pixels(oiio.FLOAT).reshape(buf.spec().height, buf.spec().width, -1)
-            return px[..., [next(i for i, n in enumerate(names) if n.endswith(f'Combined.{c}')) for c in 'RGBA']]
-    raise AssertionError('no Combined pass')
+    harness.render(path)
+    exr, _ = harness.read_exr(path)
+    return np.stack([exr[f'{bpy.context.view_layer.name}.Combined.{c}'] for c in 'RGBA'], axis=-1)
 
 
 def at(img, x, y):
@@ -159,6 +152,25 @@ def shadow_linking():
     lamp.light_linking.blocker_collection = None
     lamp.data.use_shadow = False
     close(at(render('shadow_off'), 0, 0)[0], lit, 0.05)
+
+
+@test
+def primvar_aov():
+    """A primvar AOV shows an attribute that no connected node reads."""
+    reset()
+    ob = plane(1.8, (0, 0, 0), None)
+    for d in ob.data.color_attributes.new('Paint', 'FLOAT_COLOR', 'CORNER').data:
+        d.color = 0.2, 0.6, 0.9, 1
+    ob.data.materials.append(material('Plain'))
+    layer = bpy.context.view_layer
+    aov = layer.moonray_aovs.add()
+    aov.name, aov.kind, aov.expression = 'Paint', 'primvars', 'Paint'
+    try:
+        render('primvar_aov')
+    finally:
+        layer.moonray_aovs.clear()
+    exr, _ = harness.read_exr(out_dir / 'primvar_aov.exr')
+    close([exr[f'{layer.name}.Paint.{c}'][SIZE // 2, SIZE // 2] for c in 'RGB'], [0.2, 0.6, 0.9])
 
 
 @test
@@ -486,7 +498,7 @@ def lightgroup_per_light():
     render('presets')
 
 
-chosen = [t for t in TESTS if not args[2:] or t.__name__ in args[2:]]
+chosen = [t for t in TESTS if not only or t.__name__ in only]
 passed = 0
 for t in chosen:
     try:
@@ -498,3 +510,5 @@ for t in chosen:
         if not isinstance(e, AssertionError):
             traceback.print_exc()
 print(f"{'MOONRAY_TEST_OK' if passed == len(chosen) else 'MOONRAY_TEST_FAILED'} {passed}/{len(chosen)}")
+if passed != len(chosen):
+    sys.exit(1)

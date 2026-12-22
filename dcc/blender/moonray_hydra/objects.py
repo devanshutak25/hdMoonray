@@ -1,21 +1,22 @@
-# Per-object and per-light data Blender's Hydra export leaves out, sent as "moonray:object:<prim>" (GeometryMixin.cc)
-# and "moonray:light:<prim>" (Light.cc) JSON render settings:
+# Per-object and per-light data Blender's Hydra export leaves out, sent as overrides (host.py; see GeometryMixin.cc and
+# Light.cc):
 # - ray visibility, light and shadow linking, light filters and textures, MoonRay geometry settings;
 # - attributes materials read (colour attributes, UV maps, any named attribute, object info);
 # - the original polygons of meshes MoonRay subdivides (Hydra gets triangles), with creases;
 # - the transforms and points at shutter close: Hydra gets a single time sample, at shutter open.
 # Large arrays go through temporary files of raw floats/ints.
+import functools
 import itertools
-import json
 import math
 import shutil
 import tempfile
 import weakref
+from typing import NamedTuple
 
 import bpy
 import numpy as np
 
-from . import export, nodes
+from . import export
 
 MESH_TYPES = {'MESH', 'SURFACE', 'FONT', 'CURVE', 'META'}  # exported as meshes, one prim per material slot
 GEOMETRY_TYPES = MESH_TYPES | {'CURVES', 'VOLUME'}
@@ -103,32 +104,6 @@ def _convert(v, kind):
     return v[:, :width] if v.shape[1] >= width else np.pad(v, ((0, 0), (0, width - v.shape[1])))
 
 
-def wanted_attributes(tree, seen=None):
-    """{(attribute name, primvar kind)} the shader nodes of a tree read, node groups included."""
-    out, seen = set(), seen if seen is not None else set()
-    if tree is None or tree in seen:
-        return out
-    seen.add(tree)
-    for n in tree.nodes:
-        t = n.bl_idname
-        if isinstance(n, nodes.MoonRayNode):
-            name = n.sockets().get('primitive_attribute_name')
-            if name is not None and name.default_value:
-                out |= {(name.default_value, k) for k in WIDTH}
-        elif t == 'ShaderNodeGroup':
-            out |= wanted_attributes(n.node_tree, seen)
-        elif t == 'ShaderNodeVertexColor':
-            out |= {(n.layer_name or export.ACTIVE_COLOR, 'color'), (n.layer_name or export.ACTIVE_COLOR, 'alpha')}
-        elif t == 'ShaderNodeAttribute' and n.attribute_name:
-            kind = {'GEOMETRY': '', 'VIEW_LAYER': 'layer:'}.get(n.attribute_type, 'object:')
-            out |= {(kind + n.attribute_name, 'color'), (kind + n.attribute_name, 'alpha')}
-        elif t == 'ShaderNodeUVMap' and n.uv_map:
-            out.add((n.uv_map, 'vec2'))
-        elif t == 'ShaderNodeObjectInfo':
-            out |= {('object:color', 'color'), ('object:color', 'alpha'), ('object:pass_index', 'float')}
-    return out
-
-
 def _path_value(owners, name):
     """Cycles' object and view layer attribute lookup: a custom property, else an RNA path, on the first owner."""
     for o in owners:
@@ -146,10 +121,14 @@ class Store:
     """Temporary files for arrays, and the geometry settings they belong to, kept until the object changes."""
 
     def __init__(self):
-        self.dir = tempfile.mkdtemp(prefix='moonray_')
         self.count = itertools.count()
-        self.cache = {}  # (object address, instanced) -> (key, {prim suffix: override})
-        weakref.finalize(self, shutil.rmtree, self.dir, True)
+        self.cache = {}  # object address -> (key, {submesh index: override})
+
+    @functools.cached_property
+    def dir(self):  # on first use: Blender also makes engines that never render
+        path = tempfile.mkdtemp(prefix='moonray_')
+        weakref.finalize(self, shutil.rmtree, path, True)
+        return path
 
     def file(self, array, dtype=np.float32):
         path = f'{self.dir}/{next(self.count)}.bin'
@@ -238,11 +217,12 @@ def _points(ob):
 
 
 def _geometry(store, ob, wanted, closed):
-    """{prim suffix: override} of an object's geometry: primvars, subdivision, points at shutter close."""
+    """{submesh index, None for curves: override} of an object's geometry: primvars, subdivision, points at shutter
+    close."""
     s, out = ob.original.moonray, {}
     varying = {w for w in wanted if not w[0].startswith(('object:', 'layer:'))}
     if ob.type == 'CURVES':
-        o = out.setdefault('', {})
+        o = out.setdefault(None, {})
         o['primvars'] = _primvars(store, ob.data, varying, None)
         if closed is not None and len(closed) == len(ob.data.points):
             o['arrays'] = {'vertex_list_1': store.file(closed)}
@@ -258,7 +238,7 @@ def _geometry(store, ob, wanted, closed):
             print(f"MoonRay: '{ob.name}' changes topology during the shutter: no deformation blur")
             closed = None
         for i, sub in enumerate(submeshes(mesh, len(ob.material_slots), subdivide)):
-            o = out.setdefault(f'/SM_{i:04d}', {})
+            o = out.setdefault(i, {})
             o['primvars'] = _primvars(store, mesh, varying, sub)
             arrays = _subdivision(store, mesh, sub) if subdivide else {}
             if closed is not None:
@@ -405,39 +385,28 @@ def _light(ob, link, closed, depsgraph):
 
 # --- everything together -------------------------------------------------------------------------------------
 
-def object_settings(engine, depsgraph, updated=None):
-    """The render settings for every object and light. updated: original IDs whose geometry changed since the last
-    call (viewport), None to rebuild everything. engine keeps the Store and the keys sent."""
-    if not hasattr(engine, '_store'):
-        engine._store, engine._object_keys = Store(), set()
-    store, closed = engine._store, getattr(engine, '_closed', {})
+def object_overrides(depsgraph, store, reads, motion=None, updated=None):
+    """The overrides for every object and light. reads: from export.material_overrides. motion: a Motion. updated:
+    original IDs whose geometry changed since the last call with this Store (viewport), None to rebuild everything."""
+    closed = motion.objects if motion else {}
     objects = [i for i in depsgraph.ids if isinstance(i, bpy.types.Object) and (
         i.type in GEOMETRY_TYPES or i.type == 'LIGHT')]
-    instanced = {}  # instanced object's address -> its instances are its own data (not geometry nodes instances)
-    for inst in depsgraph.object_instances:
-        if inst.is_instance:
-            source = inst.instance_object
-            same = inst.object.data == source.data
-            instanced[source.as_pointer()] = instanced.get(source.as_pointer(), True) and same
     links, tests = light_links(objects)
-    wanted, result, cache = {}, {}, {}
+    lights, geometries, cache = {}, {}, {}
+    # Primvar AOVs show attributes no material may read.
+    aovs = {(a.expression, 'color') for a in depsgraph.view_layer.moonray_aovs if a.kind == 'primvars' and a.expression}
 
     for ob in objects:
         ptr = ob.as_pointer()
-        roots = [f'/scene/O_{ptr:016X}'] + ([f'/scene/Instancer/O_{ptr:016X}'] if ptr in instanced else [])
         xform1, points1 = closed.get(ptr, (None, None))
         if ob.type == 'LIGHT':
-            setting = json.dumps(_light(ob, links[ptr], xform1, depsgraph))
-            result.update({f'moonray:light:{r}': setting for r in roots})
+            lights[ob] = _light(ob, links[ptr], xform1, depsgraph)
             continue
 
-        names = set()
+        names = set(aovs)
         for slot in ob.material_slots:
             if slot.material:
-                key = slot.material.as_pointer()
-                if key not in wanted:
-                    wanted[key] = wanted_attributes(slot.material.node_tree)
-                names |= wanted[key]
+                names |= reads.get(slot.material.as_pointer(), set())
         s = ob.original.moonray
         key = (frozenset(names), s.subdivision, len(ob.material_slots))
         old = store.cache.get(ptr)
@@ -449,23 +418,13 @@ def object_settings(engine, depsgraph, updated=None):
         cache[ptr] = (key, geometry)
 
         whole = {'params': _object_params(ob),
-                 'categories': [name for name, test in tests if test(ob.original)]}
-        constants = _constants(ob, depsgraph, names)
-        own = dict(geometry)
-        whole.update(own.pop('', {}))
-        whole['primvars'] = whole.get('primvars', []) + constants
-        for i, root in enumerate(roots):
-            # Hydra's transform of an instanced prototype is the identity: no second sample for it.
-            extra = {'xform1': xform1} if xform1 is not None and i == 0 else {}
-            result[f'moonray:object:{root}'] = json.dumps({**whole, **extra})
-            if i == 0 or instanced.get(ptr):
-                result.update({f'moonray:object:{root}{suffix}': json.dumps(o) for suffix, o in own.items()})
+                 'categories': [name for name, test in tests if test(ob.original)], **geometry.get(None, {})}
+        whole['primvars'] = whole.get('primvars', []) + _constants(ob, depsgraph, names)
+        if xform1 is not None:
+            whole['xform1'] = xform1
+        geometries[ob] = {**geometry, None: whole}
     store.cache = cache
-
-    for key in engine._object_keys - result.keys():
-        result[key] = ''  # Hydra keeps settings it was given
-    engine._object_keys = {k for k, v in result.items() if v}
-    return result
+    return {'light': lights, 'object': geometries}
 
 
 # --- motion blur ---------------------------------------------------------------------------------------------
@@ -484,10 +443,34 @@ def frame_set(engine, frame):
     engine.frame_set(whole, frame - whole)
 
 
-def sample_motion(engine, depsgraph, interval):
-    """Leaves the depsgraph at shutter open, after recording what moves by shutter close: {object address: (transform,
-    points or None)} in engine._closed, and the camera's transform in engine._camera_closed."""
-    frame = depsgraph.scene.frame_current_final
+class Motion(NamedTuple):
+    frame: float  # the frame being rendered
+    interval: tuple  # shutter open and close, relative to it
+    objects: dict  # what moves by shutter close: {object address: (transform, points or None)}
+    camera: list  # the camera's transform at shutter close
+
+
+def motion_overrides(motion):
+    if motion is None:
+        return {'render': {'motionSteps': None}}
+    start, close = motion.interval
+    return {'render': {'motionSteps': motion.interval},
+            'camera': {'xform1': motion.camera, 'mb_shutter_open': start, 'mb_shutter_close': close}}
+
+
+def sample_motion(engine, depsgraph):
+    """The Motion of a render, None without motion blur. Leaves the depsgraph at shutter open."""
+    interval, frame = shutter(depsgraph.scene), depsgraph.scene.frame_current_final
+    if interval is None:
+        return None
+    try:
+        return _sample(engine, depsgraph, frame, interval)
+    except Exception:
+        frame_set(engine, frame)
+        raise
+
+
+def _sample(engine, depsgraph, frame, interval):
     frame_set(engine, frame + interval[1])
     end, camera = {}, depsgraph.scene.camera
     camera = camera.evaluated_get(depsgraph) if camera is not None else None  # RNA gives the original
@@ -500,7 +483,7 @@ def sample_motion(engine, depsgraph, interval):
         deforms = ob.type in ('MESH', 'CURVES') and (ob.modifiers or getattr(data, 'shape_keys', None) or
                                                     data.original.animation_data)
         end[ob.as_pointer()] = (matrix(ob.matrix_world), _points(ob) if deforms else None)
-    engine._camera_closed = matrix(camera.matrix_world.normalized()) if camera is not None else None
+    camera_closed = matrix(camera.matrix_world.normalized()) if camera is not None else None
     frame_set(engine, frame + interval[0])
     closed = {}
     for ob in depsgraph.ids:
@@ -514,7 +497,7 @@ def sample_motion(engine, depsgraph, interval):
         xform = xform if xform != matrix(ob.matrix_world) else None
         if xform is not None or points is not None:
             closed[ob.as_pointer()] = (xform, points)
-    engine._closed = closed
+    return Motion(frame, interval, closed, camera_closed)
 
 
 # --- properties ----------------------------------------------------------------------------------------------

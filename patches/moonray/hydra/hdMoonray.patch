@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sat, 5 Jul 2025 23:45:33 -0600
-Subject: [PATCH 01/20] Keyword 'not' replaced with '!' for windows
+Subject: [PATCH 01/21] Keyword 'not' replaced with '!' for windows
 
 (cherry picked from commit 76368ed02031702f10ab66adf398737e3ca6bc1d)
 ---
@@ -798,7 +798,7 @@ index 97c6df143e3ef344a93040efe819bc4831bec7df..5f8666cf9f7dc6995527fbdf50b36d42
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sun, 6 Jul 2025 11:02:08 -0600
-Subject: [PATCH 02/20] MSVC compile definitions
+Subject: [PATCH 02/21] MSVC compile definitions
 
 (cherry picked from commit 8996b57536084e14caf9bc50f0c4d250386f5078)
 ---
@@ -827,7 +827,7 @@ index 085b22bd030e2f5387c98766675328ede6a1ebd1..7556e5946da6eb7b1e5a7509567acccd
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sun, 6 Jul 2025 11:09:06 -0600
-Subject: [PATCH 03/20] Platform header for windows
+Subject: [PATCH 03/21] Platform header for windows
 
 (cherry picked from commit 2cd048dc210574a638790f5a1220e9613a82e531)
 ---
@@ -1006,7 +1006,7 @@ index 5f8666cf9f7dc6995527fbdf50b36d4241bcc14a..832af24d43b7285b188c46f695138917
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sun, 6 Jul 2025 11:09:54 -0600
-Subject: [PATCH 04/20] Windows-compatible inline
+Subject: [PATCH 04/21] Windows-compatible inline
 
 (cherry picked from commit 993e5fe189fd1204f9a68851014a7b686a17c156)
 ---
@@ -1034,7 +1034,7 @@ index 6914976a261da2976636deab994d0bb2a2142364..039700988b1e4dffe8db000a58ef6213
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sun, 6 Jul 2025 13:32:06 -0600
-Subject: [PATCH 05/20] More not -> !
+Subject: [PATCH 05/21] More not -> !
 
 (cherry picked from commit 3e30f2d6e61790f091a9627d22d43aa087751c0c)
 ---
@@ -1078,7 +1078,7 @@ index 5a620ff3933da4f97319d85c4419d228137c3b74..9d706307bde8156d018a6edce480a851
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sun, 6 Jul 2025 20:04:42 -0600
-Subject: [PATCH 06/20] Even more not -> !
+Subject: [PATCH 06/21] Even more not -> !
 
 (cherry picked from commit a71790f61810dca9376bb3d0f5580c225937f5b7)
 ---
@@ -1201,7 +1201,7 @@ index 2635b8ad2c4c8e2f2b802a553d3c54ecb9d841c6..14d7874dd0b0491d508a865e80259907
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 03:29:08 +0530
-Subject: [PATCH 07/20] Windows: junction include link and absolute ISPC header
+Subject: [PATCH 07/21] Windows: junction include link and absolute ISPC header
  dir
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -1226,7 +1226,7 @@ index b5cc674d0bfeb64cb1f0ec678afa6a6f0b3f2e9e..c7a299319872e0e5519e2565af54f5d6
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 04:05:16 +0530
-Subject: [PATCH 08/20] Windows/USD 26.05: in-process delegate as the MoonRay
+Subject: [PATCH 08/21] Windows/USD 26.05: in-process delegate as the MoonRay
  renderer
 
 - Options: HDMOONRAY_BUILD_ARRAS_DELEGATE, HDMOONRAY_BUILD_CMD, HDMOONRAY_FIND_VULKAN
@@ -1806,7 +1806,7 @@ index 35146a231ab56f5380aa6afed9e7a266fb48496a..8d7e14d4c8c1bd18e705afa72a9cab4a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 05:00:29 +0530
-Subject: [PATCH 09/20] Blender 5.2 host support
+Subject: [PATCH 09/21] Blender 5.2 host support
 
 - RenderBuffer::Map() resolves first: Blender reads AOVs with Map() only and
   never calls Resolve(), so it got empty buffers.
@@ -1897,7 +1897,7 @@ index bb8b7905ff799a2771480ac8cf588cff3688af80..1c5c23c1adabb3fb51e92a77992dfc37
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 05:59:28 +0530
-Subject: [PATCH 10/20] Convert textures to cached .tx automatically
+Subject: [PATCH 10/21] Convert textures to cached .tx automatically
 
 MoonRay's TextureSampler only reads tiled, MIP-mapped images, so ordinary
 PNG/JPG/EXR textures from a DCC failed with 'Unable to read texture file'.
@@ -2006,7 +2006,7 @@ index 1c5c23c1adabb3fb51e92a77992dfc37571303e4..72a65f55e72779eb4a86caaa2fd97443
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 06:05:19 +0530
-Subject: [PATCH 11/20] AOV name aliases and unique output channels
+Subject: [PATCH 11/21] AOV name aliases and unique output channels
 
 - 'moonray:aov:<alias>' render settings map a plain alias to the real AOV
   (lpe:/shader:/primvars:). Blender builds prim paths from AOV names, and
@@ -2083,7 +2083,7 @@ index 568aa68bf12a1dc69fedd5a61cab05243d7ba32c..669c13b4ccf4bfa4328516cbc4cd3808
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 06:08:20 +0530
-Subject: [PATCH 12/20] Spot lights from Blender: read inputs:shaping:* too
+Subject: [PATCH 12/21] Spot lights from Blender: read inputs:shaping:* too
 
 Blender writes the spot cone under the USD attribute names
 (inputs:shaping:cone:angle/softness), not the Hydra parameter names, so its
@@ -2151,7 +2151,7 @@ index 2800bbce1eae4c5bbd055f4a5e07296c2aba7a58..da64e1b525e023c3eb3ace0892fe3cdd
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 06:16:16 +0530
-Subject: [PATCH 13/20] MaterialX surfaces: map onto MoonRay materials
+Subject: [PATCH 13/21] MaterialX surfaces: map onto MoonRay materials
 
 - Report the 'moonray' and 'mtlx' material render contexts, so hosts send
   MaterialX networks (pattern nodes run on MoonRay's materialx_shaders).
@@ -2440,7 +2440,7 @@ index cc3fc84fa4f9e1f99ca3fc37547289dfacc307f3..5e4b0af1f46537e363ffe06091f6b0d3
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 06:30:00 +0530
-Subject: [PATCH 14/20] MaterialX: BSDF graphs and normal inputs
+Subject: [PATCH 14/21] MaterialX: BSDF graphs and normal inputs
 
 - pbrlib BSDF nodes (diffuse, dielectric, conductor via artistic_ior,
   generalized_schlick, sheen, subsurface, translucent) become
@@ -2730,7 +2730,7 @@ index 1c6e355bc9bece6dc5ac5d0f801220f70a4715d1..6bd9b3807347a72e29d32878557e3ba6
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 17:27:31 +0530
-Subject: [PATCH 15/20] Blender 5.3 (USD 26.08), camera and material overrides,
+Subject: [PATCH 15/21] Blender 5.3 (USD 26.08), camera and material overrides,
  opaque background
 
 - USD 26.08: IsSupported takes HdRendererCreateArgsSchema, bool overload removed.
@@ -3069,7 +3069,7 @@ index a89887f8fb5f394a6a5be9366047fcb0a83875b4..a9df165c002e6124c50b63450a77be62
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 18:28:22 +0530
-Subject: [PATCH 16/20] World override (moonray:light:<path>), shared network
+Subject: [PATCH 16/21] World override (moonray:light:<path>), shared network
  builder
 
 - Light: the moonray:light:<dome path> render setting (JSON) overrides the dome's
@@ -3412,7 +3412,7 @@ index 078dc09988c2e36846b22cd7d03e4fd4b723aafe..00b4b256fccd09dc016d16c678c7a0ff
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 19:57:39 +0530
-Subject: [PATCH 17/20] Point lights with zero radius; viewport progress for
+Subject: [PATCH 17/21] Point lights with zero radius; viewport progress for
  Blender
 
 - A zero-radius SphereLight (Blender 5.3's default point light) has a degenerate
@@ -3483,7 +3483,7 @@ index 46a82f74cd3fe72fe0b5a007ec409401fa29dbef..01823e93df5481227bf4ae6b7d2707b4
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 23:16:33 +0530
-Subject: [PATCH 18/20] Material JSON: an empty terminal removes the host's
+Subject: [PATCH 18/21] Material JSON: an empty terminal removes the host's
  network
 
 A volume-only Blender material (Surface unlinked) kept Blender's default
@@ -3527,7 +3527,7 @@ index 4a1fb6dd906fcd8f5d26d4803770055cd759564d..ed3a599b642aba647e630f66e1478143
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 29 Nov 2026 22:20:14 +0530
-Subject: [PATCH 19/20] Cryptomatte, light labels, unlinked lights, lights
+Subject: [PATCH 19/21] Cryptomatte, light labels, unlinked lights, lights
  without geometry
 
 - moonray:cryptomatte:<prim> ids become cryptomatte_id user data; cryptomatte:<n>
@@ -3959,7 +3959,7 @@ index a6bec8fc19940adb25a95942cb9ac7dc0f106fe0..3624f6c9d4a9028a4d1c442ed15a92c0
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 20 Dec 2026 13:15:19 +0530
-Subject: [PATCH 20/20] Host overrides for objects and lights, motion samples,
+Subject: [PATCH 20/21] Host overrides for objects and lights, motion samples,
  denoising, deep EXR
 
 For hosts whose prims can't carry MoonRay attributes (Blender), as JSON
@@ -5113,3 +5113,749 @@ index 3624f6c9d4a9028a4d1c442ed15a92c097796cf2..c5d313276b5352e7863b9cfb066a529c
  };
  
  }
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Tue, 22 Dec 2026 13:07:39 +0530
+Subject: [PATCH 21/21] Host overrides in one module, stale materials and node
+ class changes
+
+HostOverride reads every "moonray:<kind>:<path>" setting: parsing, errors,
+transforms and change detection, instead of a copy per prim type.
+
+A material whose setting changes with no dirty prim (Blender's view layer
+material override) is synced again and its geometry relinked.
+
+buildNetwork binds the objects it created: a node that kept its name but
+changed class was bound to the old object, which gave wrong colours.
+
+relink finds parts by name and stops the render before it writes the layer.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ lib/hydramoonray/CMakeLists.txt    |  2 +
+ lib/hydramoonray/Camera.cc         | 31 ++++++----------
+ lib/hydramoonray/GeometryMixin.cc  | 44 +++++++++-------------
+ lib/hydramoonray/GeometryMixin.h   | 11 +++---
+ lib/hydramoonray/HostOverride.cc   | 59 ++++++++++++++++++++++++++++++
+ lib/hydramoonray/HostOverride.h    | 45 +++++++++++++++++++++++
+ lib/hydramoonray/Light.cc          | 39 ++------------------
+ lib/hydramoonray/Light.h           |  5 ++-
+ lib/hydramoonray/Material.cc       | 45 +++++++++++++++--------
+ lib/hydramoonray/Material.h        | 11 +++++-
+ lib/hydramoonray/RenderDelegate.cc | 29 ++++++++-------
+ lib/hydramoonray/RenderDelegate.h  |  8 ++--
+ 12 files changed, 205 insertions(+), 124 deletions(-)
+ create mode 100644 lib/hydramoonray/HostOverride.cc
+ create mode 100644 lib/hydramoonray/HostOverride.h
+
+diff --git a/lib/hydramoonray/CMakeLists.txt b/lib/hydramoonray/CMakeLists.txt
+index e4f8c5a4b909df4e365ec6de4bdc7efa437b2c13..bb406711391c5bf01a2584b062af25c7e257f6d9 100644
+--- a/lib/hydramoonray/CMakeLists.txt
++++ b/lib/hydramoonray/CMakeLists.txt
+@@ -17,6 +17,7 @@ target_sources(${component}
+         CoordSys.cc
+         GeometryMixin.cc
+         HdmLog.cc
++        HostOverride.cc
+         Instancer.cc
+         Light.cc
+         LightFilter.cc
+@@ -42,6 +43,7 @@ set_property(TARGET ${component}
+         CoordSys.h
+         GeometryMixin.h
+         HdmLog.h
++        HostOverride.h
+         Instancer.h
+         Light.h
+         LightFilter.h
+diff --git a/lib/hydramoonray/Camera.cc b/lib/hydramoonray/Camera.cc
+index ad9d529fdcc764a9293912e054625a1e5873be0b..d7fa10c72135bdd183a04708f6f955df291a2141 100644
+--- a/lib/hydramoonray/Camera.cc
++++ b/lib/hydramoonray/Camera.cc
+@@ -14,6 +14,7 @@
+ #include "RenderDelegate.h"
+ #include "ValueConverter.h"
+ #include "HdmLog.h"
++#include "HostOverride.h"
+ 
+ #include <pxr/imaging/hd/sceneDelegate.h>
+ #include "pxr/base/gf/frustum.h"
+@@ -101,10 +102,8 @@ Camera::Sync(pxr::HdSceneDelegate* sceneDelegate,
+         }
+         // Hosts whose camera prims can't carry moonray:* attributes (Blender's free camera) send them as
+         // "moonray:camera:<attr>" render settings; "moonray:camera:class" picks the RDL camera class.
+-        v = renderDelegate.GetRenderSetting(pxr::TfToken("moonray:camera:class"));
+-        if (v.IsHolding<std::string>() && !v.UncheckedGet<std::string>().empty()) {
+-            newClass = pxr::TfToken(v.UncheckedGet<std::string>());
+-        }
++        const std::string hostClass = hostSetting(renderDelegate, "camera", "class");
++        if (!hostClass.empty()) newClass = pxr::TfToken(hostClass);
+     }
+ 
+     // The camera is created lazily
+@@ -184,14 +183,9 @@ Camera::updateCamera(pxr::HdSceneDelegate* sceneDelegate, RenderDelegate& render
+                          scene_rdl2::rdl2::TIMESTEP_END);
+         }
+         // Second motion sample from hosts whose cameras carry none (Blender): 16 numbers, row-major.
+-        const pxr::VtValue v = renderDelegate.GetRenderSetting(pxr::TfToken("moonray:camera:xform1"));
+-        mHostXform1 = v.IsHolding<std::string>() ? v.UncheckedGet<std::string>() : std::string();
+-        if (!mHostXform1.empty()) {
+-            scene_rdl2::rdl2::Mat4d m;
+-            std::istringstream in(mHostXform1);
+-            for (double* d = &m.vx.x; d != &m.vx.x + 16; ++d) in >> *d;
+-            if (in) mCamera->set(mCamera->sNodeXformKey, m, scene_rdl2::rdl2::TIMESTEP_END);
+-        }
++        mHostXform1 = hostSetting(renderDelegate, "camera", "xform1");
++        scene_rdl2::rdl2::Mat4d m;
++        if (readXform(mHostXform1, m)) mCamera->set(mCamera->sNodeXformKey, m, scene_rdl2::rdl2::TIMESTEP_END);
+         mXformChanged = true;
+     }
+ 
+@@ -338,17 +332,16 @@ Camera::setAsPrimaryCamera(RenderDelegate& renderDelegate, double aspectRatio)
+         }
+     }
+     createCamera(mSceneDelegate, renderDelegate);
+-    const pxr::VtValue xform1 = renderDelegate.GetRenderSetting(pxr::TfToken("moonray:camera:xform1"));
+-    if (xform1.IsHolding<std::string>() && xform1.UncheckedGet<std::string>() != mHostXform1) {
++    if (hostSetting(renderDelegate, "camera", "xform1") != mHostXform1) {
+         updateCamera(mSceneDelegate, renderDelegate, CamDirtyView);
+     }
+     // BakeCamera's mesh, by prim path. Set here: the geometry is synced after the camera.
+     if (mClass == pxr::TfToken("BakeCamera")) {
+-        const pxr::VtValue v = renderDelegate.GetRenderSetting(pxr::TfToken("moonray:camera:bakeGeometry"));
+-        if (v.IsHolding<std::string>() && v.UncheckedGet<std::string>() != mBakeGeometry) {
+-            mBakeGeometry = v.UncheckedGet<std::string>();
+-            scene_rdl2::rdl2::SceneObject* geom = renderDelegate.getSceneObject(v.UncheckedGet<std::string>());
+-            if (!geom) Logger::error("BakeCamera: no geometry ", v.UncheckedGet<std::string>());
++        const std::string path = hostSetting(renderDelegate, "camera", "bakeGeometry");
++        if (path != mBakeGeometry) {
++            mBakeGeometry = path;
++            scene_rdl2::rdl2::SceneObject* geom = renderDelegate.getSceneObject(path);
++            if (!geom) Logger::error("BakeCamera: no geometry ", path);
+             UpdateGuard guard(renderDelegate, mCamera);
+             mCamera->set("geometry", geom);
+         }
+diff --git a/lib/hydramoonray/GeometryMixin.cc b/lib/hydramoonray/GeometryMixin.cc
+index ab543d21e7499ad62e90795a0a9891937dfdf3fc..ec0737b5eac4a7e283a9bb4a033007833c1ea2ec 100644
+--- a/lib/hydramoonray/GeometryMixin.cc
++++ b/lib/hydramoonray/GeometryMixin.cc
+@@ -16,7 +16,7 @@
+ #include <scene_rdl2/scene/rdl2/Layer.h>
+ #include <scene_rdl2/scene/rdl2/UserData.h>
+ #include <pxr/base/gf/vec2f.h>
+-#include <pxr/base/js/json.h>
++#include <algorithm>
+ #include <filesystem>
+ #include <fstream>
+ #include <iostream>
+@@ -247,6 +247,7 @@ GeometryMixin::assign(HdSceneDelegate* sceneDelegate,
+         
+             // renderDelegate can translate the categories to RDL objects and
+             // fill in an RDL LayerAssignment object with the proper light set
++            mSceneDelegate = sceneDelegate;
+             mCategories = categories;
+             categories = withHostCategories(categories);
+             LayerAssignment assignment;
+@@ -372,29 +373,16 @@ GeometryMixin::readHostOverride(RenderDelegate& renderDelegate)
+     if (const size_t ps = name.find("_PS_"); ps != std::string::npos) {
+         object = object.AppendChild(TfToken(name.substr(0, ps)));
+     }
+-    const std::string json[2] = { renderDelegate.hostSetting("object", object),
+-                                  renderDelegate.hostSetting("object", id) };
+-    bool changed = false;
+-    for (int i = 0; i < 2; ++i) {
+-        if (json[i] == mHostJson[i]) continue;
+-        changed = true;
+-        mHostJson[i] = json[i];
+-        mHostOverride[i].clear();
+-        if (json[i].empty()) continue;
+-        JsParseError error;
+-        const JsValue root = JsParseString(json[i], &error);
+-        if (root.IsObject()) mHostOverride[i] = root.GetJsObject();
+-        else Logger::error(id, ": invalid object JSON at line ", error.line, ": ", error.reason);
+-    }
+-    return changed;
++    const bool changed = mHostOverride[0].read(renderDelegate, "object", object);
++    return mHostOverride[1].read(renderDelegate, "object", id) || changed;
+ }
+ 
+ VtArray<TfToken>
+ GeometryMixin::withHostCategories(const VtArray<TfToken>& categories) const
+ {
+     VtArray<TfToken> out = categories;
+-    for (const JsObject& o : mHostOverride) {
+-        if (const JsValue* c = find(o, "categories"); c && c->IsArray()) {
++    for (const HostOverride& h : mHostOverride) {
++        if (const JsValue* c = find(h.object(), "categories"); c && c->IsArray()) {
+             for (const JsValue& v : c->GetJsArray()) out.push_back(TfToken(v.GetString()));
+         }
+     }
+@@ -406,7 +394,14 @@ GeometryMixin::relink(RenderDelegate& renderDelegate)
+ {
+     if (!mGeometry || mForcedInvisible) return;
+     const VtArray<TfToken> categories = withHostCategories(mCategories);
++    renderDelegate.beginUpdate(); // the layer is about to change: stop rendering
+     for (auto& [part, assignment] : mAssignments) {
++        // By name: a topology sync may have reordered the parts since assign().
++        const size_t i = std::find(partList.begin(), partList.end(), part) - partList.begin();
++        if (part.empty() || i < partList.size()) {
++            Material::get(assignment, part.empty() ? rprim.GetMaterialId() : partMaterials[i], renderDelegate,
++                          mSceneDelegate, &rprim, isVolume());
++        }
+         renderDelegate.updateAssignmentFromCategories(assignment, categories);
+         renderDelegate.assign(mGeometry, part, assignment);
+     }
+@@ -457,12 +452,13 @@ GeometryMixin::applyHostOverride(RenderDelegate& renderDelegate, bool force)
+     const VtArray<TfToken> before = force ? VtArray<TfToken>() : withHostCategories({});
+     if (!force && !readHostOverride(renderDelegate)) return;
+     if (!force && withHostCategories({}) != before) relink(renderDelegate);
+-    if (mHostOverride[0].empty() && mHostOverride[1].empty()) return;
++    if (mHostOverride[0].object().empty() && mHostOverride[1].object().empty()) return;
+ 
+     std::optional<UpdateGuard> guard; // syncAll() already holds one
+     if (!force) guard.emplace(renderDelegate, mGeometry);
+     const SceneClass& sceneClass = mGeometry->getSceneClass();
+-    for (const JsObject& o : mHostOverride) {
++    for (const HostOverride& h : mHostOverride) {
++        const JsObject& o = h.object();
+         if (const JsValue* params = find(o, "params")) {
+             for (const auto& [name, value] : params->GetJsObject()) {
+                 if (mForcedInvisible && TfStringStartsWith(name, "visible_")) continue;
+@@ -499,12 +495,8 @@ GeometryMixin::applyHostOverride(RenderDelegate& renderDelegate, bool force)
+         } catch (const std::exception& e) {
+             Logger::error(rprim.GetId(), ": ", e.what());
+         }
+-        if (const JsValue* x = find(o, "xform1"); x && x->IsArray() && x->GetJsArray().size() == 16) {
+-            Mat4d m;
+-            double* d = &m.vx.x;
+-            for (const JsValue& v : x->GetJsArray()) *d++ = v.GetReal();
+-            mGeometry->set(mGeometry->sNodeXformKey, m, TIMESTEP_END);
+-        }
++        Mat4d m;
++        if (readXform(o, "xform1", m)) mGeometry->set(mGeometry->sNodeXformKey, m, TIMESTEP_END);
+     }
+     if (!force) syncPrimitiveAttributes();
+ }
+diff --git a/lib/hydramoonray/GeometryMixin.h b/lib/hydramoonray/GeometryMixin.h
+index acf80ac543c2993d2ff4771d20fec84036b94e43..84b06d5160522365f4bced0a5340c2116a7ce444 100644
+--- a/lib/hydramoonray/GeometryMixin.h
++++ b/lib/hydramoonray/GeometryMixin.h
+@@ -3,9 +3,10 @@
+ 
+ #pragma once
+ 
++#include "HostOverride.h"
++
+ #include <pxr/imaging/hd/rprim.h>
+ #include <pxr/base/gf/matrix4f.h>
+-#include <pxr/base/js/value.h>
+ 
+ #include <scene_rdl2/scene/rdl2/Layer.h>
+ 
+@@ -57,7 +58,7 @@ public:
+     /// Applies the host's "moonray:object:<path>" settings (see GeometryMixin.cc) on top of what Hydra synced.
+     /// Does nothing if they didn't change, unless forced (after a sync).
+     void applyHostOverride(RenderDelegate&, bool force);
+-    /// Redoes the light, shadow and light filter links of the last assignment.
++    /// Redoes the materials and the light, shadow and light filter links of the last assignment.
+     void relink(RenderDelegate&);
+ 
+ protected:
+@@ -155,14 +156,14 @@ private:
+     // All UserData objects associated with this geometry 
+     std::map<pxr::TfToken, scene_rdl2::rdl2::UserData*> mUserData;
+ 
+-    // "moonray:object:" JSON last read, and parsed: the object's (shared by its submeshes), then this prim's own.
+-    std::string mHostJson[2];
+-    pxr::JsObject mHostOverride[2];
++    // "moonray:object:" settings: the object's (shared by its submeshes), then this prim's own.
++    HostOverride mHostOverride[2];
+     bool readHostOverride(RenderDelegate&);
+     pxr::VtArray<pxr::TfToken> withHostCategories(const pxr::VtArray<pxr::TfToken>&) const;
+     void hostPrimvars(RenderDelegate&, const pxr::JsArray&);
+ 
+     // What assign() last put in the layer, for relink(): Hydra's categories and an assignment per part ("" first).
++    pxr::HdSceneDelegate* mSceneDelegate = nullptr;
+     pxr::VtArray<pxr::TfToken> mCategories;
+     std::vector<std::pair<std::string, scene_rdl2::rdl2::LayerAssignment>> mAssignments;
+ 
+diff --git a/lib/hydramoonray/HostOverride.cc b/lib/hydramoonray/HostOverride.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..f1428fba4744617b36c6837dee4392bdd540ea80
+--- /dev/null
++++ b/lib/hydramoonray/HostOverride.cc
+@@ -0,0 +1,59 @@
++// Copyright 2023-2024 DreamWorks Animation LLC
++// SPDX-License-Identifier: Apache-2.0
++
++#include "HostOverride.h"
++#include "RenderDelegate.h"
++
++#include <pxr/base/js/json.h>
++#include <scene_rdl2/render/logging/logging.h>
++
++#include <sstream>
++
++namespace hdMoonray {
++
++std::string
++hostSetting(const RenderDelegate& renderDelegate, const char* kind, const std::string& name)
++{
++    const pxr::VtValue v = renderDelegate.GetRenderSetting(pxr::TfToken(std::string("moonray:") + kind + ":" + name));
++    return v.IsHolding<std::string>() ? v.UncheckedGet<std::string>() : std::string();
++}
++
++bool
++readXform(const pxr::JsObject& o, const char* key, scene_rdl2::rdl2::Mat4d& xform)
++{
++    auto it = o.find(key);
++    if (it == o.end() || !it->second.IsArray() || it->second.GetJsArray().size() != 16) return false;
++    double* d = &xform.vx.x;
++    for (const pxr::JsValue& v : it->second.GetJsArray()) *d++ = v.GetReal();
++    return true;
++}
++
++bool
++readXform(const std::string& text, scene_rdl2::rdl2::Mat4d& xform)
++{
++    std::istringstream in(text);
++    for (double* d = &xform.vx.x; d != &xform.vx.x + 16; ++d) in >> *d;
++    return bool(in);
++}
++
++bool
++HostOverride::read(const RenderDelegate& renderDelegate, const char* kind, const pxr::SdfPath& id,
++                   const pxr::SdfPath& fallback)
++{
++    std::string text = hostSetting(renderDelegate, kind, id.GetString());
++    if (text.empty() && !fallback.IsEmpty()) text = hostSetting(renderDelegate, kind, fallback.GetString());
++    if (text == mText) return false;
++    mText = std::move(text);
++    mObject.clear();
++    if (mText.empty()) return true;
++    pxr::JsParseError error;
++    const pxr::JsValue root = pxr::JsParseString(mText, &error);
++    if (root.IsObject()) {
++        mObject = root.GetJsObject();
++    } else {
++        scene_rdl2::logging::Logger::error(id, ": invalid ", kind, " JSON at line ", error.line, ": ", error.reason);
++    }
++    return true;
++}
++
++}
+diff --git a/lib/hydramoonray/HostOverride.h b/lib/hydramoonray/HostOverride.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..59bf4b7cb185b74e062112b1150bfc35bd11df78
+--- /dev/null
++++ b/lib/hydramoonray/HostOverride.h
+@@ -0,0 +1,45 @@
++// Copyright 2023-2024 DreamWorks Animation LLC
++// SPDX-License-Identifier: Apache-2.0
++
++#pragma once
++
++#include <pxr/base/js/value.h>
++#include <pxr/usd/sdf/path.h>
++
++#include <scene_rdl2/scene/rdl2/Types.h>
++
++#include <string>
++
++namespace hdMoonray {
++
++class RenderDelegate;
++
++// Hosts whose prims can't carry MoonRay attributes (Blender) describe them as render settings: JSON named
++// "moonray:<kind>:<prim path>" ("material": Material.cc, "light": Light.cc, "object": GeometryMixin.cc) and plain
++// "moonray:camera:<attr>" (Camera.cc). This reads them; each prim type applies its own.
++
++/// The text of "moonray:<kind>:<name>", "" if there is none (or it isn't text).
++std::string hostSetting(const RenderDelegate&, const char* kind, const std::string& name);
++
++/// A transform from 16 numbers, row-major: a JSON array, or text separated by spaces. False if there isn't one.
++bool readXform(const pxr::JsObject&, const char* key, scene_rdl2::rdl2::Mat4d& xform);
++bool readXform(const std::string& text, scene_rdl2::rdl2::Mat4d& xform);
++
++/// A prim's JSON setting, as last read.
++class HostOverride
++{
++public:
++    /// Reads the setting of id, or of fallback if id has none. Returns true if it changed since the last read.
++    /// Invalid JSON is logged and counts as no setting.
++    bool read(const RenderDelegate&, const char* kind, const pxr::SdfPath& id,
++              const pxr::SdfPath& fallback = pxr::SdfPath());
++
++    /// Empty if there is no setting.
++    const pxr::JsObject& object() const { return mObject; }
++
++private:
++    std::string mText;
++    pxr::JsObject mObject;
++};
++
++}
+diff --git a/lib/hydramoonray/Light.cc b/lib/hydramoonray/Light.cc
+index 6186dd9a0f50b3db8393ee491c116b6835a6888e..633dea99b6b73fb491e939a33425645980049b27 100644
+--- a/lib/hydramoonray/Light.cc
++++ b/lib/hydramoonray/Light.cc
+@@ -11,7 +11,6 @@
+ 
+ #include <pxr/imaging/hd/sceneDelegate.h>
+ #include <pxr/base/gf/matrix4d.h>
+-#include <pxr/base/js/json.h>
+ #include <cmath>
+ 
+ #include <pxr/usd/usdLux/blackbody.h>
+@@ -73,35 +72,6 @@ defaultRdlClassName(const pxr::TfToken& type)
+ //     those that cast its shadows; without them every object does
+ //   "filters": [{"type": class, "params": {...}, "xform": [16 numbers]}, ...], applied to every object
+ // A light instance (/scene/Instancer/O_<source>/NM_<n>) falls back to its parent's setting.
+-std::string
+-lightJson(const hdMoonray::RenderDelegate& renderDelegate, const pxr::SdfPath& id)
+-{
+-    const std::string json = renderDelegate.hostSetting("light", id);
+-    return json.empty() ? renderDelegate.hostSetting("light", id.GetParentPath()) : json;
+-}
+-
+-pxr::JsObject
+-lightOverride(const std::string& json, const pxr::SdfPath& id)
+-{
+-    if (json.empty()) return {};
+-    pxr::JsParseError error;
+-    const pxr::JsValue root = pxr::JsParseString(json, &error);
+-    if (!root.IsObject()) {
+-        scene_rdl2::logging::Logger::error(id, ": invalid light JSON at line ", error.line, ": ", error.reason);
+-        return {};
+-    }
+-    return root.GetJsObject();
+-}
+-
+-bool
+-readXform(const pxr::JsObject& o, const char* key, scene_rdl2::rdl2::Mat4d& xform)
+-{
+-    auto it = o.find(key);
+-    if (it == o.end() || !it->second.IsArray() || it->second.GetJsArray().size() != 16) return false;
+-    double* d = &xform.vx.x;
+-    for (const pxr::JsValue& v : it->second.GetJsArray()) *d++ = v.GetReal();
+-    return true;
+-}
+ 
+ pxr::TfToken
+ readToken(const pxr::JsObject& o, const char* key, const pxr::TfToken& fallback)
+@@ -482,8 +452,8 @@ Light::Sync(pxr::HdSceneDelegate *sceneDelegate,
+ 
+     // A procedural world needs a MeshLight dome instead of an EnvLight: swap the object when that changes.
+     mSceneDelegate = sceneDelegate;
+-    mHostJson = lightJson(renderDelegate, id);
+-    const pxr::JsObject override = lightOverride(mHostJson, id);
++    mHostOverride.read(renderDelegate, "light", id, id.GetParentPath());
++    const pxr::JsObject& override = mHostOverride.object();
+     const bool proceduralDome = mType == pxr::HdPrimTypeTokens->domeLight && override.count("map") > 0;
+     // The override's intensity wins: Blender exports a world it can't read (a MoonRay Environment node) at 0.
+     if (auto p = override.find("params"); p != override.end() && p->second.IsObject() &&
+@@ -611,8 +581,7 @@ Light::applyOverride(const pxr::JsObject& override,
+     }
+     if (auto it = override.find("map"); it != override.end()) {
+         pxr::HdMaterialNetworkMap networks;
+-        const std::string json = pxr::JsWriteToString(pxr::JsValue(pxr::JsObject{{"map", it->second}}));
+-        if (!networkFromJson(json, id, networks)) return;
++        if (!networkFromJson(pxr::JsObject{{"map", it->second}}, id, networks)) return;
+         scene_rdl2::rdl2::SceneObject* map = Material::buildNetwork(networks.map[pxr::TfToken("map")], id,
+                                                                     renderDelegate, sceneDelegate, nullptr, false);
+         scene_rdl2::rdl2::SceneObject* geom = renderDelegate.createSceneObject("RdlMeshGeometry",
+@@ -669,7 +638,7 @@ Light::releaseHostFilters(RenderDelegate& renderDelegate)
+ void
+ Light::syncHostOverride(RenderDelegate& renderDelegate)
+ {
+-    if (!mSceneDelegate || lightJson(renderDelegate, GetId()) == mHostJson) return;
++    if (!mSceneDelegate || !mHostOverride.read(renderDelegate, "light", GetId(), GetId().GetParentPath())) return;
+     pxr::HdDirtyBits bits = pxr::HdLight::AllDirty;
+     Sync(mSceneDelegate, renderDelegate.GetRenderParam(), &bits);
+ }
+diff --git a/lib/hydramoonray/Light.h b/lib/hydramoonray/Light.h
+index 3622a6c2e7bc45a781191a9ea22f6a262d992caa..e7342b15b14146489a74f46012fdd660fa423c58 100644
+--- a/lib/hydramoonray/Light.h
++++ b/lib/hydramoonray/Light.h
+@@ -3,8 +3,9 @@
+ 
+ #pragma once
+ 
++#include "HostOverride.h"
++
+ #include <pxr/imaging/hd/light.h>
+-#include <pxr/base/js/value.h>
+ 
+ #include <scene_rdl2/scene/rdl2/Types.h>
+ 
+@@ -63,7 +64,7 @@ private:
+     void syncHostFilters(const pxr::JsObject& override, const pxr::SdfPath& id, RenderDelegate& renderDelegate);
+     void releaseHostFilters(RenderDelegate& renderDelegate);
+     std::vector<scene_rdl2::rdl2::SceneObject*> mHostFilters;
+-    std::string mHostJson; // the setting last applied
++    HostOverride mHostOverride;
+     pxr::HdSceneDelegate* mSceneDelegate = nullptr; // of the last sync
+ 
+     pxr::TfToken mType;
+diff --git a/lib/hydramoonray/Material.cc b/lib/hydramoonray/Material.cc
+index ed3a599b642aba647e630f66e1478143675ae243..504aefc5e33962d0e7cb6a35781ff5e803744f5f 100644
+--- a/lib/hydramoonray/Material.cc
++++ b/lib/hydramoonray/Material.cc
+@@ -18,7 +18,6 @@
+ #include <pxr/base/gf/matrix4f.h>
+ #include <pxr/base/gf/matrix4d.h>
+ #include <pxr/imaging/hd/rprim.h>
+-#include <pxr/base/js/json.h>
+ #include <pxr/usd/sdf/assetPath.h>
+ 
+ // nb, must use full name scene_rdl2::rdl2::Material...
+@@ -606,16 +605,10 @@ hdMoonray::valueFromJson(const pxr::JsValue& j)
+ // the host's network for that terminal; the others keep the host's. A terminal with no nodes removes the host's
+ // (an empty surface: no material, as for a volume-only container).
+ bool
+-hdMoonray::networkFromJson(const std::string& text, const pxr::SdfPath& id, pxr::HdMaterialNetworkMap& out)
++hdMoonray::networkFromJson(const pxr::JsObject& json, const pxr::SdfPath& id, pxr::HdMaterialNetworkMap& out)
+ {
+-    pxr::JsParseError error;
+-    const pxr::JsValue root = pxr::JsParseString(text, &error);
+-    if (!root.IsObject()) {
+-        Logger::error(id, ": invalid material JSON at line ", error.line, ": ", error.reason);
+-        return false;
+-    }
+     try {
+-        for (const auto& [terminal, net] : root.GetJsObject()) {
++        for (const auto& [terminal, net] : json) {
+             const pxr::JsObject& n = net.GetJsObject();
+             if (n.at("nodes").GetJsArray().empty()) {
+                 out.map.erase(pxr::TfToken(terminal));
+@@ -673,12 +666,13 @@ Material::Sync(pxr::HdSceneDelegate *sceneDelegate,
+     hdmLogSyncStart("Material", id, dirtyBits);
+     
+     if (*dirtyBits & AllDirty) {
++        mSceneDelegate = sceneDelegate;
+         mResource = sceneDelegate->GetMaterialResource(id);
+-        const pxr::VtValue json = renderDelegate.GetRenderSetting(pxr::TfToken("moonray:material:" + id.GetString()));
+-        if (json.IsHolding<std::string>() && !json.UncheckedGet<std::string>().empty()) { // "" = no override
++        mHostOverride.read(renderDelegate, "material", id);
++        if (!mHostOverride.object().empty()) {
+             pxr::HdMaterialNetworkMap networks;
+             if (mResource.IsHolding<pxr::HdMaterialNetworkMap>()) networks = mResource.UncheckedGet<pxr::HdMaterialNetworkMap>();
+-            if (hdMoonray::networkFromJson(json.UncheckedGet<std::string>(), id, networks)) mResource = pxr::VtValue(networks);
++            if (hdMoonray::networkFromJson(mHostOverride.object(), id, networks)) mResource = pxr::VtValue(networks);
+         }
+         mMaterialDirty = mDisplacementDirty = mVolumeShaderDirty = true;
+         // update any material that has been created
+@@ -690,6 +684,15 @@ Material::Sync(pxr::HdSceneDelegate *sceneDelegate,
+     hdmLogSyncEnd(id);
+ }
+ 
++bool
++Material::syncHostOverride(RenderDelegate& renderDelegate)
++{
++    if (!mSceneDelegate || !mHostOverride.read(renderDelegate, "material", GetId())) return false;
++    pxr::HdDirtyBits bits = AllDirty;
++    Sync(mSceneDelegate, renderDelegate.GetRenderParam(), &bits);
++    return true;
++}
++
+ bool Material::isEnabled() const
+ {
+     return mResource.IsHolding<pxr::HdMaterialNetworkMap>();
+@@ -759,6 +762,14 @@ Material::buildNetwork(pxr::HdMaterialNetwork network,
+         }
+     }
+ 
++    // The object made for each node name. Not always the one of that name in the scene: a node whose class changed
++    // gets another name (createSceneObject), and the old object keeps this one.
++    std::unordered_map<std::string, scene_rdl2::rdl2::SceneObject*> created;
++    const auto findNode = [&](const std::string& name) {
++        auto it = created.find(name);
++        return it != created.end() ? it->second : renderDelegate.getSceneObject(name);
++    };
++
+     // Create the nodes
+     scene_rdl2::rdl2::SceneObject* last = nullptr;
+     for (const pxr::HdMaterialNode& node : network.nodes) {
+@@ -792,6 +803,7 @@ Material::buildNetwork(pxr::HdMaterialNetwork network,
+                                          node,
+                                          nodeName,
+                                          geom);
++                if (next) created[nodeName] = next;
+             }
+         } else {
+             // If the node isn't in the nodeChannelMap (i.e. materials)
+@@ -801,6 +813,7 @@ Material::buildNetwork(pxr::HdMaterialNetwork network,
+                                      node,
+                                      moonrayNodeName,
+                                      geom);
++            if (next) created[moonrayNodeName] = next;
+         }
+ 
+         if (next) last = next; // HDM-368 : don't give up on error
+@@ -821,7 +834,7 @@ Material::buildNetwork(pxr::HdMaterialNetwork network,
+                     getNodeWithChannelName(moonrayInputName,
+                                            rel.inputName.GetString());
+ 
+-                input = renderDelegate.getSceneObject(nodeWithChannel);
++                input = findNode(nodeWithChannel);
+ 
+                 if (input) {
+                     foundNodeWithChannel = true;
+@@ -834,7 +847,7 @@ Material::buildNetwork(pxr::HdMaterialNetwork network,
+         // (i.e. material) so just use the node name without
+         // a channel extension to get it from the render delegate.
+         if (!foundNodeWithChannel) {
+-            input = renderDelegate.getSceneObject(moonrayInputName);
++            input = findNode(moonrayInputName);
+         }
+ 
+         if (!input) {
+@@ -886,7 +899,7 @@ Material::buildNetwork(pxr::HdMaterialNetwork network,
+                     getNodeWithChannelName(moonrayOutputName,
+                                            channel);
+ 
+-                output = renderDelegate.getSceneObject(outputNodeName);
++                output = findNode(outputNodeName);
+                 if (!output) {
+                     continue;
+                 }
+@@ -908,7 +921,7 @@ Material::buildNetwork(pxr::HdMaterialNetwork network,
+                 }
+             }
+         } else {
+-            output = renderDelegate.getSceneObject(moonrayOutputName);
++            output = findNode(moonrayOutputName);
+             if (!output) {
+                 continue;
+             }
+diff --git a/lib/hydramoonray/Material.h b/lib/hydramoonray/Material.h
+index 00b4b256fccd09dc016d16c678c7a0ff27f5b5ff..8b2bf01fe6fce18684c2626d57770ad76624972c 100644
+--- a/lib/hydramoonray/Material.h
++++ b/lib/hydramoonray/Material.h
+@@ -3,9 +3,10 @@
+ 
+ #pragma once
+ 
++#include "HostOverride.h"
++
+ #include <pxr/imaging/hd/material.h>
+ #include <pxr/imaging/hd/rprim.h>
+-#include <pxr/base/js/value.h>
+ 
+ namespace scene_rdl2 { namespace rdl2 {
+ class SceneObject;
+@@ -22,7 +23,7 @@ class RenderDelegate;
+ /// JSON value -> a VtValue type ValueConverter::setAttribute accepts (see Material.cc).
+ pxr::VtValue valueFromJson(const pxr::JsValue& j);
+ /// Material networks as JSON, from hosts that can't export MoonRay shaders (see Material.cc). Fills out per terminal.
+-bool networkFromJson(const std::string& text, const pxr::SdfPath& id, pxr::HdMaterialNetworkMap& out);
++bool networkFromJson(const pxr::JsObject& json, const pxr::SdfPath& id, pxr::HdMaterialNetworkMap& out);
+ 
+ /// Material for an rprim
+ 
+@@ -39,6 +40,10 @@ public:
+               pxr::HdRenderParam*   renderParam,
+               pxr::HdDirtyBits*     dirtyBits) override;
+ 
++    /// Syncs again if the host's "moonray:material:<path>" setting changed since the last sync. Returns true if it
++    /// did: the geometry using this material must then be relinked, its shaders may be other objects now.
++    bool syncHostOverride(RenderDelegate& renderDelegate);
++
+ #if PXR_VERSION < 2011
+     /// removed in 0.20.11
+     void Reload() override {}
+@@ -65,6 +70,8 @@ public:
+ private:
+     scene_rdl2::rdl2::SceneObject* updateTerminal(pxr::TfToken terminal, RenderDelegate&, pxr::HdSceneDelegate*, const pxr::HdRprim*);
+     pxr::VtValue mResource;
++    HostOverride mHostOverride;
++    pxr::HdSceneDelegate* mSceneDelegate = nullptr; // of the last sync
+     bool mMaterialDirty;
+     bool mDisplacementDirty;
+     bool mVolumeShaderDirty;
+diff --git a/lib/hydramoonray/RenderDelegate.cc b/lib/hydramoonray/RenderDelegate.cc
+index 8e594a36115abc048a6d68b9d03a7dffd41608c2..7c7cef6c2f12600f18c084c93715a61c6f863e5f 100644
+--- a/lib/hydramoonray/RenderDelegate.cc
++++ b/lib/hydramoonray/RenderDelegate.cc
+@@ -330,7 +330,10 @@ RenderDelegate::CreateSprim(pxr::TfToken const& typeId,
+     if (typeId == pxr::HdPrimTypeTokens->camera) {
+         return new Camera(sprimId);
+     } else  if (typeId == pxr::HdPrimTypeTokens->material) {
+-        return new Material(sprimId);
++        auto p = new Material(sprimId);
++        if (!sprimId.IsEmpty())
++            mMaterials.insert(p);
++        return p;
+     } else  if (typeId == pxr::HdPrimTypeTokens->coordSys) {
+         return new CoordSys(sprimId);
+     } else if (typeId == pxr::HdPrimTypeTokens->extComputation) {
+@@ -358,6 +361,7 @@ void
+ RenderDelegate::DestroySprim(pxr::HdSprim *sPrim)
+ {
+     mLights.erase(sPrim);
++    mMaterials.erase(sPrim);
+     delete sPrim;
+ }
+ 
+@@ -742,24 +746,21 @@ RenderDelegate::addToAllLightSets(scene_rdl2::rdl2::Light* light)
+     }
+ }
+ 
+-std::string
+-RenderDelegate::hostSetting(const char* kind, const pxr::SdfPath& id) const
+-{
+-    const pxr::VtValue v = GetRenderSetting(pxr::TfToken(std::string("moonray:") + kind + ":" + id.GetString()));
+-    return v.IsHolding<std::string>() ? v.UncheckedGet<std::string>() : std::string();
+-}
+-
+ void
+ RenderDelegate::applyHostOverrides()
+ {
++    bool relink = false;
++    for (pxr::HdSprim* p : mMaterials) relink |= static_cast<Material*>(p)->syncHostOverride(*this);
+     for (pxr::HdSprim* p : mLights) static_cast<Light*>(p)->syncHostOverride(*this);
+     for (GeometryMixin* g : mGeometries) g->applyHostOverride(*this, false);
+-    if (!mLinksChanged.exchange(false)) return;
+-    // Sets are named and looked up by a hash of their contents: forget them, so that relinking refills each one.
+-    beginUpdate();
+-    mLightSets.clear();
+-    mShadowSets.clear();
+-    mLightFilterSets.clear();
++    if (mLinksChanged.exchange(false)) {
++        // Sets are named and looked up by a hash of their contents: forget them, so that relinking refills each one.
++        mLightSets.clear();
++        mShadowSets.clear();
++        mLightFilterSets.clear();
++        relink = true;
++    }
++    if (!relink) return;
+     for (GeometryMixin* g : mGeometries) g->relink(*this);
+ }
+ 
+diff --git a/lib/hydramoonray/RenderDelegate.h b/lib/hydramoonray/RenderDelegate.h
+index ea5b12e60c0f3f42dff44b67b72e0b9acf11021a..910174dbc7969a08fa87672375376669da9020c7 100644
+--- a/lib/hydramoonray/RenderDelegate.h
++++ b/lib/hydramoonray/RenderDelegate.h
+@@ -276,11 +276,8 @@ public:
+     // Adds an unlinked light to every light set made so far (they all hold every unlinked light).
+     void addToAllLightSets(scene_rdl2::rdl2::Light* light);
+ 
+-    /// Hosts whose prims can't carry MoonRay attributes (Blender) describe them as JSON render settings named
+-    /// "moonray:<kind>:<prim path>" ("object": GeometryMixin.cc, "light": Light.cc). Returns "" if there is none.
+-    std::string hostSetting(const char* kind, const pxr::SdfPath& id) const;
+-    /// Applies the host settings that changed since each prim's last sync (a host may change them without dirtying
+-    /// the prim), then rebuilds the light sets if any light or shadow link changed.
++    /// Applies the host settings (HostOverride.h) that changed since each prim's last sync (a host may change them
++    /// without dirtying the prim), then relinks the geometry if a material, light link or shadow link changed.
+     void applyHostOverrides();
+     void setLinksChanged() { mLinksChanged = true; }
+ 
+@@ -385,6 +382,7 @@ private:
+     pxr::HdRenderIndex *mRenderIndex = nullptr; // stored by CreateRenderPass
+ 
+     std::set<pxr::HdSprim*> mLights;
++    std::set<pxr::HdSprim*> mMaterials;
+     std::set<GeometryMixin*> mGeometries;
+     std::atomic<bool> mLinksChanged{false};
+     std::set<pxr::HdRprim*> mProcedurals;

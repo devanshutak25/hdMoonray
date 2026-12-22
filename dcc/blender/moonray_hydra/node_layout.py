@@ -1,6 +1,6 @@
 # How MoonRay's shader nodes look in Blender, on top of the generated shader_nodes.json (which keeps MoonRay's own
 # metadata): which inputs sit at the top of a node, the order and contents of its panels, and better starting values.
-# nodes.py applies this when it loads. Per class, all optional:
+# catalogue.py applies this when it loads. Per class, all optional:
 #   main      attributes above the panels, in order: what most users set
 #   panels    [(title, [attributes first in it])] in order. A title that is a MoonRay group also keeps the group's
 #             other attributes; groups not listed follow in MoonRay's order. Panels always start closed.

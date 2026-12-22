@@ -10,12 +10,10 @@ import bmesh
 import bpy
 from mathutils import Vector
 
-addon_parent, out_dir = sys.argv[sys.argv.index('--') + 1:][:2]
-out_dir = Path(out_dir)
-out_dir.mkdir(parents=True, exist_ok=True)
-sys.path.insert(0, addon_parent)
-import moonray_hydra  # noqa: E402
-moonray_hydra.register()
+sys.path.insert(0, str(Path(__file__).parent))
+import harness  # noqa: E402
+
+out_dir, *_ = harness.start_in_dir()
 from moonray_hydra import nodes as mrnodes  # noqa: E402
 
 scene = bpy.context.scene
@@ -229,7 +227,6 @@ scene.camera.data.lens = 31
 
 scene.render.resolution_x, scene.render.resolution_y = 1600, 900
 scene.moonray.pixel_samples = 8
-scene.render.filepath = str(out_dir / 'material_gallery.png')
-bpy.ops.render.render(write_still=True)
+harness.render(out_dir / 'material_gallery.png')
 bpy.ops.wm.save_as_mainfile(filepath=str(out_dir / 'material_gallery.blend'))
 print('MOONRAY_TEST_OK', out_dir / 'material_gallery.png')

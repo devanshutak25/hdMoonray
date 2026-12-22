@@ -1,11 +1,6 @@
-# Camera settings Blender's Hydra export can't carry, sent as "moonray:camera:<attr>" render settings that
-# hdMoonray's Camera.cc applies to the render camera ("moonray:camera:class" picks the MoonRay camera class).
+# Camera attributes Blender's Hydra export can't carry; hdMoonray's Camera.cc applies them to the render camera ("class"
+# picks the MoonRay camera class).
 import math
-
-# Every key, every time: Hydra keeps settings it was given, so a value that goes back to default must be sent too.
-DEFAULTS = {'class': '', 'bokeh': False, 'bokeh_sides': 0, 'bokeh_angle': 0.0,
-            'min_latitude': -90.0, 'max_latitude': 90.0, 'min_longitude': -180.0, 'max_longitude': 180.0,
-            'mapping': 'equidistant', 'format': 'circular', 'fov': 180.0, 'zoom': 1.0}
 
 
 def _panorama(cam, render):
@@ -38,8 +33,9 @@ def _panorama(cam, render):
 _warned = set()
 
 
-def camera_settings(scene, engine_type, context):
-    s = dict(DEFAULTS)
+def camera_overrides(scene, engine_type, context):
+    """What the scene's camera asks for beyond MoonRay's defaults."""
+    s = {}
     obj = scene.camera
     in_camera = engine_type != 'VIEWPORT' or (
         context is not None and getattr(context, 'region_data', None) is not None and
@@ -59,4 +55,4 @@ def camera_settings(scene, engine_type, context):
                 elif cam.panorama_type not in _warned:
                     _warned.add(cam.panorama_type)
                     print(f"MoonRay: {cam.panorama_type} panoramas have no MoonRay camera; rendering perspective")
-    return {f'moonray:camera:{k}': v for k, v in s.items()}
+    return {'camera': s}

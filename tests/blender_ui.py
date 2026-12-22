@@ -8,10 +8,10 @@ from pathlib import Path
 
 import bpy
 
-args = sys.argv[sys.argv.index('--') + 1:]
-out = Path(args[1])
-out.mkdir(parents=True, exist_ok=True)
-sys.path.insert(0, args[0])
+sys.path.insert(0, str(Path(__file__).parent))
+import harness  # noqa: E402
+
+out, *args = harness.start_in_dir(register=False)  # the panels are changed first
 import moonray_hydra  # noqa: E402
 from moonray_hydra import settings  # noqa: E402
 
@@ -22,7 +22,7 @@ shown = {n for p in settings.PANELS if not callable(p[3]) for n in p[3]} | {  # 
 print('MISSING FROM THE PANELS', sorted(settings.SCENE_VARIABLES.keys() - shown))
 
 ours = [c for c in (*moonray_hydra._classes, *settings.CLASSES) if issubclass(c, bpy.types.Panel)]
-if 'open' in args[2:]:
+if 'open' in args:
     for c in ours:
         c.bl_options = set(getattr(c, 'bl_options', ())) - {'DEFAULT_CLOSED'}
 moonray_hydra.register()

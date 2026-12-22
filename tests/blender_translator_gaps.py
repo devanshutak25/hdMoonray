@@ -13,13 +13,11 @@ from pathlib import Path
 
 import bpy
 
-addon_parent, out_dir, *stages = sys.argv[sys.argv.index('--') + 1:]
+sys.path.insert(0, str(Path(__file__).parent))
+import harness  # noqa: E402
+
+out_dir, *stages = harness.start_in_dir()
 stages = stages or ['coords', 'shaders', 'voronoi', 'sky', 'fisheye']
-out_dir = Path(out_dir)
-out_dir.mkdir(parents=True, exist_ok=True)
-sys.path.insert(0, addon_parent)
-import moonray_hydra  # noqa: E402
-moonray_hydra.register()
 
 s = bpy.context.scene
 s.view_settings.view_transform = 'Standard'
@@ -34,10 +32,7 @@ def clear():
 def render(path, moonray_samples, cycles_samples):
     s.moonray.denoise = False
     s.moonray.pixel_samples, s.cycles.samples = moonray_samples, cycles_samples
-    for eng, name in (('HYDRA_MOONRAY', 'moonray'), ('CYCLES', 'cycles')):
-        s.render.engine = eng
-        s.render.filepath = f'{path}_{name}{s.render.file_extension}'
-        bpy.ops.render.render(write_still=True)
+    return [pixels(f) for f in harness.render_both(path)]
 
 
 def pixels(f):
@@ -104,9 +99,7 @@ lines, bad = [], []
 for kind in (COORDS if 'coords' in stages else []):
     plane.data.materials.clear()
     plane.data.materials.append(coord_case(kind))
-    f = str(out_dir / 'gaps_coord')
-    render(f, 4, 4)
-    a, c = pixels(f + '_moonray.exr'), pixels(f + '_cycles.exr')
+    a, c = render(out_dir / 'gaps_coord', 4, 4)
     diff = [sum(abs(a[i + k] - c[i + k]) for i in range(0, len(a), 4)) / (len(a) // 4) for k in range(3)]
     mean = [sum(c[i + k] for i in range(0, len(c), 4)) / (len(c) // 4) for k in range(3)]
     line = f"{kind:<26} mean |MoonRay - Cycles| {' '.join(f'{d:.4f}' for d in diff)}   Cycles mean " \
@@ -281,7 +274,7 @@ if 'shaders' in stages:
     s.camera = bpy.context.object
     s.camera.data.lens = 45
     s.render.resolution_x, s.render.resolution_y = 800, 400
-    render(str(out_dir / 'gaps_shaders'), 16, 64)
+    render(out_dir / 'gaps_shaders', 16, 64)
 
 # Voronoi: every feature and output on spheres (emission, so lighting doesn't matter).
 clear()
@@ -309,7 +302,7 @@ if 'voronoi' in stages:
     s.camera = bpy.context.object
     s.camera.data.lens = 45
     s.render.resolution_x, s.render.resolution_y = 800, 400
-    render(str(out_dir / 'gaps_voronoi'), 8, 16)
+    render(out_dir / 'gaps_voronoi', 8, 16)
 
 # Preetham sky, whole sphere of directions.
 clear()
@@ -327,9 +320,8 @@ if 'sky' in stages:
     s.camera.data.type, s.camera.data.panorama_type = 'PANO', 'EQUIRECTANGULAR'
     s.render.resolution_x, s.render.resolution_y = 256, 128
     s.view_settings.exposure = -2
-    render(str(out_dir / 'gaps_sky'), 4, 16)
+    a, c = render(out_dir / 'gaps_sky', 4, 16)
     s.view_settings.exposure = 0
-    a, c = pixels(str(out_dir / 'gaps_sky_moonray.png')), pixels(str(out_dir / 'gaps_sky_cycles.png'))
     sky_diff = sum(abs(x - y) for x, y in zip(a, c)) / len(a)
     lines.append(f"Preetham sky: mean |MoonRay - Cycles| of display values {sky_diff:.4f}")
     if sky_diff > 0.02:
@@ -345,12 +337,9 @@ if 'fisheye' in stages:
     s.camera.data.type, s.camera.data.panorama_type = 'PANO', 'FISHEYE_EQUIDISTANT'
     s.camera.data.fisheye_fov = math.radians(120)
     s.render.resolution_x = s.render.resolution_y = 256
-    render(str(out_dir / 'gaps_fisheye'), 8, 32)
+    render(out_dir / 'gaps_fisheye', 8, 32)
 
 (out_dir / 'gaps.txt').write_text('\n'.join(lines))
 print('\n'.join(lines))
 print('GAPS_DONE', len(bad), 'failing')
-if bad:
-    print('\n'.join(bad))
-    sys.exit(1)
-print('MOONRAY_TEST_OK')
+harness.finish(bad)

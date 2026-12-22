@@ -88,7 +88,13 @@ Parity tests against Cycles (all take `-- <repo>\install\blender\addon <out>`, a
 | `blender_preview.py` | material and world previews (black world fails) |
 | `blender_viewport_gui.py` | **opens a Blender window**: viewport checks by screenshot. Optional args: step names, `pre:<step>`. Prints `MOONRAY_GUI_OK n/n` |
 
-`blender -b --python` exits 0 even when the script raises: check the log for `Traceback` or the `*_OK`/`*_DONE` marker.
+The scripts share `tests/harness.py` (start-up, rendering, reading EXRs). It makes Blender exit with code 1 when a
+check fails or the script raises, and also when the extension raises inside a Blender callback, where the script goes
+on and may still print its `*_OK` marker. No Blender option is needed. Only a syntax error in the script itself still
+exits 0: add `--python-exit-code 1` before `--python` to catch that too.
+
+Modules that need no Blender have plain Python tests (seconds): `python tests/test_host.py`, likewise `test_passes.py`,
+`test_catalogue.py` and `test_translation.py` (on stand-ins for node trees). `tests/plain.py` loads the modules.
 
 Blender logs `io.materialx | WARNING Unsupported node: <MoonRay node>` on every sync: its own MaterialX export runs on
 every material and can't read Python nodes. It's harmless (the extension's JSON replaces that network) and there's no
@@ -101,17 +107,25 @@ logs as UTF-16 when redirected from PowerShell.
 
 How the extension gets around Blender's Hydra export (all render settings, from `get_render_settings`):
 
+- **Host settings** (`host.py`): the other modules return overrides as plain data, `{kind: {target: value}}` (kinds: top
+  of the file). `Host.settings` turns a frame's overrides into settings: prim addresses (instanced prims too), names,
+  JSON, light group labels, and resets, because Hydra keeps settings it was given. A new kind of setting needs a value
+  hdMoonray reads as "not set": `""`, or an entry in `_RESETS` or `_KEPT`. The delegate reads the JSON kinds with
+  `HostOverride` (`HostOverride.h`). The engine's state is all in `MoonRayHydraRenderEngine.__init__`; Blender also
+  makes engines that never render, so keep that cheap.
 - **Materials** (`export.py`): Blender's MaterialX export drops many nodes and knows nothing of MoonRay nodes, so the
   extension translates every material itself: shader nodes become MoonRay materials (DwaBase, DwaMix, DwaToon,
   HairMaterial_v3, DwaEmissive, BaseVolume, displacements), patterns become MaterialX `ND_*` nodes or MoonRay maps
-  (ImageMap, RampMap, NoiseWorleyMap_v3...). Constants fold in Python. The network goes as JSON in
+  (ImageMap, RampMap, NoiseWorleyMap_v3...). Constants fold in Python. Each `Builder` records the
+  attributes its nodes read (`reads`), which `objects.py` sends as primvars, with those of primvar AOVs. The network goes as JSON in
   `moonray:material:/scene/M_<evaluated ID address>`, and `Material.cc` uses it in place of Blender's network per
   terminal. A material that fails to translate falls back to Blender's export (message on the console).
 - **World** (`world.py`): `moonray:light:/scene/World` JSON overrides the dome's attributes (`Light.cc`). A constant
   colour or an equirect HDRI (optionally rotation-only Mapping, which Blender's export already bakes into the dome)
   stays an EnvLight; anything else becomes a MeshLight dome (inward sphere, radius 1e4) whose `map_shader` is the
   translated world graph. Worlds are not baked to images.
-- **Camera** (`camera.py`): `moonray:camera:<attr>` and `moonray:camera:class` settings (`Camera.cc`).
+- **Camera** (`camera.py`): `moonray:camera:<attr>` and `moonray:camera:class` settings (`Camera.cc`); their
+  defaults are in `host.py`.
 - A volume-only material (Surface unlinked) sends an empty `surface` terminal, which removes Blender's default surface
   (`networkFromJson`): MoonRay wants no material on a volume container. Presence 0 isn't enough: camera rays skip the
   volume too.
@@ -124,10 +138,11 @@ How the extension gets around Blender's Hydra export (all render settings, from 
   at states offset by the pixel footprint). Strength blends like Cycles in the translator.
 - **Images**: packed images write their bytes, generated/painted images write EXR (float) or PNG (byte) through OIIO,
   to `%TEMP%\moonray_blender_images`, named by content hash.
-- **Cryptomatte**: the extension hashes names like Cycles (MurmurHash3) and sends `moonray:cryptomatte:<prim>`;
-  `Mesh.cc` makes `cryptomatte_id` user data; `CryptoXxxNN` passes are `cryptomatte:<n>` slices resolved by
-  `RndrRenderer::resolveCryptomatte`; manifest goes in through `stamp_data_add_field`.
-- **Light groups**: `Combined_<name>` passes with `lpe:C.*[<L.'g'><O.'g'>]`; labels go as
+- **Cryptomatte** (`passes.py`): the extension hashes names like Cycles (MurmurHash3; an instance has its source's
+  name) and sends `moonray:cryptomatte:<prim>`; `Mesh.cc` makes `cryptomatte_id` user data; `CryptoXxxNN`
+  passes are `cryptomatte:<n>` slices resolved by `RndrRenderer::resolveCryptomatte`; manifest goes in through
+  `stamp_data_add_field`.
+- **Light groups** (`passes.py`): `Combined_<name>` passes with `lpe:C.*[<L.'g'><O.'g'>]`; labels go as
   `moonray:light:/scene/O_<addr>` `{"params":{"label":g}}` (applies to every light now, not only the dome).
   Emissive meshes are labelled per material (only when all its objects share a group).
 - **Objects** (`objects.py`, `GeometryMixin.cc`): `moonray:object:/scene/O_<addr>` JSON (and `.../SM_<n>` per submesh,
@@ -150,9 +165,9 @@ How the extension gets around Blender's Hydra export (all render settings, from 
   defaults that differ from MoonRay's; names and tooltips come from `scene_variables.json`. After rerunning
   `scripts\gen_blender_settings.py`, add new SceneVariables to `PANELS` (`tests\blender_ui.py` lists missing ones).
 - Shader node layout (2026-12-20): `node_layout.py` has, per class, the inputs above the panels, panel order, starting
-  values, labels and ranges, applied over `shader_nodes.json` by `nodes._apply_layout`. Panels always start closed.
+  values, labels and ranges, applied over `shader_nodes.json` by `catalogue.py`. Panels always start closed.
   Editing it changes the tree's version: saved nodes are rebuilt on load and keep their values.
-- View Layer tab: Cycles-style passes (data, diffuse/glossy/transmission direct/indirect/color, emission,
+- View Layer tab (`passes.py`): Cycles-style passes (data, diffuse/glossy/transmission direct/indirect/color, emission,
   environment) and a list of custom AOVs (light path expression, material AOV, primvar or state variable).
   Cryptomatte (Blender's own options; only the first enabled type renders, MoonRay keeps one id per render) and
   Light Groups (list under Passes; Light Group fields on Object and World tabs).
@@ -161,7 +176,7 @@ How the extension gets around Blender's Hydra export (all render settings, from 
   materials, maps, normal maps, displacements, volumes, and the EnvLight as "World > Env Light"), generated from
   MoonRay's class metadata into `shader_nodes.json` by `scripts\gen_blender_settings.py`. The menu is split like
   Blender's (Surface, Hair, Layering / Input, Texture, Color, Vector, Converter, Utilities / Normal, Displacement,
-  Volume, World / Legacy for classes with a newer `_vN`); `CATEGORIES` in `nodes.py` maps class-name prefixes.
+  Volume, World / Legacy for classes with a newer `_vN`); `CATEGORIES` in `catalogue.py` maps class-name prefixes.
   Since 2026-11-30 each node is a `ShaderNodeCustomGroup` (`MoonRay_<class>`) over a generated hidden tree
   `.MoonRay <class>`: every attribute is a socket inside a native panel per MoonRay group (like Principled BSDF),
   show_* switches are panel toggles, enums are menu sockets (inner Menu Switch), arrays are string sockets. Inputs

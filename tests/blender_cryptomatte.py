@@ -8,16 +8,14 @@ import sys
 from pathlib import Path
 
 import bpy
-import numpy as np
-import OpenImageIO as oiio
 from bpy_extras.object_utils import world_to_camera_view
 
-args = sys.argv[sys.argv.index('--') + 1:]
-addon_parent, out = args[:2]
-kind = (args[2:] or ['object'])[0]
-sys.path.insert(0, addon_parent)
+sys.path.insert(0, str(Path(__file__).parent))
+import harness  # noqa: E402
+
+out, *kind = harness.start()
+kind = (kind or ['object'])[0]
 import moonray_hydra  # noqa: E402
-moonray_hydra.register()
 
 scene = bpy.context.scene
 scene.render.engine = 'HYDRA_MOONRAY'
@@ -45,17 +43,10 @@ tree.links.new(rl.outputs['Image'], crypto.inputs['Image'])
 tree.links.new(crypto.outputs['Matte'], viewer.inputs[0])
 
 scene.render.image_settings.media_type = 'MULTI_LAYER_IMAGE'
-scene.render.filepath = out
-bpy.ops.render.render(write_still=True)
-assert Path(out).exists(), "no image written"
+harness.render(out)
 
-exr, meta = {}, {}
-for sub in range(oiio.ImageBuf(out).nsubimages):  # Blender 5 writes one EXR part per pass
-    buf = oiio.ImageBuf(out, sub, 0)
-    spec = buf.spec()
-    px = buf.get_pixels(oiio.FLOAT).reshape(H, W, spec.nchannels)
-    exr.update({n: px[:, :, i] for i, n in enumerate(spec.channelnames)})
-    meta.update({a.name: a.value for a in spec.extra_attribs if a.name.startswith('cryptomatte/')})
+exr, meta = harness.read_exr(out)
+meta = {k: v for k, v in meta.items() if k.startswith('cryptomatte/')}
 layers = [c for c in exr if prefix in c]
 assert len(layers) == 12, f"expected 3 layers x 4 channels, got {layers}"
 
@@ -69,7 +60,7 @@ def at(ob):
     return H - 1 - int(v * H), int(u * W)  # EXR rows run top-down
 
 
-ids = {n: moonray_hydra._crypto_float(moonray_hydra._mmh3(n)) for n in names}
+ids = {n: moonray_hydra.passes.crypto_id(n) for n in names}
 for ob, name in zip((cube, sphere), names):
     r, c = at(ob)
     rank0 = channel(f'{prefix}00.r')[r, c], channel(f'{prefix}00.g')[r, c]
@@ -82,7 +73,7 @@ print('MRCM metadata', {k: v[:80] for k, v in meta.items()})
 key = next(k for k, v in meta.items() if k.endswith('/name'))
 assert meta[key] == f'{layer.name}.{prefix}', meta
 manifest = json.loads(meta[key[:-len('name')] + 'manifest'])
-assert all(manifest[n] == f'{moonray_hydra._mmh3(n):08x}' for n in names), manifest
+assert all(manifest[n] == f'{moonray_hydra.passes.mmh3(n):08x}' for n in names), manifest
 
 # The compositor node finds the layer, and the matte of names[0] covers the cube.
 print('MRCM node layer', repr(crypto.layer_name))
@@ -90,12 +81,11 @@ crypto.matte_id = names[0]
 tree.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor')
 group_out = tree.nodes.new('NodeGroupOutput')
 tree.links.new(crypto.outputs['Matte'], group_out.inputs[0])
-scene.render.filepath = str(Path(out).with_name('crypto_matte.exr'))
+matte_path = Path(out).with_name('crypto_matte.exr')
 scene.render.image_settings.media_type = 'IMAGE'
 scene.render.image_settings.file_format = 'OPEN_EXR'
-bpy.ops.render.render(write_still=True)
-m = oiio.ImageBuf(scene.render.filepath)
-matte = m.get_pixels(oiio.FLOAT).reshape(H, W, -1)[::-1, :, 0]  # bottom-up, like at() before flipping
+harness.render(matte_path)
+matte = harness.read_exr(matte_path)[0]['R'][::-1]  # bottom-up, like at() before flipping
 r, c = at(cube)
 rs, cs = at(sphere)
 print(f'MRCM compositor matte: cube {matte[H - 1 - r, c]:.3f}, sphere {matte[H - 1 - rs, cs]:.3f}')

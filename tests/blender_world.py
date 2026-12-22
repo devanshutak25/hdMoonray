@@ -7,11 +7,10 @@ from pathlib import Path
 
 import bpy
 
-addon_parent, out_dir = sys.argv[sys.argv.index('--') + 1:][:2]
-out_dir = Path(out_dir)
-sys.path.insert(0, addon_parent)
-import moonray_hydra  # noqa: E402
-moonray_hydra.register()
+sys.path.insert(0, str(Path(__file__).parent))
+import harness  # noqa: E402
+
+out_dir, *cases = harness.start_in_dir()
 
 scene = bpy.context.scene
 bpy.ops.object.select_all(action='SELECT')
@@ -99,8 +98,7 @@ def native():
 
 CASES = {'constant': constant, 'hdri': hdri, 'hdri_rotated': lambda: hdri(True), 'procedural': procedural,
          'sky': sky, 'native': native}
-cases = sys.argv[sys.argv.index('--') + 3:] or list(CASES)
-for case in cases:
+for case in cases or CASES:
     CASES[case]()
     for engine, label in (('HYDRA_MOONRAY', 'moonray'), ('CYCLES', 'cycles')):
         if case == 'native' and engine == 'CYCLES':
@@ -110,6 +108,5 @@ for case in cases:
         scene.moonray.pixel_samples = 8
         scene.moonray.denoise = False
         scene.cycles.samples, scene.cycles.use_denoising = 32, False
-        scene.render.filepath = str(out_dir / f"world_{case}_{label}.png")
-        bpy.ops.render.render(write_still=True)
+        harness.render(out_dir / f'world_{case}_{label}.png')
 print("MOONRAY_TEST_OK")

@@ -4,11 +4,10 @@
 # Attribute, Bump, hair, volumes...) and knows nothing of MoonRay's own shader nodes (nodes.py). The extension builds
 # the network itself instead: MoonRay materials (DwaBaseMaterial...) for shader nodes, MaterialX pattern nodes
 # (MoonRay's materialx_shaders, ND_*) and MoonRay maps for everything else. It goes to hdMoonray as the
-# "moonray:material:<material prim path>" render setting (JSON, see networkFromJson in Material.cc), which replaces
-# Blender's network per terminal (surface, volume, displacement).
+# material's override (host.py; see networkFromJson in Material.cc), which replaces Blender's network per terminal
+# (surface, volume, displacement).
 import colorsys
 import hashlib
-import json
 import math
 import re
 import tempfile
@@ -16,7 +15,7 @@ from pathlib import Path
 
 import bpy
 
-from . import nodes
+from . import catalogue, host, nodes
 
 FLOAT, V2, V3, C3, C4 = 'float', 'vector2', 'vector3', 'color3', 'color4'
 SIZE = {FLOAT: 1, V2: 2, V3: 3, C3: 3, C4: 4}
@@ -27,17 +26,36 @@ SOCKET_TYPES = {'VALUE': FLOAT, 'INT': FLOAT, 'BOOLEAN': FLOAT, 'RGBA': C3, 'VEC
 FA_OPS = {'add', 'subtract', 'multiply', 'divide', 'modulo', 'power', 'max', 'min'}
 
 
+FLT_MAX = 3.4028234663852886e38
+
+
 def _modulo(x, y):
     return x - y * math.floor(x / y) if y else 0.0
 
 
+def _finite(fn, *args):
+    """fn(*args) in float's range: Cycles gets infinity beyond it, which JSON can't hold, so the largest float."""
+    try:
+        return max(-FLT_MAX, min(FLT_MAX, fn(*args)))
+    except OverflowError:
+        return FLT_MAX
+
+
+def _power(x, y):
+    """Cycles' safe_powf."""
+    if y == 0:
+        return 1.0
+    if x == 0 or (x < 0 and not float(y).is_integer()):
+        return 0.0
+    return _finite(math.pow, abs(x), y) * (-1 if x < 0 and y % 2 else 1)
+
+
 PY_BINARY = {'add': lambda x, y: x + y, 'subtract': lambda x, y: x - y, 'multiply': lambda x, y: x * y,
              'divide': lambda x, y: x / y if y else 0.0, 'min': min, 'max': max, 'modulo': _modulo,
-             'power': lambda x, y: math.pow(x, y) if x > 0 or float(y).is_integer() else 0.0,
-             'atan2': math.atan2}
+             'power': _power, 'atan2': math.atan2}
 PY_UNARY = {'sin': math.sin, 'cos': math.cos, 'tan': math.tan, 'absval': abs, 'floor': math.floor,
-            'ceil': math.ceil, 'round': round, 'sqrt': lambda x: math.sqrt(max(x, 0.0)),
-            'exp': math.exp, 'ln': lambda x: math.log(x) if x > 0 else 0.0,
+            'ceil': math.ceil, 'round': lambda x: math.floor(x + 0.5), 'sqrt': lambda x: math.sqrt(max(x, 0.0)),
+            'exp': lambda x: _finite(math.exp, x), 'ln': lambda x: math.log(x) if x > 0 else 0.0,
             'sign': lambda x: (x > 0) - (x < 0),
             'asin': lambda x: math.asin(max(-1.0, min(1.0, x))), 'acos': lambda x: math.acos(max(-1.0, min(1.0, x)))}
 
@@ -77,26 +95,30 @@ def _cast_const(v, t):
 
 
 class Builder:
-    """One terminal's network, in dependency order: the root is added last (hdMoonray's terminal)."""
+    """One terminal's network: node() and what builds on it add to it, network() gives it. reads: the (attribute name,
+    primvar kind) pairs its nodes read, which objects.py sends."""
 
     def __init__(self, prefix, generated=None, warn=None):
         self.prefix, self.generated = prefix, generated  # generated: (offset, scale) object -> Generated coords
-        self.nodes, self.connections, self.uses_moonray = [], [], False
+        self._nodes, self._connections, self.uses_moonray, self.reads = [], [], False, set()
+        self._spare = set()  # paths of nodes left behind by edits: dropped unless something else uses them
         self.done, self.names, self.groups, self.hint = {}, set(), [], 'n'
         self.warnings = warn if warn is not None else []
         self.translators = None  # bl_idname -> translator; None: TRANSLATORS
         self.converted = {}  # (ref of a to_world/to_render result, its source space) -> the value converted
 
     # -- network --------------------------------------------------------------------------------------------
-    def node(self, cls, t, params):
-        """Adds a MoonRay node; params are V, plain constants or None (default). Returns its output."""
-        base = re.sub(r'\W', '_', self.hint) or 'n'
+    def _path(self, base):
         name, i = base, 1
         while name in self.names:
             name, i = f'{base}_{i}', i + 1
         self.names.add(name)
-        path = f'{self.prefix}/{name}'
-        meta = nodes.ATTRS_BY_CLASS.get(cls)
+        return f'{self.prefix}/{name}'
+
+    def node(self, cls, t, params):
+        """Adds a MoonRay node; params are V, plain constants or None (default). Returns its output."""
+        path = self._path(re.sub(r'\W', '_', self.hint) or 'n')
+        meta = catalogue.SHADERS[cls].attrs if cls in catalogue.SHADERS else None
         p = {}
         for k, v in params.items():
             if v is None:
@@ -106,11 +128,11 @@ class Builder:
                     if meta and k in meta and not (meta[k].get('bindable') or 'socket' in meta[k]):
                         self.warn(f"{cls}.{k} can't take a texture; using its default")
                         continue
-                    self.connections.append([v.ref, 'out', path, k])
+                    self._connections.append([v.ref, 'out', path, k])
                     continue
                 v = v.const
             p[k] = list(v) if isinstance(v, tuple) else v
-        self.nodes.append({'path': path, 'type': cls, 'params': p})
+        self._nodes.append({'path': path, 'type': cls, 'params': p})
         return V(t, ref=path)
 
     def nd(self, op, t, suffix=None, **inputs):
@@ -119,6 +141,99 @@ class Builder:
     def warn(self, msg):
         if msg not in self.warnings:
             self.warnings.append(msg)
+
+    def network(self, root):
+        """The finished network of a root value, for hdMoonray: its terminal is the last node."""
+        used, ahead = set(), [root.ref]
+        while ahead:
+            path = ahead.pop()
+            if path not in used:
+                used.add(path)
+                ahead += [c[0] for c in self._connections if c[2] == path]
+        unused = self._spare - used
+        nodes = [n for n in self._nodes if n['path'] not in unused and n['path'] != root.ref]
+        return {'nodes': nodes + [self._find(root.ref)],
+                'connections': [c for c in self._connections if c[2] not in unused]}
+
+    def _find(self, path):
+        return next(n for n in self._nodes if n['path'] == path)
+
+    def _get(self, node, attr, t, default):
+        """A node's attribute, as set by node()."""
+        bound = next((c for c in self._connections if c[2] == node['path'] and c[3] == attr), None)
+        return V(t, ref=bound[0]) if bound else const(node['params'].get(attr, default), t)
+
+    def _set(self, node, attr, v):
+        self._connections[:] = [c for c in self._connections if c[2] != node['path'] or c[3] != attr]
+        node['params'].pop(attr, None)
+        if v.ref:
+            self._connections.append([v.ref, 'out', node['path'], attr])
+        else:
+            node['params'][attr] = list(v.const) if isinstance(v.const, tuple) else v.const
+
+    # -- edits of translated materials ------------------------------------------------------------------------
+    def scale_presence(self, shader, presence):
+        """The material with its presence multiplied. Other uses of shader, before or after, keep it as it was."""
+        node = self._find(shader.ref)
+        if node['type'] not in ('DwaBaseMaterial', 'DwaToonMaterial', 'DwaEmissiveMaterial', 'HairMaterial_v3'):
+            return self.node('DwaMixMaterial', 'shader', {
+                'material0': self.node('DwaBaseMaterial', 'shader', {'presence': 0.0}), 'material1': shader,
+                'mix': presence})
+        # The unscaled material moves to a copy: what is connected to it already, and shader itself, which
+        # translators may hold and emit() gives again.
+        scaled = V('shader', ref=shader.ref)
+        shader.ref = self._path(node['path'].rsplit('/', 1)[1] + '_unscaled')
+        self._spare.add(shader.ref)
+        self._nodes.append({**node, 'path': shader.ref, 'params': dict(node['params'])})
+        for c in self._connections:
+            if c[0] == scaled.ref:
+                c[0] = shader.ref
+        self._connections += [[c[0], c[1], shader.ref, c[3]] for c in self._connections if c[2] == scaled.ref]
+        old = self._get(node, 'presence', FLOAT, 1.0)
+        self._set(node, 'presence', presence if old.const == 1.0 else self.mul(old, presence))
+        return scaled
+
+    def add_emission(self, shader, emitter):
+        """The material with an emission material added to every material under it (through mixes and ray switches), or
+        None if emitter isn't one or a material can't emit. Both given ones stay as they are, for their other uses."""
+        source, copies = self._find(emitter.ref), {}
+        if source['type'] != 'DwaEmissiveMaterial' or self._get(source, 'presence', FLOAT, 1.0).const != 1.0:
+            return None
+
+        def inputs(path):
+            return [c for c in self._connections if c[2] == path and 'material' in c[3]]
+
+        def can_emit(path):
+            kind = self._find(path)['type']
+            return kind in ('DwaBaseMaterial', 'DwaToonMaterial', 'DwaEmissiveMaterial') or (
+                kind in ('DwaMixMaterial', 'RaySwitchMaterial') and all(can_emit(c[0]) for c in inputs(path)))
+
+        def emission(x):
+            return self._get(x, 'emission', C3, catalogue.SHADERS[x['type']].attrs['emission']['default'])
+
+        def add(path):
+            if path in copies:
+                return copies[path]
+            x = self._find(path)
+            x = {**x, 'path': self._path(path.rsplit('/', 1)[1]), 'params': dict(x['params'])}
+            copies[path] = x['path']
+            self._spare.add(path)
+            self._nodes.append(x)
+            self._connections += [[c[0], c[1], x['path'], c[3]] for c in self._connections if c[2] == path]
+            if x['type'] in ('DwaMixMaterial', 'RaySwitchMaterial'):
+                for c in inputs(x['path']):
+                    c[0] = add(c[0])
+                return x['path']
+            emits = x['type'] == 'DwaEmissiveMaterial' or x['params'].get('show_emission')
+            self._set(x, 'emission', self.add(emission(x), emission(source)) if emits else emission(source))
+            if x['type'] != 'DwaEmissiveMaterial':
+                x['params']['show_emission'] = True
+            return x['path']
+
+        if not can_emit(shader.ref):
+            return None
+        self._spare.add(emitter.ref)
+        return V('shader', ref=add(shader.ref))
 
     # -- typed helpers ----------------------------------------------------------------------------------------
     def cast(self, v, t):
@@ -252,6 +367,17 @@ class Builder:
             offset, scale = self.generated
             p = self.add(self.mul(p, V(V3, scale)), V(V3, offset))
         return p
+
+    def read(self, name, *kinds):
+        """Records that a node reads a geometry, object or view layer attribute, as these primvar kinds."""
+        if name:
+            self.reads.update((name, k) for k in kinds)
+
+    def primvar(self, name, kind, default=None):
+        """An attribute's value (kind: color, float, vec2), or a colour attribute's alpha."""
+        self.read(name, kind)
+        return self.nd('geompropvalue', {'color': C3, 'vec2': V2, 'float': FLOAT, 'alpha': FLOAT}[kind],
+                       geomprop=alpha_name(name) if kind == 'alpha' else name, default=default)
 
     def uv(self):
         return self.cast(self.nd('texcoord', V2, index=0), V3)
@@ -605,29 +731,6 @@ def eevee_specular(b, n, out):
     return _dwa_base(b, p)
 
 
-def _set_presence(b, shader, presence):
-    """Multiplies a translated material's presence (DwaBase-like materials only)."""
-    node = next((x for x in b.nodes if x['path'] == shader.ref), None)
-    if node is None or node['type'] not in ('DwaBaseMaterial', 'DwaToonMaterial', 'DwaEmissiveMaterial',
-                                            'HairMaterial_v3'):
-        return b.node('DwaMixMaterial', 'shader', {'material0': b.node('DwaBaseMaterial', 'shader',
-                                                                          {'presence': 0.0}),
-                                                     'material1': shader, 'mix': presence})
-    old = node['params'].get('presence', 1.0)
-    bound = next((c for c in b.connections if c[2] == shader.ref and c[3] == 'presence'), None)
-    if bound:
-        b.connections.remove(bound)
-        presence = b.mul(V(FLOAT, ref=bound[0]), presence)
-    elif old != 1.0:
-        presence = b.mul(b.f(old), presence)
-    node['params'].pop('presence', None)
-    if presence.ref:
-        b.connections.append([presence.ref, 'out', shader.ref, 'presence'])
-    else:
-        node['params']['presence'] = presence.const
-    return shader
-
-
 def _is_transparent(socket):
     return (socket.is_linked and socket.links[0].from_node.bl_idname == 'ShaderNodeBsdfTransparent'
             and not socket.links[0].from_node.mute)
@@ -648,10 +751,10 @@ def mix_shader(b, n, out):
     # The alpha idiom: Mix(fac, Transparent, shader) is the shader with presence = fac.
     if _is_transparent(s1) and not _is_transparent(s2):
         shader = _shader_input(b, n, 'Shader_001')
-        return _set_presence(b, shader, fac) if shader else None
+        return b.scale_presence(shader, fac) if shader else None
     if _is_transparent(s2) and not _is_transparent(s1):
         shader = _shader_input(b, n, 'Shader')
-        return _set_presence(b, shader, b.sub(b.f(1), fac)) if shader else None
+        return b.scale_presence(shader, b.sub(b.f(1), fac)) if shader else None
     a, c = _shader_input(b, n, 'Shader'), _shader_input(b, n, 'Shader_001')
     if a is None or c is None:
         return a or c
@@ -692,66 +795,11 @@ def add_shader(b, n, out):
     # Shader + emission (MoonRay has no additive material): the emission goes into every material of the other side.
     # Exact, also through mixes (mix(A + E, B + E) = mix(A, B) + E).
     for e, other in ((a, c), (c, a)):
-        node = _node_of(b, e)
-        if (a.ref != c.ref and node and node['type'] == 'DwaEmissiveMaterial' and
-                node['params'].get('presence', 1.0) == 1.0 and not _refs(b, e.ref) and
-                _add_emission(b, _node_of(b, other), _emission(b, node))):
-            b.nodes.remove(node)
-            b.connections[:] = [x for x in b.connections if x[2] != e.ref]
-            return other
+        result = b.add_emission(other, e)
+        if result:
+            return result
     b.warn("Add Shader is approximated by a 50/50 mix")
     return b.node('DwaMixMaterial', 'shader', {'material0': a, 'material1': c, 'mix': 0.5})
-
-
-def _node_of(b, v):
-    return next((x for x in b.nodes if x['path'] == v.ref), None) if v is not None and v.ref else None
-
-
-def _refs(b, path):
-    return sum(x[0] == path for x in b.connections)
-
-
-def _emission(b, node):
-    """A material node's emission (V), or None if it doesn't emit."""
-    if node['type'] != 'DwaEmissiveMaterial' and not node['params'].get('show_emission'):
-        return None
-    bound = next((x for x in b.connections if x[2] == node['path'] and x[3] == 'emission'), None)
-    if bound:
-        return V(C3, ref=bound[0])
-    return V(C3, tuple(node['params'].get('emission', nodes.ATTRS_BY_CLASS[node['type']]['emission']['default'])))
-
-
-def _add_emission(b, root, emit):
-    """Adds emit to every material under root (through mixes and ray switches). False, changing nothing, if one of
-    them can't emit or is shared with another part of the network."""
-    leaves, seen = [], set()
-
-    def walk(x, refs):
-        if x is None or x['path'] in seen or _refs(b, x['path']) > refs:
-            return False
-        seen.add(x['path'])
-        if x['type'] in ('DwaBaseMaterial', 'DwaToonMaterial', 'DwaEmissiveMaterial'):
-            leaves.append(x)
-            return True
-        if x['type'] in ('DwaMixMaterial', 'RaySwitchMaterial'):
-            inputs = [c[0] for c in b.connections if c[2] == x['path'] and 'material' in c[3]]
-            return all(walk(_node_of(b, V('shader', ref=r)), 1) for r in inputs)
-        return False
-
-    if not walk(root, 0):
-        return False
-    for x in leaves:
-        old = _emission(b, x)
-        total = emit if old is None else b.add(old, emit)
-        b.connections[:] = [c for c in b.connections if not (c[2] == x['path'] and c[3] == 'emission')]
-        x['params'].pop('emission', None)
-        if x['type'] != 'DwaEmissiveMaterial':
-            x['params']['show_emission'] = True
-        if total.ref:
-            b.connections.append([total.ref, 'out', x['path'], 'emission'])
-        else:
-            x['params']['emission'] = list(total.const)
-    return True
 
 
 @translator('ShaderNodeShaderToRGB')
@@ -874,7 +922,7 @@ def _window(b, p):
 @translator('ShaderNodeUVMap')
 def uv_map(b, n, out):
     if n.uv_map:
-        return b.cast(b.nd('geompropvalue', V2, geomprop=n.uv_map), V3)
+        return b.cast(b.primvar(n.uv_map, 'vec2'), V3)
     return b.uv()
 
 
@@ -885,7 +933,6 @@ def alpha_name(name):
     return f'mr:alpha:{name}'
 
 
-# The primvars behind these nodes are sent by objects.py (wanted_attributes lists them).
 @translator('ShaderNodeAttribute', 'ShaderNodeVertexColor')
 def attribute(b, n, out):
     if n.bl_idname == 'ShaderNodeVertexColor':
@@ -896,8 +943,8 @@ def attribute(b, n, out):
             b.warn(f"Attribute '{n.attribute_name}' of type INSTANCER reads the object, not its instancer")
     k = out.identifier
     if k == 'Alpha':
-        return b.nd('geompropvalue', FLOAT, geomprop=alpha_name(name), default=1.0)
-    color = b.nd('geompropvalue', C3, geomprop=name, default=(0.0, 0.0, 0.0))
+        return b.primvar(name, 'alpha', 1.0)
+    color = b.primvar(name, 'color', (0.0, 0.0, 0.0))
     if k == 'Fac':
         return b.cast(color, FLOAT)
     return b.cast(color, V3) if k == 'Vector' else color
@@ -933,11 +980,11 @@ def object_info(b, n, out):
     if k == 'Random':
         return b.nd('randomfloat', FLOAT, **{'in': b.dot(origin, V(V3, (12.9898, 78.233, 37.719)))})
     if k == 'Color':
-        return b.nd('geompropvalue', C3, geomprop='object:color', default=(1.0, 1.0, 1.0))
+        return b.primvar('object:color', 'color', (1.0, 1.0, 1.0))
     if k == 'Alpha':
-        return b.nd('geompropvalue', FLOAT, geomprop=alpha_name('object:color'), default=1.0)
+        return b.primvar('object:color', 'alpha', 1.0)
     if k == 'Object Index':
-        return b.nd('geompropvalue', FLOAT, geomprop='object:pass_index', default=0.0)
+        return b.primvar('object:pass_index', 'float', 0.0)
     b.warn(f"Object Info '{k}' isn't supported")
     return b.f(0.0)
 
@@ -2020,15 +2067,15 @@ def _generated(material, depsgraph):
     return None
 
 
-def material_network(material, prim_path, depsgraph=None, always=True):
-    """JSON for hdMoonray's "moonray:material:<prim>" setting, or "" to keep Blender's own export.
+def translate_material(material, prim_path, depsgraph=None, always=True):
+    """({terminal: network}, or None to keep Blender's own export; the Builder.reads of the networks).
     always=False translates only materials that use MoonRay nodes."""
     tree = material.node_tree if material.use_nodes else None
     out = tree and tree.get_output_node('CYCLES')
     if not out:
-        return ""
+        return None, set()
     generated = _generated(material, depsgraph) if depsgraph is not None else None
-    networks, warnings, moonray = {}, [], False
+    networks, reads, warnings, moonray = {}, set(), [], False
     for terminal, socket_name, want in TERMINALS:
         b = Builder(f'{prim_path}/mr_{terminal}', generated, warnings)
         if depsgraph is not None:
@@ -2041,42 +2088,46 @@ def material_network(material, prim_path, depsgraph=None, always=True):
             v = b.link(v, 'material')
         elif terminal == 'displacement' and v.t in SIZE:
             v = b.node('VectorDisplacement', 'displacement', {'vector': b.cast(v, V3), 'source_space': 'object'})
-        if v is None or v.t != want or not b.nodes:
+        if v is None or v.t != want:
             continue
         moonray |= b.uses_moonray
-        if b.nodes[-1]['path'] != v.ref:
-            # The root must be last: move it (and keep everything it depends on before it).
-            root = next(x for x in b.nodes if x['path'] == v.ref)
-            b.nodes.remove(root)
-            b.nodes.append(root)
-        networks[terminal] = {'nodes': b.nodes, 'connections': b.connections}
+        reads |= b.reads
+        networks[terminal] = b.network(v)
     if 'volume' in networks and not out.inputs['Surface'].is_linked:
         # Volume only: Cycles draws no surface, but hdMoonray would keep Blender's default one. An empty terminal
         # removes it (presence 0 isn't enough: camera rays would skip the volume too).
         networks['surface'] = {'nodes': [], 'connections': []}
     if not networks or not (always or moonray):
-        return ""
+        return None, set()
     for w in warnings:
         print(f"MoonRay: material '{material.name}': {w}")
-    return json.dumps(networks)
+    return networks, reads
 
 
-def material_settings(depsgraph, sent):
-    """Render settings for every material in the depsgraph. `sent` holds the keys sent before, so that a
-    material that no longer needs an override gets "" (Hydra keeps settings it was given)."""
-    result = {}
+def _uv_maps(tree):
+    """The attributes Blender's own export of a tree reads: named UV maps (it has no other attribute nodes)."""
+    reads = set()
+    for n in tree.nodes if tree else ():
+        if n.bl_idname == 'ShaderNodeUVMap' and n.uv_map:
+            reads.add((n.uv_map, 'vec2'))
+        elif n.bl_idname == 'ShaderNodeGroup':
+            reads |= _uv_maps(n.node_tree)
+    return reads
+
+
+def material_overrides(depsgraph):
+    """(Overrides for every material in the depsgraph, {material's address: the attributes it reads} for
+    objects.object_overrides)."""
+    networks, reads = {}, {}
     override = depsgraph.view_layer.material_override  # every surface shows this material (clay renders)
     for idb in depsgraph.ids:
         if isinstance(idb, bpy.types.Material):
-            # Blender's Hydra export names material prims after the evaluated ID's address.
-            path = f'/scene/M_{idb.as_pointer():016X}'
+            ptr = idb.as_pointer()
             try:
-                result[f'moonray:material:{path}'] = material_network(override or idb, path, depsgraph)
+                networks[idb], reads[ptr] = translate_material(override or idb, host.address(idb), depsgraph)
             except Exception as e:  # never lose the render over one material: fall back to Blender's export
                 print(f"MoonRay: material '{idb.name}' couldn't be translated ({e!r}); using Blender's export")
-                result[f'moonray:material:{path}'] = ""
-    for key in sent - result.keys():
-        result[key] = ""
-    sent.clear()
-    sent.update(k for k, v in result.items() if v)
-    return result
+                networks[idb] = None
+            if networks[idb] is None:
+                reads[ptr] = _uv_maps(idb.node_tree)
+    return {'material': networks}, reads

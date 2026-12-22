@@ -6,10 +6,11 @@ from pathlib import Path
 
 import bpy
 
-addon_parent, out = sys.argv[sys.argv.index('--') + 1:]
-sys.path.insert(0, addon_parent)
+sys.path.insert(0, str(Path(__file__).parent))
+import harness  # noqa: E402
+
+out, = harness.start()
 import moonray_hydra  # noqa: E402
-moonray_hydra.register()
 
 scene = bpy.context.scene
 scene.render.engine = 'HYDRA_MOONRAY'
@@ -28,7 +29,5 @@ for name, kind, value in (("StateN", 'state', 'N'), ("MatAlbedo", 'shader', 'alb
         aov.expression = value
 
 scene.render.image_settings.media_type = 'MULTI_LAYER_IMAGE'  # Blender 5: selects OPEN_EXR_MULTILAYER
-scene.render.filepath = out
-bpy.ops.render.render(write_still=True)
-assert Path(out).exists(), "no image written"
+harness.render(out)
 print("MOONRAY_TEST_OK", out)
