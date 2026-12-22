@@ -87,7 +87,7 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
                  world.world_overrides(depsgraph),
                  passes.lightgroup_labels(depsgraph),
                  objects.object_overrides(depsgraph, self._store, reads, self._motion, self._updated),
-                 bake.bake_overrides(depsgraph)]
+                 bake.bake_overrides(depsgraph, materials)]
         if engine_type != 'VIEWPORT':
             aovs, self._crypto_meta = passes.pass_overrides(depsgraph)
             parts += [aovs, self._partial_overrides(depsgraph, aovs)]

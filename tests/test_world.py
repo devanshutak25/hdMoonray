@@ -130,6 +130,9 @@ class Sockets(list):
     def __getitem__(self, key):
         return next(s for s in self if s.name == key) if isinstance(key, str) else super().__getitem__(key)
 
+    def __contains__(self, key):
+        return any(s.name == key for s in self)
+
 
 def node(idname, outputs=('Color',), props=None, **inputs):
     def socket(name, value):
@@ -199,18 +202,53 @@ image = next(x for x in light['map']['nodes'] if x['type'] == 'ImageMap')
 assert image['params']['texture'] == {'asset': 'C:/sky.exr'} and light['params']['texture'] == ''
 
 
+# Muted nodes: Cycles passes on their first input of the output's type. Without one there is no shader, or the socket
+# they were linked to keeps its own value
+def lit(surface):
+    return overrides(surface)['light'][host.WORLD]
+
+
+background = node('ShaderNodeBackground', Color=(0.1, 0.2, 0.3, 1.0), Strength=2.0)
+assert lit(background)['params']['intensity'] == 2.0
+behind = node('ShaderNodeMixShader', Fac=0.5, Shader=None, Shader_001=None)
+link(background, behind, 'Shader')
+behind.mute = True
+assert lit(behind)['params']['color'] == [0.1, 0.2, 0.3] and lit(behind)['params']['intensity'] == 2.0
+images_texture, world.images.texture = world.images.texture, lambda image, warn: {'asset': 'C:/hdri.exr'}
+env = node('ShaderNodeTexEnvironment', Vector=(0.0, 0.0, 0.0), props=dict(projection='EQUIRECTANGULAR', image=None))
+env.inputs['Vector'].hide_value, env.inputs['Vector'].type = True, 'VECTOR'
+env.outputs[0].type = 'RGBA'
+link(env, background, 'Color')
+assert lit(background)['params']['texture'] == {'asset': 'C:/hdri.exr'}
+env.mute = True
+params = lit(background)['params']
+assert params['texture'] == '' and np.allclose(params['color'], (0.2, 0.4, 0.6)) and params['intensity'] == 1, params
+env.mute = False
+turn = node('ShaderNodeMapping', Vector=(0.0, 0.0, 0.0), Location=(0.0,) * 3, Rotation=(0.0, 0.0, 1.0), Scale=(1.0,) * 3,
+            props=dict(vector_type='POINT'))
+link(turn, env, 'Vector')
+assert 'map' not in lit(background)
+turn.mute = True  # Blender's export would still turn the dome
+world.images.image_map = lambda image, warn: {'texture': {'asset': 'C:/hdri.exr'}}
+assert 'ND_rotate3d_vector3' not in str(lit(background)['map'])
+world.images.texture = images_texture
+background.mute = True
+assert lit(background)['params'] == {'intensity': 0.0}
+
+
 # --- fog ----------------------------------------------------------------------------------------------------
 def fog(n):
     render = overrides(volume=n)['render']
     if not render:
         return None
     root, = json.loads(render['world:volume'])['volume']['nodes']
-    assert root['type'] == 'BaseVolume' and root['params']['attenuation_intensity'] == 1
+    assert root['type'] == 'BaseVolume'
     return root['params']
 
 
 def near(params, extinction, albedo):
-    return np.allclose(params['attenuation_color'], extinction) and np.allclose(params['diffuse_color'], albedo)
+    got = np.multiply(params['attenuation_color'], params['attenuation_intensity'])
+    return np.allclose(got, extinction) and np.allclose(params['diffuse_color'], albedo)
 
 
 SHADER = ('Volume',)
@@ -247,4 +285,10 @@ assert fog(muted) is None and fog(node('ShaderNodeEmission', SHADER)) is None
 textured = principled()
 link(n, textured, 'Density')  # any node that isn't a constant
 assert fog(textured) is None
+glowing = node('ShaderNodeVolumeCoefficients', SHADER, dict(phase='HENYEY_GREENSTEIN'), Anisotropy=0.0, **{
+    'Scatter Coefficients': (1e-7, 0.0, 0.0), 'Absorption Coefficients': (0.0, 0.0, 0.0),
+    'Emission Coefficients': (1.0, 0.0, 0.0)})
+assert near(fog(glowing), (1e-7, 0, 0), (1, 0, 0))  # however thin
+glowing.inputs['Scatter Coefficients'].default_value = (0.0, 0.0, 0.0)
+assert fog(glowing) is None
 print('ok')

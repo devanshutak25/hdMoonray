@@ -329,7 +329,8 @@ def _visibility(ob):
             'visible_mirror_transmission': ob.visible_transmission}
 
 
-def _object_params(ob):
+def _object_params(ob, override=None):
+    """override: the view layer's material, shown in place of every slot's."""
     s = ob.moonray
     params = {**_visibility(ob), 'visible_in_camera': ob.visible_camera, 'visible_shadow': ob.visible_shadow,
               'visible_volume': ob.visible_volume_scatter, 'ray_epsilon': s.ray_epsilon,
@@ -344,7 +345,8 @@ def _object_params(ob):
     if ob.type == 'VOLUME':
         path = _vdb_file(ob.data)
         if path:  # hdMoonray only knows a grid named density
-            grid = next((export.density_grid(slot.material) for slot in ob.material_slots if slot.material), 'density')
+            grid = next((export.density_grid(override or slot.material) for slot in ob.material_slots
+                         if slot.material), 'density')
             params.update(model=path, density_grid=grid)
     return params
 
@@ -571,7 +573,7 @@ def object_overrides(depsgraph, store, reads, motion=None, updated=None):
             geometry = _geometry(store, ob, names, motion if s.motion_blur else None)
         cache[ptr] = (key, geometry)
 
-        whole = {'params': {**_object_params(ob), **exclusions[ptr],
+        whole = {'params': {**_object_params(ob, depsgraph.view_layer_eval.material_override), **exclusions[ptr],
                             **(regions.get(ptr, {}) if ob.type == 'CURVES' else {})},
                  'categories': [name for name, test in tests if test(ob.original)], **geometry.get(None, {})}
         whole['primvars'] = whole.get('primvars', []) + _constants(ob, depsgraph, names)

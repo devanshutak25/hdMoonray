@@ -82,4 +82,21 @@ for a, b in ((start, {**end, (1, 7, (3,)): ('n', False)}), ({**start, (1, 7, (3,
 assert objects.match_instances({(1, 7, (0,)): ('a', True), (1, 7, (1,)): ('b', True)},
                                {(1, 7, (1,)): ('B', True), (1, 7, (2,)): ('c', True)}) == {7: ['b', 'B']}
 
+# The grid of a volume: the one the material that is rendered reads, which may be the view layer's override
+objects._visibility = lambda ob: {}
+objects._vdb_file = lambda volume: 'C:/smoke.vdb'
+objects.export.density_grid = lambda material: material
+
+
+class Anything:
+    __getattr__ = lambda self, name: 0
+
+
+cloud = Anything()
+cloud.type, cloud.moonray, cloud.particle_systems = 'VOLUME', Anything(), ()
+for slots, override, want in ((['smoke'], None, 'smoke'), (['smoke'], 'clay', 'clay'), ([None, 'smoke'], 'clay', 'clay'),
+                              ([None], 'clay', 'density')):  # an empty slot shows no override
+    cloud.material_slots = [NS(material=m) for m in slots]
+    assert objects._object_params(cloud, override)['density_grid'] == want, (slots, override)
+
 print('OBJECTS_OK')
