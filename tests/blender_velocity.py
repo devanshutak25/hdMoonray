@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import harness  # noqa: E402
 
 out_dir, = harness.start_in_dir()
-from moonray_hydra import objects  # noqa: E402
+from moonray_hydra import motion, objects  # noqa: E402
 
 failures, SIZE = [], 150
 
@@ -145,7 +145,7 @@ for frame in range(5, 12):
     scene.frame_set(frame)
     seen[frame] = [a.mean(axis=0) for a in points(domain)]
 moved, velocity = (seen[11][0] - seen[5][0])[2] * fps / 6, np.mean([seen[f][1][2] for f in seen])
-unit = objects._velocity_unit(domain.evaluated_get(bpy.context.evaluated_depsgraph_get()), points(domain)[1], fps)
+unit = motion._velocity_unit(domain.evaluated_get(bpy.context.evaluated_depsgraph_get()), points(domain)[1], fps)
 check(0.85 < velocity * unit / moved < 1.2,
       f'liquid: points move {moved:.2f} a second, velocity {velocity:.2f} * {unit:.2f} = {velocity * unit:.2f}')
 scene.frame_set(8)

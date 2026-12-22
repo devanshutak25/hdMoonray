@@ -600,7 +600,13 @@ def principled(b, n, out):
          'thin_geometry': bool(_const_or_default(b, b.inp(n, 'Thin Wall', FLOAT), 0.0, "Thin Wall")),
          'specular_model': 'GGX'}
     # Specular IOR Level 0.5 is the IOR's own reflectance: MoonRay's specular weight 1.
-    p['specular'] = b.mul(b.inp(n, 'Specular IOR Level', FLOAT), b.f(2.0))
+    p['specular'], metallic = b.mul(b.inp(n, 'Specular IOR Level', FLOAT), b.f(2.0)), p['metallic']
+    if (p['specular'].ref or p['specular'].const < 1) and metallic.const != 0:
+        # The level doesn't count for metal, but MoonRay's metal has the weight specular * metallic.
+        p['specular'] = b.binop('max', p['specular'], metallic)
+        p['metallic'] = b.div(metallic, b.binop('max', b.binop('min', p['specular'], b.f(1)), b.f(1e-6)))
+        if p['metallic'].const == 1 and metallic.const < 1:
+            p['metallic'] = b.f(0.9999)  # a constant 1 turns the diffuse part off
     # Blender tints metals' edges with Specular Tint (F82), MoonRay with metallic_edge_color.
     p['metallic_edge_color'] = b.inp(n, 'Specular Tint', C3)
     p['anisotropy'] = b.inp(n, 'Anisotropic', FLOAT)
@@ -953,6 +959,8 @@ def displacement(b, n, out):
 @translator('ShaderNodeVectorDisplacement')
 def vector_displacement(b, n, out):
     vec = b.sub(b.inp(n, 'Vector', V3), b.cast(b.inp(n, 'Midlevel', FLOAT), V3))
+    if n.space == 'WORLD':
+        vec = b.nd('transformvector', V3, **{'in': vec, 'fromspace': 'world', 'tospace': 'object'})
     scale = _const_or_default(b, b.inp(n, 'Scale', FLOAT), 1.0, "Vector Displacement scale")
     return b.node('VectorDisplacement', 'displacement',
                   {'vector': vec, 'factor': scale, 'source_space': 'tangent' if n.space == 'TANGENT' else 'object'})

@@ -271,10 +271,13 @@ def _volume(world):
         # shortcut: constants only; MoonRay would bake textures into a grid over the whole fog, far too coarse.
         fog = b.network(b.emit(node, node.outputs[0]))
         shader = fog['nodes'][-1]
-        if any(c[2] == shader['path'] for c in fog['connections']):
+        textured, p = {c[3] for c in fog['connections'] if c[2] == shader['path']}, shader['params']
+        if textured - {'anisotropy'}:
             warnings.append("a world volume can't be textured; it is ignored")
             return None
-        p = shader['params']
+        if textured:
+            warnings.append("a world volume's Anisotropy can't be textured; using 0")
+            p['anisotropy'] = 0.0
         extinction = [c * p['attenuation_intensity'] for c in p['attenuation_color']]
         if any(e > 0 and not x for e, x in zip(p.get('emission_color', ()), extinction)):
             warnings.append("a world volume only emits light where it also absorbs or scatters it")

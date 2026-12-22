@@ -285,6 +285,13 @@ assert fog(muted) is None and fog(node('ShaderNodeEmission', SHADER)) is None
 textured = principled()
 link(n, textured, 'Density')  # any node that isn't a constant
 assert fog(textured) is None
+textured = node('ShaderNodeVolumeScatter', SHADER, dict(phase='HENYEY_GREENSTEIN'), Color=grey, Density=0.1,
+                Anisotropy=0.3)
+link(node('ShaderNodeRGBCurve'), textured, 'Anisotropy')
+textured.inputs['Anisotropy'].links[0].from_node.bl_idname = 'ShaderNodeObjectInfo'  # Random: never a constant
+textured.inputs['Anisotropy'].links[0].from_socket.identifier = 'Random'
+p = fog(textured)
+assert near(p, (0.05, 0.025, 0), (1, 1, 0)) and p['anisotropy'] == 0, p
 glowing = node('ShaderNodeVolumeCoefficients', SHADER, dict(phase='HENYEY_GREENSTEIN'), Anisotropy=0.0, **{
     'Scatter Coefficients': (1e-7, 0.0, 0.0), 'Absorption Coefficients': (0.0, 0.0, 0.0),
     'Emission Coefficients': (1.0, 0.0, 0.0)})

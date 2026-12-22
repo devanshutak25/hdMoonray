@@ -157,6 +157,21 @@ class Store:
         np.ascontiguousarray(array, dtype).tofile(path)
         return {'file': path.replace('\\', '/')}
 
+    def moves(self, ob, motion):
+        """Whether motion_arrays() may have something to send. motion: a motion.ObjectMotion or None."""
+        return ob.as_pointer() in self.moved or bool(motion and motion.moves_points(ob))
+
+    def motion_arrays(self, ob, data, points, motion):
+        """{attribute: array, None for MoonRay's default} that move an object's points, or put them back: Hydra only
+        sends again what changed, so later frames (Persistent Data) also undo what earlier ones sent."""
+        ptr = ob.as_pointer()
+        sent, before = motion.point_arrays(ob, data, points) if motion else {}, ptr in self.moved
+        (self.moved.add if sent else self.moved.discard)(ptr)
+        # A lone second sample goes over Hydra's data; the rest replaces some.
+        if not before and not sent.keys() - {'vertex_list_1'}:
+            return sent
+        return {'vertex_list_0': points, 'vertex_list_1': None, 'velocity_list_0': None, 'velocity_list_1': None, **sent}
+
 
 # --- geometry ------------------------------------------------------------------------------------------------
 
@@ -265,19 +280,21 @@ def _points(ob):
     return _get(position.data, 'vector', np.float32, 3) if position is not None else None
 
 
+def _files(store, arrays, pick):
+    return {name: None if a is None else store.file(a[pick]) for name, a in arrays.items()}
+
+
 def _geometry(store, ob, wanted, motion):
     """{submesh index, None for curves: override} of an object's geometry: primvars, subdivision, the motion of its
-    points. motion: a Motion, None if the object isn't blurred."""
-    s, out, ptr = ob.moonray, {}, ob.as_pointer()
-    regions = motion.regions.get(ptr) if motion else None
-    moves = ptr in store.moved or bool(motion) and bool(
-        regions or s.velocity_blur or ptr in motion.curved or motion.objects.get(ptr, (None, None))[1] is not None)
+    points. motion: a motion.ObjectMotion, None if the object isn't blurred."""
+    s, out = ob.moonray, {}
+    moves = store.moves(ob, motion)
     varying = {w for w in wanted if not w[0].startswith(('object:', 'layer:'))}
     if ob.type == 'CURVES':
         o = out.setdefault(None, {})
         o['primvars'] = _primvars(store, ob.data, varying, None)
         points = _points(ob) if moves else None
-        arrays = _motion_arrays(store, ob, ob.data, points, motion) if points is not None else {}
+        arrays = store.motion_arrays(ob, ob.data, points, motion) if points is not None else {}
         if arrays:
             o['arrays'] = _files(store, arrays, slice(None))
         return out
@@ -288,11 +305,13 @@ def _geometry(store, ob, wanted, motion):
     if mesh is None:
         return out
     try:
-        moving = _motion_arrays(store, ob, mesh, _get(mesh.vertices, 'co', np.float32, 3), motion) if moves else {}
+        moving = {}
+        if moves:
+            moving = store.motion_arrays(ob, mesh, _get(mesh.vertices, 'co', np.float32, 3), motion)
         normals = None
         if 'vertex_list_0' in moving and not subdivide:
             normals = _get(mesh.corner_normals, 'vector', np.float32, 3)
-            if regions:  # MoonRay then takes the points to world space itself, but forgets the normals
+            if motion and motion.regions:  # MoonRay then takes the points to world space itself, but forgets the normals
                 normals = normals @ np.array(ob.matrix_world.to_3x3().inverted_safe())
                 normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-30)
         sharpness = None
@@ -312,10 +331,10 @@ def _geometry(store, ob, wanted, motion):
                 arrays['normal_list'] = store.file(normals[sub.corners])
             if arrays:
                 o['arrays'] = arrays
-            if motion and motion.curved.get(ptr, (None, None))[1] is not None:
+            if motion and motion.turns:
                 o['xform1'] = matrix(ob.matrix_world)  # its points have the motion; its hair keeps the object's
-            if regions:  # not on the whole object: its hair may have no second sample (see _motion_arrays)
-                o['params'] = regions
+            if motion and motion.regions:  # not on the whole object: its hair may have no second sample (point_arrays)
+                o['params'] = motion.regions
     finally:
         ob.to_mesh_clear()
     return out
@@ -541,10 +560,8 @@ def _light(ob, link, closed, depsgraph):
 # --- everything together -------------------------------------------------------------------------------------
 
 def object_overrides(depsgraph, store, reads, motion=None, updated=None):
-    """The overrides for every object and light. reads: from export.material_overrides. motion: a Motion. updated:
+    """The overrides for every object and light. reads: from export.material_overrides. motion: a motion.Motion. updated:
     original IDs whose geometry changed since the last call with this Store (viewport), None to rebuild everything."""
-    closed = motion.objects if motion else {}
-    regions = motion.regions if motion else {}
     objects = [i for i in depsgraph.ids if isinstance(i, bpy.types.Object) and (
         i.type in GEOMETRY_TYPES or i.type == 'LIGHT')]
     links, tests = light_links(objects)
@@ -554,9 +571,9 @@ def object_overrides(depsgraph, store, reads, motion=None, updated=None):
 
     for ob in objects:
         ptr = ob.as_pointer()
-        xform1, _ = closed.get(ptr, (None, None))
+        moved = motion and motion.of(ob)
         if ob.type == 'LIGHT':
-            lights[ob] = _light(ob, links[ptr], xform1, depsgraph)
+            lights[ob] = _light(ob, links[ptr], moved and moved.xform, depsgraph)
             continue
 
         names = set(aovs)
@@ -570,318 +587,23 @@ def object_overrides(depsgraph, store, reads, motion=None, updated=None):
                 ob.original in updated or (ob.data is not None and ob.data.original in updated)):
             geometry = old[1]
         else:
-            geometry = _geometry(store, ob, names, motion if s.motion_blur else None)
+            geometry = _geometry(store, ob, names, moved)
         cache[ptr] = (key, geometry)
 
         whole = {'params': {**_object_params(ob, depsgraph.view_layer_eval.material_override), **exclusions[ptr],
-                            **(regions.get(ptr, {}) if ob.type == 'CURVES' else {})},
+                            **(moved.regions if moved and ob.type == 'CURVES' else {})},
                  'categories': [name for name, test in tests if test(ob.original)], **geometry.get(None, {})}
         whole['primvars'] = whole.get('primvars', []) + _constants(ob, depsgraph, names)
-        if xform1 is not None:
-            whole['xform1'] = xform1
-        if motion and ptr in motion.instances:
-            whole['instances'] = store.file([matrix(m) for m in motion.instances[ptr]])
-        if motion and ptr in motion.hair:
+        if moved and moved.xform is not None:
+            whole['xform1'] = moved.xform
+        if moved and moved.instances:
+            whole['instances'] = store.file([matrix(m) for m in moved.instances])
+        if moved and moved.hair:
             whole['hair'] = {f'PS_{psys:016X}': {'open': store.file(start), 'close': store.file(end)}
-                             for psys, (start, end) in motion.hair[ptr].items()}
+                             for psys, (start, end) in moved.hair.items()}
         geometries[ob] = {**geometry, None: whole}
     store.cache = cache
     return {'light': lights, 'object': geometries}
-
-
-# --- motion blur ---------------------------------------------------------------------------------------------
-
-def shutter(scene):
-    """(open, close) in frames relative to the current frame, or None without motion blur."""
-    r = scene.render
-    if not r.use_motion_blur or r.motion_blur_shutter <= 0:
-        return None
-    start = {'START': 0.0, 'CENTER': -0.5, 'END': -1.0}[r.motion_blur_position] * r.motion_blur_shutter
-    return start, start + r.motion_blur_shutter
-
-
-def frame_set(engine, frame):
-    whole = math.floor(frame)
-    engine.frame_set(whole, frame - whole)
-
-
-class Motion(NamedTuple):
-    frame: float  # the frame being rendered
-    interval: tuple  # shutter open and close, relative to it
-    objects: dict  # what moves by shutter close: {object address: (transform, points or None)}
-    camera: list  # the camera's transform at shutter close
-    instances: dict  # {instanced object's address: [an instance's transform at shutter open, at close, the next's...]}
-    hair: dict  # {object address: {particle system address: (points at shutter open, at close)}}
-    fps: float
-    # {address of an object with a curved path: (points half way or None, its transforms half way and at close as 4x4
-    # arrays, relative to the one at shutter open; None if they don't change or the object is instanced)}
-    curved: dict
-    regions: dict  # {object address: region_params()}
-
-
-# MoonRay's velocities are per second of the scene variable fps, which nobody sets.
-MOONRAY_FPS = 24.0
-
-
-def velocity_path(points, velocity, acceleration, times):
-    """Where points with a velocity (and an acceleration, or None) are at each of the times, in seconds."""
-    return [points + t * velocity + (0 if acceleration is None else t * t / 2 * acceleration) for t in times]
-
-
-def hermite_velocities(start, middle, end, frames):
-    """velocity_list_0 and velocity_list_1 that make MoonRay's cubic the parabola through three positions, at shutter
-    open, half way and at close."""
-    rate = MOONRAY_FPS / frames
-    return (4 * middle - 3 * start - end) * rate, (start - 4 * middle + 3 * end) * rate
-
-
-def region_params(regions):
-    """MoonRay's local motion blur from (position, quaternion as w x y z, scale, radius, softness, strength) tuples in
-    world space."""
-    def array(kind, values):
-        return {'t': f'{kind}[]', 'v': values}
-
-    def floats(values):
-        return [float(x) for x in values]
-
-    # A region without a size has no inverse.
-    regions = [r for r in regions if r[3] > 0 and all(abs(x) > 1e-6 for x in r[2])]
-    if not regions:
-        return {}
-    return {'use_local_motion_blur': True,
-            'local_motion_blur_position_list': array('vec3', [floats(r[0]) for r in regions]),
-            'local_motion_blur_orient_list': array('vec4', [floats((*r[1][1:], r[1][0])) for r in regions]),
-            'local_motion_blur_scale_list': array('vec3', [floats(r[2]) for r in regions]),
-            'local_motion_blur_radius_list': array('float', floats(r[3] for r in regions)),
-            # Never the whole radius: MoonRay divides by the difference.
-            'local_motion_blur_inner_radius_list': array('float', floats(
-                r[3] * min(1 - r[4], 0.999) for r in regions)),
-            'local_motion_blur_multiplier_list': array('float', floats(r[5] for r in regions))}
-
-
-def _regions(ob, depsgraph):
-    """region_params() of the empties in an object's Blur Regions, where they are now."""
-    found = []
-    for empty in ob.moonray.blur_regions.all_objects:
-        if empty.type == 'EMPTY':
-            empty = empty.evaluated_get(depsgraph)
-            s = empty.moonray
-            found.append((*empty.matrix_world.decompose(), empty.empty_display_size, s.region_softness,
-                          s.region_strength))
-    return region_params(found)
-
-
-def _point_vectors(data, name, count):
-    """A vector attribute of the points of a mesh or curves, None without one."""
-    attr = data.attributes.get(name)
-    if attr is None or attr.domain != 'POINT' or attr.data_type != 'FLOAT_VECTOR' or len(attr.data) != count:
-        return None
-    return _get(attr.data, 'vector', np.float32, 3)
-
-
-def _velocity_unit(ob, velocity, fps):
-    """What makes units per second of an object's velocities: 1, but for Mantaflow's liquids. Blender 5.3 ignores Time
-    Scale there and is only right at 25 frames per second, in Cycles too (measured: tests/blender_velocity.py)."""
-    domain = next((m.domain_settings for m in ob.modifiers if m.type == 'FLUID' and m.fluid_type == 'DOMAIN'), None)
-    if domain is None:
-        return 1.0
-    if not velocity.any():
-        print(f"MoonRay: '{ob.name}' has no velocities in its cache, so no blur: bake the mesh again with Speed "
-              "Vectors on and the cache's Format set to Uni Cache (Blender 5.3 doesn't write them to OpenVDB)")
-    return 25.0 / fps * domain.time_scale
-
-
-def _path(ob, data, points, motion):
-    """An object's points at shutter open, half way (None: on the straight line) and at close, all in its space at
-    shutter open. points: the depsgraph's. The motion comes from one source, the velocities or the other samples."""
-    s, curve = ob.moonray, motion.curved.get(ob.as_pointer())
-    start = end = points
-    middle = None
-    velocity = _point_vectors(data, 'velocity', len(points)) if s.velocity_blur else None
-    if velocity is not None:
-        # Seconds since the moment the points are from. Alembic caches and Cycles have units per second too.
-        frame = motion.frame + motion.interval[0]
-        begin = (frame - math.floor(frame)) / motion.fps if s.velocity_whole_frames else 0.0
-        length = (motion.interval[1] - motion.interval[0]) / motion.fps
-        acceleration = _point_vectors(data, 'acceleration', len(points))
-        # The scale is one of time, so that Frames Per Second makes seconds of frames for both attributes.
-        scale = s.velocity_scale * _velocity_unit(ob, velocity, motion.fps)
-        start, middle, end = velocity_path(points, velocity, acceleration, [
-            t * scale for t in (begin, begin + length / 2, begin + length)])
-        if begin == 0:
-            start = points
-        if acceleration is None and curve is None:
-            middle = None
-    else:
-        closed = motion.objects.get(ob.as_pointer(), (None, None))[1]
-        if closed is not None and len(closed) != len(points):
-            print(f"MoonRay: '{ob.name}' changes topology during the shutter: no deformation blur (Velocity Blur, in "
-                  "its Motion Blur panel, needs a velocity attribute)")
-        elif closed is not None:
-            end = closed
-        if curve is not None:
-            middle = curve[0] if curve[0] is not None and len(curve[0]) == len(points) else (start + end) / 2
-    if curve is not None and curve[1] is not None:
-        middle, end = (p @ m[:3, :3].T + m[:3, 3] for p, m in zip((middle, end), curve[1]))
-    # shortcut: no curved paths for curves, XPU mode builds them with two samples (createRoundCurvesGAS).
-    return start, None if ob.type == 'CURVES' else middle, end
-
-
-def _motion_arrays(store, ob, data, points, motion):
-    """{attribute: array, None for MoonRay's default} that move an object's points, numbered like points."""
-    ptr, arrays, regions = ob.as_pointer(), {}, None
-    if motion:
-        start, middle, end = _path(ob, data, points, motion)
-        regions = motion.regions.get(ptr)
-        if start is not points:
-            arrays['vertex_list_0'] = start
-        # With regions MoonRay drops an object's own motion too, unless there are two samples of its points.
-        if regions or not np.array_equal(start, end) or middle is not None and not np.array_equal(start, middle):
-            arrays['vertex_list_1'] = end
-            if middle is not None:
-                velocities = hermite_velocities(start, middle, end, motion.interval[1] - motion.interval[0])
-                if regions:  # it moves the points to world space, but not these
-                    world = np.array(ob.matrix_world.to_3x3()).T
-                    velocities = [v @ world for v in velocities]
-                arrays['velocity_list_0'], arrays['velocity_list_1'] = velocities
-    sent = bool(arrays)
-    # A lone second sample goes over Hydra's data; the rest replaces some. Later frames also undo what earlier ones sent
-    # (Persistent Data): Hydra only sends again what changed.
-    if regions or arrays.keys() - {'vertex_list_1'} or ptr in store.moved:
-        arrays = {'vertex_list_0': points, 'vertex_list_1': None, 'velocity_list_0': None, 'velocity_list_1': None,
-                  **arrays}
-    (store.moved.add if sent else store.moved.discard)(ptr)
-    return arrays
-
-
-def _files(store, arrays, pick):
-    return {name: None if a is None else store.file(a[pick]) for name, a in arrays.items()}
-
-
-def motion_overrides(motion):
-    if motion is None:
-        return {'render': {'motionSteps': None}}
-    start, close = motion.interval
-    return {'render': {'motionSteps': motion.interval},
-            'camera': {'xform1': motion.camera, 'mb_shutter_open': start, 'mb_shutter_close': close}}
-
-
-def sample_motion(engine, depsgraph):
-    """The Motion of a render, None without motion blur. Leaves the depsgraph at shutter open."""
-    scene = depsgraph.scene_eval
-    # Not frame_current_final: frame_set() applies Time Stretching itself.
-    interval, frame = shutter(scene), scene.frame_current + scene.frame_subframe
-    if interval is None:
-        return None
-    try:
-        return _sample(engine, depsgraph, frame, interval)
-    except Exception:
-        frame_set(engine, frame)
-        raise
-
-
-def _instances(depsgraph):
-    """{(emitter, instanced object, persistent ID): (transform, made by a particle system)}"""
-    out = {}
-    for inst in depsgraph.object_instances:
-        if not inst.is_instance:
-            continue
-        source, emitter = inst.instance_object, inst.parent
-        # Lights and volumes get a prim per instance, without a second transform.
-        if source.type in MESH_TYPES | {'CURVES'} and source.moonray.motion_blur and emitter.moonray.motion_blur:
-            out[emitter.as_pointer(), source.as_pointer(), tuple(inst.persistent_id)] = (
-                inst.matrix_world.copy(), inst.particle_system is not None)
-    return out
-
-
-def match_instances(start, end):
-    """Motion.instances from _instances() at shutter open and close. If an emitter's instances aren't the same ones at
-    both, none of them is blurred: persistent IDs can be plain numbers, which then belong to other instances. Particles
-    keep theirs when others are born or die."""
-    changed = {key[0] for key in start.keys() ^ end.keys() if not (start.get(key) or end[key])[1]}
-    out = {}
-    for key, (xform, particle) in start.items():
-        if key in end and (particle or key[0] not in changed) and end[key][0] != xform:
-            out.setdefault(key[1], []).extend((xform, end[key][0]))
-    return out
-
-
-def _hair(ob):
-    """{particle system index: object-space points of its hair}, in the order of Blender's Hydra export
-    (io/usd/hydra/curves.cc, build_hair_data): hair by hair, without the children. GeometryMixin.cc compares them with
-    the exported ones."""
-    out = {}
-    for i, psys in enumerate(ob.particle_systems):
-        part = psys.settings
-        if part.type != 'HAIR' or part.render_type != 'PATH' or not len(psys.particles):
-            continue
-        # shortcut: a Python call per point, seconds for a million; use a bulk accessor if Blender gets one.
-        world = np.array([psys.co_hair(ob, particle_no=hair, step=step) for hair in range(len(psys.particles))
-                          for step in range(2 ** part.render_step + 1)])
-        inverse = np.array(ob.matrix_world.inverted_safe())
-        out[i] = world @ inverse[:3, :3].T + inverse[:3, 3]
-    return out
-
-
-def _deforms(ob):
-    return ob.type in ('MESH', 'CURVES') and (ob.modifiers or getattr(ob.data, 'shape_keys', None) or
-                                              ob.data.original.animation_data)
-
-
-def _sample(engine, depsgraph, frame, interval):
-    fps = depsgraph.scene_eval.render.fps / depsgraph.scene_eval.render.fps_base
-    frame_set(engine, frame + interval[1])
-    end, curved, regions, camera = {}, set(), {}, depsgraph.scene.camera
-    camera = camera.evaluated_get(depsgraph) if camera is not None else None  # RNA gives the original
-    for ob in depsgraph.ids:
-        if not isinstance(ob, bpy.types.Object) or not (ob.type in GEOMETRY_TYPES or ob.type == 'LIGHT'):
-            continue
-        if not ob.moonray.motion_blur:
-            continue
-        end[ob.as_pointer()] = (matrix(ob.matrix_world), _points(ob) if _deforms(ob) else None, _hair(ob))
-        if ob.type in MESH_TYPES and ob.moonray.motion_path == 'CURVED':
-            curved.add(ob.as_pointer())
-        if ob.type in MESH_TYPES | {'CURVES'} and ob.moonray.blur_regions:
-            regions[ob.as_pointer()] = _regions(ob, depsgraph)  # MoonRay compares them with the points at close
-    # Their prototypes have no place of their own: neither a path nor regions can apply to them.
-    instanced = {i.instance_object.as_pointer() for i in depsgraph.object_instances if i.is_instance} if (
-        curved or regions) else set()
-    instances = _instances(depsgraph)
-    camera_closed = matrix(camera.matrix_world.normalized()) if camera is not None else None
-    middle = {}
-    if curved:
-        frame_set(engine, frame + sum(interval) / 2)
-        middle = {ob.as_pointer(): (matrix(ob.matrix_world), _points(ob) if _deforms(ob) else None)
-                  for ob in depsgraph.ids if isinstance(ob, bpy.types.Object) and ob.as_pointer() in curved}
-    frame_set(engine, frame + interval[0])
-    closed, hair, curves = {}, {}, {}
-    for ob in depsgraph.ids:
-        if not isinstance(ob, bpy.types.Object) or ob.as_pointer() not in end:
-            continue
-        xform, points, strands = end[ob.as_pointer()]
-        if points is not None:
-            start = _points(ob)
-            if len(start) == len(points) and np.array_equal(start, points):
-                points = None
-        now = matrix(ob.matrix_world)
-        if ob.as_pointer() in middle:
-            half, half_points = middle[ob.as_pointer()]
-            path = None
-            if ob.as_pointer() not in instanced and (half != now or xform != now):
-                inverse = np.array(ob.matrix_world.inverted_safe())
-                path = [inverse @ np.array(m).reshape(4, 4).T for m in (half, xform)]
-            if path or half_points is not None:
-                curves[ob.as_pointer()] = half_points, path
-        xform = xform if xform != now else None
-        if xform is not None or points is not None:
-            closed[ob.as_pointer()] = (xform, points)
-        # By index: frame_set() may have replaced the evaluated particle systems.
-        moved = {ob.particle_systems[i].as_pointer(): (start, strands[i]) for i, start in _hair(ob).items()
-                 if i in strands and len(start) == len(strands[i]) and not np.array_equal(start, strands[i])}
-        if moved:
-            hair[ob.as_pointer()] = moved
-    return Motion(frame, interval, closed, camera_closed, match_instances(_instances(depsgraph), instances), hair,
-                  fps, curves, {ptr: r for ptr, r in regions.items() if r and ptr not in instanced})
 
 
 # --- properties ----------------------------------------------------------------------------------------------

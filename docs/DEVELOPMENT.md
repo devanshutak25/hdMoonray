@@ -172,8 +172,8 @@ How the extension gets around Blender's Hydra export (all render settings, from 
   Blender sends the original again.
 - **Light linking**: `lightLink`/`shadowLink` in the light's JSON name a category; objects list theirs. Light sets are
   cached by a hash of their contents, so a changed link drops the cache and relinks every geometry.
-- **Motion blur** (final renders): the engine moves the depsgraph to shutter close (`RenderEngine.frame_set`), records
-  transforms and points, then renders at shutter open. Shading is therefore evaluated at shutter open, not mid-frame.
+- **Motion blur** (final renders, `motion.py`): the engine moves the depsgraph to shutter close
+  (`RenderEngine.frame_set`), records transforms and points, then renders at shutter open. Shading is therefore evaluated at shutter open, not mid-frame.
   Instances (along straight lines, also when they turn) and particle hair: instances are matched by emitter, source and persistent ID and
   go to `xform_list_1`, an attribute our core patch adds to RdlInstancerGeometry: **build core and delegate together**.
 - **Denoising**: `moonray:denoise` in `RndrRenderer.cc` (`mcrt_denoise`, OIDN or OptiX), with albedo and normal guides.
@@ -196,10 +196,10 @@ How the extension gets around Blender's Hydra export (all render settings, from 
 
 Features on top of MoonRay's own renderer:
 
-- **Velocity and curved blur** (`objects._path`): both become point samples plus `velocity_list_0/1` (MoonRay's Hermite
+- **Velocity and curved blur** (`motion.py`): both become point samples plus `velocity_list_0/1` (MoonRay's Hermite
   mode), scaled for the scene variable `fps` = 24, which nobody sets. Setting it breaks curved paths.
 - **Velocities**: Blender's `velocity` attribute is in units per second, in Cycles too, and right for Alembic caches. Liquid
-  meshes have it times (frame rate / 25) without the domain's Time Scale (`objects._velocity_unit` corrects it, Cycles
+  meshes have it times (frame rate / 25) without the domain's Time Scale (`motion._velocity_unit` corrects it, Cycles
   doesn't), and all zeros unless the cache format is Uni Cache. Points only change at whole frames when the topology does.
 - **Checkpoints** (`partial.py`, `RndrRenderer::setCheckpoint`): core's render driver writes and reads them. Background and
   two-stage writing stay off (a use after free on cancel, an unlink Windows refuses). A changed scene can't be detected.
@@ -275,15 +275,16 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
 
 ## Known limitations
 
-- Translator approximations left (warned on the console): Add Shader of two non-emissive shaders is a 50/50 mix;
+- Translator approximations left (warned on the console): Add Shader of two non-emissive shaders is a 50/50 mix
+  (MoonRay mixes parameters, not lobes, and clamps colours at 1, so doubling the colours doesn't undo the half);
   Hosek / Wilkie skies are multiple scattering with fitted dust; Gabor is Perlin; Voronoi points differ from Cycles, 2D/4D are 3D,
   Detail is ignored, Smooth F1 Color/Position use the nearest cell; Light Path outputs are constants except
   ray-type -> Mix Shader -> Output (RaySwitchMaterial); Bevel, Ambient Occlusion, Shader to RGB, Holdout, Thin Film
-  unsupported; equidistant fisheye on non-square images is circular;
+  unsupported; equidistant fisheye on non-square images is circular (Cycles' is an
+  ellipse; `FisheyeCamera` has one scale for both axes);
   mirror ball, lens polynomial, central cylindrical render perspective; tangent normal maps are a little off on
-  unevenly scaled objects (the tangent frame is in world space); Vector Displacement in World space is sent as object space (needs a world->object transform). Subsurface
-  looks more saturated than Cycles' random walk; a Diffuse+Glossy mix is darker; Cycles' bump shadowing term is
-  not reproduced.
+  unevenly scaled objects (the tangent frame is in world space). Subsurface looks more saturated than Cycles'
+  random walk; a Diffuse+Glossy mix is darker; Cycles' bump shadowing term is not reproduced.
 - Glitter in vectorized mode can be much slower than scalar with few large or extremely dense flakes (a four-sphere
   sheet with densities 4-1000: 375 s vs 82 s); equal at the defaults (density 100, size 0.01). Not looked into.
 - Checker Texture with Generated coordinates on a flat plane is speckled: rounding at a cell boundary.
@@ -313,7 +314,8 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
 - With Persistent Data: a changed frame is prepared twice; passes that are turned off go on rendering until the engine is
   freed; a moved camera loads geometry and shaders again, so that Normal and Position stay in camera space.
 - Orbiting a viewport doesn't do that: Normal and Position stay in the space of its first camera.
-- A frame that fails to start leaves the previous image in Blender, with only an error on the console.
+- A frame that fails to start is black in Blender, or the previous image with Persistent Data, with only an error on the
+  console: Blender doesn't read the delegate's `huskErrorStatus`, and Python has no way to it.
 - World volumes hide the sky, so light portals give no light in them.
 - Two-stage EXR output of `moonray.exe` writes to `/tmp` and fails: set `two_stage_output` to false.
 

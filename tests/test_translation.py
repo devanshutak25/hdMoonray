@@ -311,6 +311,30 @@ for tint, want in (((0.8, 0.5, 0.2, 1.0), 0.5), ((1.0,) * 4, None)):
     p = root(translate(n)[0])[1]
     assert p['show_clearcoat'] and p.get('clearcoat_thickness') == want, p
 
+# --- metals reflect whatever the Specular IOR Level is: MoonRay's metal has the weight specular * metallic
+for level, metallic in itertools.product((0.0, 0.25, 0.5, 0.8), (0.0, 0.25, 0.7, 1.0)):
+    values = {'Coat Tint': (1.0,) * 4, 'Specular IOR Level': level, 'Metallic': metallic}
+    n = node('ShaderNodeBsdfPrincipled', [(k, PRINCIPLED.get(k, 'VALUE'), values.get(
+        k, (0.5,) * 4 if k in PRINCIPLED else 0.0)) for k in sockets], [BSDF])
+    p = root(translate(n)[0])[1]
+    assert math.isclose(min(p['specular'], 1) * p['metallic'], metallic, rel_tol=1e-3), (level, metallic, p)
+    assert (p['metallic'] == 1) == (metallic == 1), (level, metallic, p)  # a constant 1 has no diffuse part
+    assert p['specular'] == max(2 * level, metallic if level < 0.5 else 0), (level, metallic, p)
+    link(attribute('metal'), n, 'Metallic', output=2)
+    p = root(translate(n)[0])[1]
+    assert isinstance(p['specular'], float) == (level >= 0.5), p['specular']  # no node where it isn't needed
+
+# --- Vector Displacement: MoonRay takes tangent and object space ---------------------------------------------------
+for space, want in (('TANGENT', 'tangent'), ('OBJECT', 'object'), ('WORLD', 'object')):
+    n = node('ShaderNodeVectorDisplacement', [('Vector', 'RGBA', (0.5, 0.25, 1.0, 1.0)), ('Midlevel', 'VALUE', 0.25),
+                                              ('Scale', 'VALUE', 2.0)], [('Displacement', 'VECTOR')], space=space)
+    m = material(None)
+    link(n, NS(inputs=list(m.node_tree.get_output_node('').inputs.values())), 'Displacement')
+    kind, p = root(export.translate_material(m, '/M')[0]['displacement'])
+    assert kind == 'VectorDisplacement' and p['source_space'] == want and p['factor'] == 2, p
+    turned = 'ND_transformvector_vector3', {'in': [0.25, 0.0, 0.75], 'fromspace': 'world', 'tospace': 'object'}
+    assert p['vector'] == (turned if space == 'WORLD' else [0.25, 0.0, 0.75]), p
+
 # --- the root is last, also when something it needs was added after it ----------------------------------------
 b = export.Builder('/x')
 shader = b.node('DwaBaseMaterial', 'shader', {'presence': 0.5})
