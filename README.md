@@ -1,7 +1,8 @@
-# MoonRay for Blender and Houdini on Windows
+# MoonRay for Blender, Houdini and Maya on Windows
 
 DreamWorks' [OpenMoonRay](https://github.com/OpenMoonRay/openmoonray) path tracer running natively on Windows, as a
-render engine in Blender 5.3 and a Hydra render delegate in Houdini 22 (Solaris and husk), on the CPU and on NVIDIA GPUs.
+render engine in Blender 5.3, a Hydra render delegate in Houdini 22 (Solaris and husk) and a final-frame renderer in
+Maya 2026. Blender and Houdini render on the CPU or on NVIDIA GPUs.
 
 ![MoonRay's materials rendered in Blender](docs/material_gallery.jpg)
 
@@ -11,16 +12,16 @@ render engine in Blender 5.3 and a Hydra render delegate in Houdini 22 (Solaris 
 |---|---|
 | MoonRay core with MSVC 2022 | Builds, renders upstream's `testdata` scenes |
 | XPU mode (CUDA / OptiX) | Works, falls back to the CPU without a GPU |
-| Blender 5.3 | Final, viewport and preview renders, Blender and MoonRay shader nodes, passes, motion blur, denoising, baking. Full list: [dcc/blender/README.md](dcc/blender/README.md) |
-| Houdini 22.0.429, 22.0.508 | Renders from the USD Render ROP and husk, with motion blur of objects and deforming meshes (not of instancers' velocities). **The interactive viewport has not been tested** |
-| Maya 2026 | Final frames only, first stage: a small test scene renders. See [dcc/maya/README.md](dcc/maya/README.md) |
+| Blender 5.3 | Final, viewport and preview renders, Blender and MoonRay shader nodes, physical skies, volumes, passes, motion blur, denoising, baking, checkpoints. Full list: [dcc/blender/README.md](dcc/blender/README.md) |
+| Houdini 22.0.429, 22.0.508 | Renders from the USD Render ROP and husk: MoonRay shader nodes, light linking, displacement, AOVs from render vars, motion blur of objects, deforming meshes and instancers. Interactive edits pass scripted tests, but **the viewport has not been tried by hand**. Geometry lights and light filters don't work yet |
+| Maya 2026 | Final frames only: Maya and Arnold standard surfaces, textures, displacement, lights, motion blur, depth and normals. Tested on small scenes in batch, **not in the Render View or on production scenes**. See [dcc/maya/README.md](dcc/maya/README.md) |
 | Nuke | Not started |
 
 ## How it fits together
 
-This repository holds the build system, the Blender extension, the Houdini package, and the Windows port as
-[patches](patches) on top of OpenMoonRay. A setup script downloads OpenMoonRay itself and applies them. How it all works,
-known limitations and debugging notes: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+This repository holds the build system, the Blender extension, the Houdini package, the Maya module, and the Windows
+port as [patches](patches) on top of OpenMoonRay. A setup script downloads OpenMoonRay itself and applies them. How it
+all works, known limitations and debugging notes: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Build
 
@@ -31,7 +32,7 @@ You need:
 - [CUDA Toolkit 12.8](https://developer.nvidia.com/cuda-toolkit-archive) in its default folder
 - [OptiX SDK 8.0](https://developer.nvidia.com/designworks/optix/download): copy its `include` folder to
   `tools\optix-8.0.0\include`
-- Blender 5.3 and/or Houdini 22.0.429
+- Any of Blender 5.3, Houdini 22.0.429 (its build also runs in 22.0.508), and Maya 2026 with MayaUSD 0.34.5
 
 Use a short path without spaces for the checkout. Run everything from the repository root:
 
@@ -47,6 +48,9 @@ vcpkg install --triplet x64-windows --overlay-triplets=triplets --overlay-ports=
 # MoonRay core (about 30 minutes)
 pushd src\openmoonray; cmake --preset win-core; cmake --build --preset win-core; popd
 ```
+
+When you update, rebuild the core and every plugin together: a plugin needs the core it was built with. Close the
+applications first, as they lock the files.
 
 ### Blender
 
@@ -72,15 +76,33 @@ If Houdini isn't in its default folder, add `-DHOUDINI_ROOT=<folder>` to `cmake 
 
 ```powershell
 pushd dcc; cmake --preset houdini; cmake --build --preset houdini; popd
-python scripts\stage_houdini.py        # shader HDAs and render settings
+python scripts\stage_houdini.py        # shader HDAs and render settings: repeat it after every build
 ```
 
 Copy `install\houdini\packages\moonray.json` to `Documents\houdini22.0\packages\`, then pick **Moonray** as the
 renderer in Solaris.
 
+### Maya
+
+If they aren't in the folders that [dcc/maya/README.md](dcc/maya/README.md#prerequisites) names, add
+`-DMAYA_ROOT=<folder>` or `-DMAYAUSD_ROOT=<folder>` to `cmake --preset maya`.
+
+```powershell
+pushd dcc; cmake --preset maya; cmake --build --preset maya; popd
+```
+
+Add `install\maya\modules` to `MAYA_MODULE_PATH`, in a shell or in `Maya.env`. Load `moonrayForMaya` in the Plug-in
+Manager with "Auto load" on, then pick **MoonRay** in Render Settings > Render Using.
+
 ### Zips for other machines
 
-`python scripts\package.py`, from an `env.ps1` shell with both plugins built, writes self-contained zips to `build\dist`.
+`python scripts\package.py`, from an `env.ps1` shell with the Blender and Houdini plugins built, writes self-contained zips
+to `build\dist`. There is no zip for Maya yet.
+
+## Tests
+
+`python tests\run.py` checks the Blender extension against the installed build. Houdini, Maya and the rest:
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#test-commands) and [dcc/maya/README.md](dcc/maya/README.md#test).
 
 ## Credits and license
 
