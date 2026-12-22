@@ -65,6 +65,15 @@ def default(a):
     return {'Bool': bool, 'Int': int, 'Float': float}[t](d)
 
 
+def read_array(t, text):
+    """The text of an array attribute of type t as JSON for hdMoonray (see valueFromJson in Material.cc), None if it is
+    empty. Raises ValueError if it isn't one."""
+    kind, n = ARRAY_TYPES[t]
+    parse = str if kind == 'string[]' else (int if kind == 'int[]' else float)
+    items = [[parse(x) for x in g.split()] for g in text.split(';')] if n > 1 else [parse(x) for x in text.split()]
+    return {'t': kind, 'v': items} if text.strip() else None
+
+
 def holds(c, op, value, v):
     """Whether the "disable when" term (attribute c, op, value) holds when c is v (an enum key, bool or number).
     MoonRay names enum values by key or by number ("normal_AA_strategy": "1"), bools as 0/1/true/false."""

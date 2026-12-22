@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Mon, 7 Apr 2025 00:08:25 +1000
-Subject: [PATCH 01/36] microhttpd needs to link with DL
+Subject: [PATCH 01/37] microhttpd needs to link with DL
 
 (cherry picked from commit 185e5516445deba20d9139da9830f44fc679625d)
 ---
@@ -24,7 +24,7 @@ index 16a8c7abbbc40bcbd5bb1d625cf72c773d31deee..b75c339105e9b2a6e4914b09a343be99
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:09 +1000
-Subject: [PATCH 02/36] Windows/MSVC CMake configuration
+Subject: [PATCH 02/37] Windows/MSVC CMake configuration
 
 (cherry picked from commit 32a4abb073756d663d8418a7750306b38cbd5264)
 ---
@@ -615,7 +615,7 @@ index dd96b9dab4582f2522d1b8fef3cb81794819b469..14befca363a1e6d21a9daf3860a668d2
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:15 +1000
-Subject: [PATCH 03/36] rendering/shading - header guards needed on windows
+Subject: [PATCH 03/37] rendering/shading - header guards needed on windows
 
 (cherry picked from commit 3273f2438b148c20c9c717760280fc937fab4428)
 ---
@@ -1459,7 +1459,7 @@ index 2e6842066e279946fac9411ae2810eccdd2a5145..12c6ef3e4be59c106863e6432cb0c5a2
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:18 +1000
-Subject: [PATCH 04/36] rendering/pbr- header guards needed on windows
+Subject: [PATCH 04/37] rendering/pbr- header guards needed on windows
 
 (cherry picked from commit 0ccfeae5fc7c1afb4ce5e1a5e0a7ff2ac199fb7a)
 ---
@@ -1774,7 +1774,7 @@ index 08129403440e20f143a3999a21caa6d54c133678..984b7d8472471bf3b2a6a5746768122f
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:21 +1000
-Subject: [PATCH 05/36] rendering/geom - header guards needed for windows
+Subject: [PATCH 05/37] rendering/geom - header guards needed for windows
 
 (cherry picked from commit e5d689eab41bf3239f676cee9c2df29d61139985)
 ---
@@ -1844,7 +1844,7 @@ index 76eb907b15eeb51b635112cf944593cbb69a851e..77c143fb706660f3adc7574fb5727030
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:23 +1000
-Subject: [PATCH 06/36] common/mcrt_util windows changes
+Subject: [PATCH 06/37] common/mcrt_util windows changes
 
 (cherry picked from commit 41955acc15b9794a9e840b67fd7e9fd59dc6650c)
 ---
@@ -2878,7 +2878,7 @@ index b9930a80c2475fb6c7a9e2faf8c68e5c30eb1a0b..725513b453191dc48b94620a4d4432eb
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:25 +1000
-Subject: [PATCH 07/36] common/file_resource & time changes for windows
+Subject: [PATCH 07/37] common/file_resource & time changes for windows
 
 (cherry picked from commit 020f493b58265dcaf0b1074b0cab2523b6766eec)
 ---
@@ -2935,7 +2935,7 @@ index a4b66964413f2637f223ad64901efc054f2b1ed2..a74cd94c2d3dfb503b3ae5a8174dda3b
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:27 +1000
-Subject: [PATCH 08/36] deepfile - windows fix
+Subject: [PATCH 08/37] deepfile - windows fix
 
 (cherry picked from commit ea4be95a5688046d4ce55e7f88fce023fe80b745)
 ---
@@ -2961,7 +2961,7 @@ index fcb89e453bf1191e1c6d48ea402ca6b2d3b23cb1..f9d63244fb195e41eb171bdb5bdd0bb3
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:29 +1000
-Subject: [PATCH 09/36] rendering/geom windows support (no VLAs for MSVC C++)
+Subject: [PATCH 09/37] rendering/geom windows support (no VLAs for MSVC C++)
 
 (cherry picked from commit a74d189e387966d050aa9971abb0f31fef0f3a11)
 ---
@@ -3280,7 +3280,7 @@ index dc91070394e2e16318688f251e3f6d091b117fd0..9a3550473166778be8948e42dfaeeed4
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:31 +1000
-Subject: [PATCH 10/36] statistics - windows changes
+Subject: [PATCH 10/37] statistics - windows changes
 
 (cherry picked from commit 2f50ea549cf18830f675fc148554baed08018c48)
 ---
@@ -3360,7 +3360,7 @@ index 0a1f7947666df4d6c984bce23db4122c575922b6..351c808815c2d3c46f843085622a028a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:33 +1000
-Subject: [PATCH 11/36] std::filesystem implementation for UDIM texture
+Subject: [PATCH 11/37] std::filesystem implementation for UDIM texture
 
 (cherry picked from commit 0a904a358b9fda48bb88dd69d805f3b089cc9a49)
 ---
@@ -3423,7 +3423,7 @@ index 9af3ab09d650f7e559d70118615ea56263225dcd..52589dcb4da2d66a100fdeaf559bacdd
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:35 +1000
-Subject: [PATCH 12/36] rendering/shading - windows support
+Subject: [PATCH 12/37] rendering/shading - windows support
 
 (cherry picked from commit dc664c6151176a2d3be9513d1f32f5965b169bb1)
 ---
@@ -3490,7 +3490,7 @@ index 588ba32132c03ddd4f48e84c0e9ab0bf982cd13a..678dcc30a852a757719ce32c7fc481e5
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:37 +1000
-Subject: [PATCH 13/36] rendering/rt - windows support
+Subject: [PATCH 13/37] rendering/rt - windows support
 
 (cherry picked from commit f50d18cd9675770772ded5566f79d97fc943a75f)
 ---
@@ -3539,7 +3539,7 @@ index d45bb6883d625c52916b54aee636ec8e85a5e6ef..854a9da93f3b1266bd119ca0a9ad3318
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:39 +1000
-Subject: [PATCH 14/36] rendering/rndr/statistics - windows support
+Subject: [PATCH 14/37] rendering/rndr/statistics - windows support
 
 (cherry picked from commit 8e4c2f19072520e1e42c7bc79d8a48d14097310f)
 ---
@@ -3741,7 +3741,7 @@ index 3174a85c3795df8089e60bef2ebe1011c61d94b3..a66d71b5078c70bbc3148e9880ab8424
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:41 +1000
-Subject: [PATCH 15/36] std::filesystem for RenderOutputDriver
+Subject: [PATCH 15/37] std::filesystem for RenderOutputDriver
 
 (cherry picked from commit a9e42e1a3e11f269f047f975a770b0e6ab8f1a27)
 ---
@@ -3792,7 +3792,7 @@ index 4db394fbde33d44e0ea6a902e9b1544ca6d498a1..be92a9c467f401b669dddd3a41460d5a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:42 +1000
-Subject: [PATCH 16/36] std::chrono sleep functions
+Subject: [PATCH 16/37] std::chrono sleep functions
 
 (cherry picked from commit 99404c020583b01aecebeec298b47f7624a316d8)
 ---
@@ -3998,7 +3998,7 @@ index 6f7b81514bfb312b9734fc8aaf6e028229d27b4b..5adb15baf16d5b150dcb24673cb53f3d
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:44 +1000
-Subject: [PATCH 17/36] rendering/lpe - preprocessor define fixes for MSVC,
+Subject: [PATCH 17/37] rendering/lpe - preprocessor define fixes for MSVC,
  cannot have an empty input so `EVENT` and `LPE_EVENT` are now passed through
 
 (cherry picked from commit d1abc52f4cbb7326f8dbf9df35b4d6e4f87902e8)
@@ -4092,7 +4092,7 @@ index c6ef9a7fbd8e57e8565d43d11587a8f8ce405768..c7a50b381d2c65322e07d5a3692ecc27
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:46 +1000
-Subject: [PATCH 18/36] rendering/rndr - windows support
+Subject: [PATCH 18/37] rendering/rndr - windows support
 
 (cherry picked from commit 688c7feadd2b99bf021aca0b2a15a519b1fe176b)
 ---
@@ -4484,7 +4484,7 @@ index e94728ddbf74abc370d70fa0a5f5feb4726b0816..df57803c25392da28ab99c3a6852f6bc
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:48 +1000
-Subject: [PATCH 19/36] rendering/pbr - windows support
+Subject: [PATCH 19/37] rendering/pbr - windows support
 
 (cherry picked from commit f9cc79d9c242a5f0f70d29782e5948beda305946)
 ---
@@ -4818,7 +4818,7 @@ index 5b5b1d6cd275e8e6a876b7ebdc827c7f0c02ac47..89892bb141a562e274af67107c006ad7
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:50 +1000
-Subject: [PATCH 20/36] rendering/mcrt_common - boost::stacktrace on windows
+Subject: [PATCH 20/37] rendering/mcrt_common - boost::stacktrace on windows
 
 (cherry picked from commit afe27da1cbce6fca5a19a4d8c944334303cc46d4)
 ---
@@ -4914,7 +4914,7 @@ index 7b6cc82eeec2c85bbd4eff4afa84d569b49e12e6..48e2c07999e895cb82da229b29c33809
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:52 +1000
-Subject: [PATCH 21/36] rendering/mcrt_common - macro tweaks to get around MSVC
+Subject: [PATCH 21/37] rendering/mcrt_common - macro tweaks to get around MSVC
  not allowing a 0-sized pad array
 
 (cherry picked from commit cd9a846268aab6e8a07d1ef2a1cd8bb2b83df939)
@@ -4953,7 +4953,7 @@ index a6efb0329030c59398d2dc5a1da2c5f29409e093..86c307d1f98891de408153103739d6f0
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:54 +1000
-Subject: [PATCH 22/36] rendering/mcrt_common - std::chrono clock
+Subject: [PATCH 22/37] rendering/mcrt_common - std::chrono clock
  implementation
 
 (cherry picked from commit 871ab6e2594449687228ed115fb610bf4bfc7dc3)
@@ -5040,7 +5040,7 @@ index 34bdff66fc6c396b395be52d2cfcf885094a094b..5ac5ab1d2ab3d18231029eba8798987e
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:27:56 +1000
-Subject: [PATCH 23/36] rendering/bvh - windows support
+Subject: [PATCH 23/37] rendering/bvh - windows support
 
 (cherry picked from commit e425507090a13fc5a0da9845b6cbd6ce953b8c96)
 ---
@@ -5230,7 +5230,7 @@ index f4c98ed1c0d12c6702c183dbc5df04011fd7c2f6..c928297f9545932979b3e6310c5e1666
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 00:23:42 +0530
-Subject: [PATCH 24/36] mcrt_common/Util.cc: Windows thread id, sleep and
+Subject: [PATCH 24/37] mcrt_common/Util.cc: Windows thread id, sleep and
  stacktrace on top of upstream
 
 Replaces the cherry-picked Moonraker version, which reverted upstream's
@@ -5347,7 +5347,7 @@ index 48e2c07999e895cb82da229b29c3380908203940..ec7e00de9f815a129bdf35ceadb12f31
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 03:29:40 +0530
-Subject: [PATCH 25/36] Windows: build and render with MSVC
+Subject: [PATCH 25/37] Windows: build and render with MSVC
 
 - Ray/RayState: explicit padding so ISPC layouts match MSVC (no base tail-padding reuse)
 - Aov.hh: MSVC STL sizes for ISPC too (__WIN32__)
@@ -6512,7 +6512,7 @@ index 14befca363a1e6d21a9daf3860a668d20fdb342c..e5eacfdb671e6d73e777a8a541f4d718
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 04:05:17 +0530
-Subject: [PATCH 26/36] Windows: clean process exit, config fixes
+Subject: [PATCH 26/37] Windows: clean process exit, config fixes
 
 - ~RenderDriver: skip the render-thread handshake while the process is exiting (Windows kills
   other threads before DLL static destructors run)
@@ -6588,7 +6588,7 @@ index 7a2d750f4a4692288f4a7feac674c218d18f77ad..be50b46c17d720f1ff220f51f3b36429
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 05:00:29 +0530
-Subject: [PATCH 27/36] ImageDistribution: keep a 1x1 base level
+Subject: [PATCH 27/37] ImageDistribution: keep a 1x1 base level
 
 Hosts such as Blender write constant-color environment maps as 1x1 images.
 Skipping every 1x1 level left no levels and threw 'Cannot seek into image
@@ -6618,7 +6618,7 @@ index e0af929b065646e2c48a48f770880272d8f24a90..b7523d4668cbb8c5030f8bc0873bdfdc
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 17:27:30 +0530
-Subject: [PATCH 28/36] ProjectiveCamera: per-instance attribute keys
+Subject: [PATCH 28/37] ProjectiveCamera: per-instance attribute keys
 
 The keys were static and taken from the first camera class seen. PerspectiveCamera
 and OrthographicCamera declare these attributes at different offsets, so a process
@@ -6711,7 +6711,7 @@ index 2e423976a67ce911b7a08f4cfc3a7a9ab21c0878..c1f9856c3221d922cb7cbde3f0fbc7cb
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 18:28:22 +0530
-Subject: [PATCH 29/36] MeshLight: map shaders at the light's hit point; meshes
+Subject: [PATCH 29/37] MeshLight: map shaders at the light's hit point; meshes
  without attributes
 
 - MeshLight::eval sampled its map_shader at the shading point p, not at the hit
@@ -6808,7 +6808,7 @@ index 77af54111d77e1984988653472f6854b5aa2abaa..dcdc014d4895348e6f523ac00042e18e
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 21:00:03 +0530
-Subject: [PATCH 30/36] RenderContext: join DSO paths with ';' on Windows
+Subject: [PATCH 30/37] RenderContext: join DSO paths with ';' on Windows
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
@@ -6835,7 +6835,7 @@ index 32493804b4480290bbd7be0abf8ed7e5b6a7bcc5..c648aaeef5469d62e914ef6bb459066a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 29 Nov 2026 22:20:13 +0530
-Subject: [PATCH 31/36] Windows render stats: process times and absolute scene
+Subject: [PATCH 31/37] Windows render stats: process times and absolute scene
  paths
 
 getProcessUtilization had an empty Windows branch (uninitialized user/prep times);
@@ -6922,7 +6922,7 @@ index 3bb598940dfeac5aebc621e14ad7c2138d8f7818..f640abaa8d47ffabb959c37900819330
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 29 Nov 2026 22:20:13 +0530
-Subject: [PATCH 32/36] XPU on Windows: OptiX 8, static cudart, PTX next to
+Subject: [PATCH 32/37] XPU on Windows: OptiX 8, static cudart, PTX next to
  rendering_rt.dll
 
 Driver check via cudaDriverGetVersion, checked cudaFree(0), optixModuleCreate and
@@ -7062,7 +7062,7 @@ index 01d5ef85457f6e0455471076d9ea4de58bdc4594..1536cda8f5786b71cf895db67ec27e9a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 29 Nov 2026 22:20:14 +0530
-Subject: [PATCH 33/36] Fix camera-visible lights in vectorized LPEs;
+Subject: [PATCH 33/37] Fix camera-visible lights in vectorized LPEs;
  MeshLights after frame 1
 
 Shadowed hitLight/lpeStateId locals meant camera rays hitting a light never
@@ -7185,7 +7185,7 @@ index c648aaeef5469d62e914ef6bb459066a2e458409..99cb4f3b68e91589a9e6f6fc492ee58e
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 30 Nov 2026 00:23:16 +0530
-Subject: [PATCH 34/36] XPU: pinned ray staging, chunked post-intersect
+Subject: [PATCH 34/37] XPU: pinned ray staging, chunked post-intersect
  routing, drop dead copy
 
 - OptiX queues fill a per-thread pinned host buffer (getGPURaysBufUMA), and launch
@@ -7723,7 +7723,7 @@ index 06deba16ea6da9936b9fb8bfe3377a119b01c545..bb0524bd5c8d2af335f081a606b9cc67
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 20 Dec 2026 13:15:19 +0530
-Subject: [PATCH 35/36] Fix orthographic camera motion blur and BakeCamera
+Subject: [PATCH 35/37] Fix orthographic camera motion blur and BakeCamera
  crash
 
 OrthographicCamera transformed ray directions as points, so a moving
@@ -7789,7 +7789,7 @@ index a2a971773bbf0e1d86ff182e462b0289e9b19554..ac42139586625fbbf421907f55be8e57
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 21 Dec 2026 01:31:21 +0530
-Subject: [PATCH 36/36] BsdfOneSampler: return the color through a parameter
+Subject: [PATCH 36/37] BsdfOneSampler: return the color through a parameter
 
 ispc returns a struct in registers, MSVC passes a hidden pointer for it, so
 on Windows every argument of BsdfOneSamplerv_eval/sample was off by one.
@@ -7910,3 +7910,612 @@ index 5a1bc6ebbe7e4e36214b34b3860f0f26bfc50fe1..fd734d808c47a3396e4058f8ca894119
 -    return f;
  }
  
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Tue, 22 Dec 2026 20:59:16 +0530
+Subject: [PATCH 37/37] Second motion sample for instances, shadow and
+ checkpoint state fixes
+
+RdlInstancerGeometry has xform_list_1, the instances' transforms at the
+second motion step.
+
+Fixed, all of it also in upstream:
+- Light statistics are sized every frame; render prep empties them, and
+  lights added later were counted past the end
+- A frame without volumes after one with the camera inside a volume crashed
+- An adaptive resume made later frames of the process skip samples; the
+  driver's checkpoint state can be reset between frames
+- Checkpoints without background or two stage writing crashed
+- A portal whose light isn't in the light list crashed
+- Presence shadows respect shadow receivers, and instanced casters their own
+  exclusion mappings
+- Cryptomatte counted a path twice when two threads handled its radiances
+- Display filters skipped the last tile, indexed their buffers beyond the
+  thread count, and got the full visibility dump of resumable output
+- snapshotRenderOutput took the wrong index for visibility AOVs
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../RdlInstancerGeometry.cc                   |  3 +-
+ .../RdlInstancerGeometry/attributes.cc        | 12 +++++++
+ lib/rendering/geom/InstanceProceduralLeaf.cc  | 14 +++++++-
+ lib/rendering/geom/InstanceProceduralLeaf.h   |  3 +-
+ lib/rendering/geom/prim/VolumeRayState.h      |  3 ++
+ lib/rendering/pbr/Types.hh                    |  2 +-
+ lib/rendering/pbr/core/Cryptomatte.cc         |  5 +--
+ lib/rendering/pbr/core/Scene.cc               | 32 +++++++++----------
+ lib/rendering/pbr/handlers/RayHandlers.cc     |  1 +
+ .../pbr/integrator/PathIntegrator.cc          |  1 +
+ .../pbr/integrator/PathIntegratorUtil.cc      |  6 ++--
+ .../pbr/integrator/PathIntegratorUtil.h       |  1 +
+ lib/rendering/rndr/Film.cc                    |  6 ++--
+ lib/rendering/rndr/Film.h                     |  2 +-
+ lib/rendering/rndr/RenderContext.cc           | 14 ++++++--
+ lib/rendering/rndr/RenderContext.h            |  4 +++
+ lib/rendering/rndr/RenderDriver.cc            | 19 +++++++++--
+ lib/rendering/rndr/RenderDriver.h             |  1 +
+ lib/rendering/rndr/RenderFrame.cc             |  2 +-
+ lib/rendering/rndr/RenderOutputDriver.cc      |  3 +-
+ .../rndr/RenderOutputDriverImplWrite.cc       |  2 +-
+ lib/rendering/rndr/SampleIdBuff.h             |  1 +
+ lib/rendering/rt/GeometryManager.cc           | 31 ++++++++++++------
+ 23 files changed, 124 insertions(+), 44 deletions(-)
+
+diff --git a/dso/geometry/RdlInstancerGeometry/RdlInstancerGeometry.cc b/dso/geometry/RdlInstancerGeometry/RdlInstancerGeometry.cc
+index bcaa6e81b926f0b3685eb2010e15aa3c78a009de..81a9004df111416eaa97e568134558d688a28c88 100644
+--- a/dso/geometry/RdlInstancerGeometry/RdlInstancerGeometry.cc
++++ b/dso/geometry/RdlInstancerGeometry/RdlInstancerGeometry.cc
+@@ -87,7 +87,8 @@ public:
+                            instanceGeometry->get(attrPositions),
+                            instanceGeometry->get(attrOrientations),
+                            instanceGeometry->get(attrScales),
+-                           instanceGeometry->get(attrXformList));
++                           instanceGeometry->get(attrXformList),
++                           instanceGeometry->get(attrXformList1));
+     }
+ };
+ 
+diff --git a/dso/geometry/RdlInstancerGeometry/attributes.cc b/dso/geometry/RdlInstancerGeometry/attributes.cc
+index 152b1b619f5c3daf2ef355dadf8a2bd033d4e265..e09109b8e38581221fc02493c078daf9f4ed3993 100644
+--- a/dso/geometry/RdlInstancerGeometry/attributes.cc
++++ b/dso/geometry/RdlInstancerGeometry/attributes.cc
+@@ -12,6 +12,7 @@ RDL2_DSO_ATTR_DECLARE
+     scene_rdl2::rdl2::AttributeKey<scene_rdl2::rdl2::Int> attrInstanceMethod;
+     scene_rdl2::rdl2::AttributeKey<scene_rdl2::rdl2::Int> attrInstanceLevel;
+     scene_rdl2::rdl2::AttributeKey<scene_rdl2::rdl2::Mat4dVector> attrXformList;
++    scene_rdl2::rdl2::AttributeKey<scene_rdl2::rdl2::Mat4dVector> attrXformList1;
+     scene_rdl2::rdl2::AttributeKey<scene_rdl2::rdl2::Vec3fVector> attrPositions;
+     scene_rdl2::rdl2::AttributeKey<scene_rdl2::rdl2::Vec4fVector> attrOrientations;
+     scene_rdl2::rdl2::AttributeKey<scene_rdl2::rdl2::Vec3fVector> attrScales;
+@@ -64,6 +65,17 @@ RDL2_DSO_ATTR_DEFINE(scene_rdl2::rdl2::Geometry)
+             "OrderedDict([(u'method', u'2')])");
+     sceneClass.setGroup("Instancing", attrXformList);
+ 
++    attrXformList1 =
++        sceneClass.declareAttribute<scene_rdl2::rdl2::Mat4dVector>("xform_list_1");
++    sceneClass.setMetadata(attrXformList1, "label", "xform list 1");
++    sceneClass.setMetadata(attrXformList1, "comment",
++        "The per-instance xforms at the second motion step, for motion blur.  "
++        "The length of the list should be either 0 or consistent with \"xform_list\".  "
++        "Ignored if there are \"velocities\".");
++    sceneClass.setMetadata(attrXformList1, "enable if",
++            "OrderedDict([(u'method', u'2')])");
++    sceneClass.setGroup("Motion Blur", attrXformList1);
++
+     attrPositions =
+         sceneClass.declareAttribute<scene_rdl2::rdl2::Vec3fVector>("positions");
+     sceneClass.setMetadata(attrPositions, "comment",
+diff --git a/lib/rendering/geom/InstanceProceduralLeaf.cc b/lib/rendering/geom/InstanceProceduralLeaf.cc
+index 900a9a9da32aa5349f47c0b24441d96b4dc54d6a..acc72c2d462c3e3f77927df8f54bd8865572ac61 100644
+--- a/lib/rendering/geom/InstanceProceduralLeaf.cc
++++ b/lib/rendering/geom/InstanceProceduralLeaf.cc
+@@ -145,7 +145,8 @@ InstanceProceduralLeaf::instanceWithXforms(const GenerateContext& generateContex
+                                            const scene_rdl2::rdl2::Vec3fVector& positions,
+                                            const scene_rdl2::rdl2::Vec4fVector& orientations,
+                                            const scene_rdl2::rdl2::Vec3fVector& scales,
+-                                           const scene_rdl2::rdl2::Mat4dVector& xforms)
++                                           const scene_rdl2::rdl2::Mat4dVector& xforms,
++                                           const scene_rdl2::rdl2::Mat4dVector& xforms1)
+     {
+         const scene_rdl2::rdl2::Geometry* rdlGeometry = generateContext.getRdlGeometry();
+ 
+@@ -173,6 +174,14 @@ InstanceProceduralLeaf::instanceWithXforms(const GenerateContext& generateContex
+             applyVelocity = false;
+         }
+ 
++        const bool applyXforms1 = generateContext.isMotionBlurOn() && !xforms1.empty() &&
++                                  xforms1.size() == xforms.size();
++        if (!xforms1.empty() && xforms1.size() != xforms.size()) {
++            rdlGeometry->warn("xforms1 count(", xforms1.size(),
++                              ") is not equal to xforms count(", xforms.size(),
++                              "). Skip applying xforms1");
++        }
++
+         float dt0 = 0.0f;
+         float dt1 = 0.0f;
+         if (applyVelocity) {
+@@ -363,6 +372,9 @@ InstanceProceduralLeaf::instanceWithXforms(const GenerateContext& generateContex
+                     } else {
+                         const auto& mat4 = xforms[i];
+                         xform.push_back(scene_rdl2::math::xform<scene_rdl2::math::Xform3f>(mat4));
++                        if (applyXforms1 && xforms1[i] != mat4) {
++                            xform.push_back(scene_rdl2::math::xform<scene_rdl2::math::Xform3f>(xforms1[i]));
++                        }
+                     }
+                 } else {
+                    rdlGeometry->error("Unknown instancing method.");
+diff --git a/lib/rendering/geom/InstanceProceduralLeaf.h b/lib/rendering/geom/InstanceProceduralLeaf.h
+index 672cc4b2f04a383079c00ec7144005c89ef0de9f..0f4e0aaa6ff0944e20d653dc625b501ddf53985f 100644
+--- a/lib/rendering/geom/InstanceProceduralLeaf.h
++++ b/lib/rendering/geom/InstanceProceduralLeaf.h
+@@ -72,7 +72,8 @@ protected:
+                             const scene_rdl2::rdl2::Vec3fVector& positions,
+                             const scene_rdl2::rdl2::Vec4fVector& orientations,
+                             const scene_rdl2::rdl2::Vec3fVector& scales,
+-                            const scene_rdl2::rdl2::Mat4dVector& xforms);
++                            const scene_rdl2::rdl2::Mat4dVector& xforms,
++                            const scene_rdl2::rdl2::Mat4dVector& xforms1);
+ 
+ };
+ 
+diff --git a/lib/rendering/geom/prim/VolumeRayState.h b/lib/rendering/geom/prim/VolumeRayState.h
+index c130a61e02fe44f306d45e6a9d4bb79be2bd1848..4de9e9397ea687ea10168b32635a4e68d4d0f327 100644
+--- a/lib/rendering/geom/prim/VolumeRayState.h
++++ b/lib/rendering/geom/prim/VolumeRayState.h
+@@ -33,6 +33,9 @@ public:
+     finline void initializeVolumeLookup(const VolumeAssignmentTable* volumeAssignmentTable) {
+         mVolumeAssignmentTable = volumeAssignmentTable;
+         mVolumeSampleInfo.resize(mVolumeAssignmentTable->getVolumeCount());
++        // Without volumes in the scene nothing else clears these. After a frame with the camera inside a volume they
++        // still held it, and the next frame looked up its shader.
++        resetState(0.0f, false);
+     }
+ 
+     finline void resetState(float tEnd,
+diff --git a/lib/rendering/pbr/Types.hh b/lib/rendering/pbr/Types.hh
+index bb6f65eeccad4bf37c2d0488d561c97e5bd7b26a..e9810fad5bac1746fe646a9520f3d7f213f7b6a8 100644
+--- a/lib/rendering/pbr/Types.hh
++++ b/lib/rendering/pbr/Types.hh
+@@ -217,7 +217,7 @@ enum BundledOcclRayDataFlags
+     HUD_MEMBER(HVD_NAMESPACE(scene_rdl2::math, Vec3f), mNormal);    \
+     HUD_MEMBER(int32_t, mPresenceDepth);                            \
+     HUD_MEMBER(float, mPathPixelWeight);                            \
+-    HUD_MEMBER(uint32_t, mIsFirstSample)                   
++    HUD_CPP_MEMBER(std::atomic<uint32_t>, mIsFirstSample, 4)
+ 
+ #define CRYPTOMATTE_DATA_VALIDATION                     \
+     HUD_BEGIN_VALIDATION(CryptomatteData);              \
+diff --git a/lib/rendering/pbr/core/Cryptomatte.cc b/lib/rendering/pbr/core/Cryptomatte.cc
+index e2f9e10fe46d18706547cf9272c51048184880c1..a1f4a1396241971639a9f214f94821c08092b98f 100644
+--- a/lib/rendering/pbr/core/Cryptomatte.cc
++++ b/lib/rendering/pbr/core/Cryptomatte.cc
+@@ -164,9 +164,9 @@ void CryptomatteBuffer::addSampleVector(unsigned x, unsigned y, float sampleId,
+         }
+     }
+ 
+-    // No match, so add a new fragment.
++    // No match, so add a new fragment. A beauty-only sample may come before the one that counts.
+     pixelEntry.mFragments.push_back(Fragment(sampleId, weight, position, p0, normal, beauty,
+-                                             refP, refN, uv, presenceDepth));
++                                             refP, refN, uv, presenceDepth, incrementSamples ? 1 : 0));
+ }
+ 
+ void CryptomatteBuffer::addBeautySampleVector(unsigned x, unsigned y, 
+@@ -379,6 +379,7 @@ void CryptomatteBuffer::unfinalize(const scene_rdl2::fb_util::PixelBuffer<unsign
+                     float numSamplesFloat = static_cast<float>(numSamples);
+                     for (Fragment &fragment : pixelEntry.mFragments) {
+                         fragment.mCoverage = fragment.mCoverage * numSamplesFloat;
++                        if (fragment.mNumSamples == 0) continue; // finalize() left its data alone
+                         // multiply by the number of fragment samples to get the accumulated (not averaged) data
+                         fragment.mPosition = fragment.mPosition * fragment.mNumSamples;
+                         fragment.mP0       = fragment.mP0       * fragment.mNumSamples;
+diff --git a/lib/rendering/pbr/core/Scene.cc b/lib/rendering/pbr/core/Scene.cc
+index 78e5d505d1b51e275a71436c332a03b76df6dd22..7b3d87a09eccd08616ed33b5ec036aede88c4164 100644
+--- a/lib/rendering/pbr/core/Scene.cc
++++ b/lib/rendering/pbr/core/Scene.cc
+@@ -55,6 +55,7 @@
+ #include <scene_rdl2/render/logging/logging.h>
+ #include <scene_rdl2/scene/rdl2/VisibilityFlags.h>
+ 
++#include <algorithm>
+ #include <iomanip>
+ 
+ using scene_rdl2::logging::Logger;
+@@ -639,7 +640,13 @@ void Scene::populateLightList(size_t lightCount, size_t lightSetCount, std::set<
+     mLightSetActiveList.reset(new bool[lightCount * lightSetCount]);
+     memset(mLightSetActiveList.get(), 0, sizeof(bool) * lightCount * lightSetCount);
+ 
+-    for (const rdl2::Light* rdlLight : rdlLights) {
++    // Portal lights last: each needs the light it references to be in the light list.
++    std::vector<const rdl2::Light*> orderedLights(rdlLights.begin(), rdlLights.end());
++    std::stable_partition(orderedLights.begin(), orderedLights.end(), [](const rdl2::Light* rdlLight) {
++        return rdlLight->getSceneClass().getName() != "PortalLight";
++    });
++
++    for (const rdl2::Light* rdlLight : orderedLights) {
+         std::unique_ptr<Light> light(createLightFromRdlLight(rdlLight));
+         if (light) {
+             // Update the light (transformation, attributes, texture)
+@@ -650,6 +657,14 @@ void Scene::populateLightList(size_t lightCount, size_t lightSetCount, std::set<
+ 
+             if (light->update(getWorld2Render())) {
+ 
++                if (PortalLight* portalLight = dynamic_cast<PortalLight*>(light.get())) {
++                    // Without its light (black, no texture, or in no light set) a portal has nothing to sample, and
++                    // would crash.
++                    const auto refLight = mRdlLightToLightMap.find(portalLight->getRefRdlLight());
++                    if (refLight == mRdlLightToLightMap.end()) continue;
++                    portalLight->setRefLight(mLightList[refLight->second]);
++                }
++
+                 // Generate the mesh for the mesh light
+                 const std::string &className = rdlLight->getSceneClass().getName();
+                 // Ensure the light knows its own index for stats
+@@ -667,21 +682,6 @@ void Scene::populateLightList(size_t lightCount, size_t lightSetCount, std::set<
+             }
+         }
+     }
+-
+-    // Find portal light(s) and add pointer to their associated pbr light
+-    for (Light* pbrLight : mLightList) {
+-        PortalLight* portalLight = dynamic_cast<PortalLight*>(pbrLight);
+-        if (portalLight != nullptr) {
+-            for (Light* potentialRefLight : mLightList) {
+-                // Find if the rdlLight we linked to the portal light is the same as the 
+-                // potentialRefLight's rdlLight. If so, we've found the 
+-                // pbr light that we want to use the portal light on. 
+-                if (potentialRefLight->getRdlLight() == portalLight->getRefRdlLight()) {
+-                    portalLight->setRefLight(potentialRefLight);
+-                }
+-            }
+-        }
+-    }
+ }
+ 
+ //----------------------------------------------------------------------------
+diff --git a/lib/rendering/pbr/handlers/RayHandlers.cc b/lib/rendering/pbr/handlers/RayHandlers.cc
+index 3e6d607f182b696f929f339dfa20265032133c63..e7526769e315f7d2ea8edb3facfc334e43868a37 100644
+--- a/lib/rendering/pbr/handlers/RayHandlers.cc
++++ b/lib/rendering/pbr/handlers/RayHandlers.cc
+@@ -259,6 +259,7 @@ computePresenceShadowsQueriesBundled(pbr::TLState *pbrTls, unsigned int numEntri
+         const bool allowStochasticPresence = (b->mFlags & BundledOcclRayDataFlags::STOCHASTIC_PRESENCE);
+         accumulateRayPresence(pbrTls,
+                               b->mLight,
++                              occlRay.mShadowReceiverId,
+                               shadowRay,
+                               b->mRayEpsilon,
+                               fs.mMaxPresenceDepth,
+diff --git a/lib/rendering/pbr/integrator/PathIntegrator.cc b/lib/rendering/pbr/integrator/PathIntegrator.cc
+index 227c68e9c41410f5df0c7bc41292d1eaea848dd8..1ab39881ccd9e945b5bf6ea9a9d77c19f00a369e 100644
+--- a/lib/rendering/pbr/integrator/PathIntegrator.cc
++++ b/lib/rendering/pbr/integrator/PathIntegrator.cc
+@@ -1247,6 +1247,7 @@ PathIntegrator::isRayOccluded(TLState *pbrTls, const Light* light, mcrt_common::
+         const bool allowStochasticPresence = (luminance(throughput) < (1.0f - mPresenceQuality));
+         accumulateRayPresence(pbrTls,
+                               light,
++                              receiverId,
+                               shadowRay,
+                               rayEpsilon,
+                               mMaxPresenceDepth,
+diff --git a/lib/rendering/pbr/integrator/PathIntegratorUtil.cc b/lib/rendering/pbr/integrator/PathIntegratorUtil.cc
+index 642a901171b1491698b96b1f34181570423b7b00..3cd91843fd9d46c9564b69a44672a503a3f2c40f 100644
+--- a/lib/rendering/pbr/integrator/PathIntegratorUtil.cc
++++ b/lib/rendering/pbr/integrator/PathIntegratorUtil.cc
+@@ -680,6 +680,7 @@ stochasticPresence(Subpixel &sp, const PathVertex &pv, unsigned &sequenceID, flo
+ void
+ accumulateRayPresence(pbr::TLState *pbrTls,
+                       const Light* light,
++                      const int receiverId,
+                       const mcrt_common::Ray& shadowRay,
+                       const float rayEpsilon,
+                       const int maxDepth,
+@@ -701,12 +702,13 @@ accumulateRayPresence(pbr::TLState *pbrTls,
+     while (scene->intersectPresenceRay(topLevelTls, currentShadowRay, isect)) {
+ 
+         // handle shadow linking. This primitive may not cast shadow
+-        // for certain specified lights in occlusionSkipList
++        // for certain specified lights in occlusionSkipList, or onto certain receivers (see skipOcclusionFilter())
+         geom::internal::BVHUserData* userData = static_cast<geom::internal::BVHUserData*>(currentShadowRay.ext.userData);
+         const geom::internal::NamedPrimitive* primPtr =
+             static_cast<const geom::internal::NamedPrimitive*>(userData->mPrimitive);
+         const geom::internal::ShadowLinking* shadowLinking = primPtr->getShadowLinking(isect.getLayerAssignmentId());
+-        if (!shadowLinking || shadowLinking->canCastShadow(rdlLight)) {
++        if (!shadowLinking ||
++            (shadowLinking->canCastShadow(rdlLight) && shadowLinking->canReceiveShadow(receiverId))) {
+             // Finish setting up the intersection with the minimum needed to evaluate the material's
+             // presence
+             geom::initIntersectionPhase2(isect,
+diff --git a/lib/rendering/pbr/integrator/PathIntegratorUtil.h b/lib/rendering/pbr/integrator/PathIntegratorUtil.h
+index 0f4e294ce8497f89bffaa402de121fa5097a4d49..39113456a4506425a9488d865b35512ace86ef98 100644
+--- a/lib/rendering/pbr/integrator/PathIntegratorUtil.h
++++ b/lib/rendering/pbr/integrator/PathIntegratorUtil.h
+@@ -283,6 +283,7 @@ float stochasticPresence(Subpixel &sp, const PathVertex &pv, unsigned &sequenceI
+ 
+ void accumulateRayPresence(pbr::TLState *pbrTls,
+                            const Light* light,
++                           int receiverId,
+                            const mcrt_common::Ray& shadowRay,
+                            float rayEpsilon,
+                            int maxDepth,
+diff --git a/lib/rendering/rndr/Film.cc b/lib/rendering/rndr/Film.cc
+index 7c8ff5531705009427abdf5de92aa25a8d006075..1b989dc13b7a50673d09aaa6f610178d48052b99 100644
+--- a/lib/rendering/rndr/Film.cc
++++ b/lib/rendering/rndr/Film.cc
+@@ -509,6 +509,8 @@ Film::clearAllBuffers()
+ {
+     mRenderBuf.clear();
+     mWeightBuf.clear();
++    // Set by an adaptive resume: later frames would skip the samples that one had read from its file.
++    mResumeStartSampleId.reset();
+ 
+     if (mRenderBufOdd) {
+         mRenderBufOdd->clear();
+@@ -1016,13 +1018,13 @@ Film::addSampleBundleHandlerHelper(mcrt_common::ThreadLocalState *tls,
+ 
+                     if (cryptomatteData->mHit && cryptomatteData->mPresenceDepth < 0) {
+                         // non-presence path
+-                        if (cryptomatteData->mIsFirstSample) {
++                        // The path's radiances may be handled by several threads at once: only one may count it.
++                        if (cryptomatteData->mIsFirstSample.exchange(0)) {
+                             // we only want to increment coverage, position, normal, and the normalization factor
+                             // numFragSamples if we're dealing with the first sample for this path. We don't want 
+                             // any data from the subsequent bounces except for the beauty (for GI)
+                             film.mCryptomatteBuf->addSampleVector(px, py, id, 1.f, position, normal, beauty,
+                                                                   refP, p0, refN, uv, depth);
+-                            cryptomatteData->mIsFirstSample = 0;
+                         } else {
+                             film.mCryptomatteBuf->addBeautySampleVector(px, py, id, beauty, depth);
+                         }
+diff --git a/lib/rendering/rndr/Film.h b/lib/rendering/rndr/Film.h
+index 3ce37d23cdada156bf17c606576c2f8d122f5827..fafb62f00b9c75381a4107498de5e202628840fb 100644
+--- a/lib/rendering/rndr/Film.h
++++ b/lib/rendering/rndr/Film.h
+@@ -337,7 +337,7 @@ public:
+     float getProgressFraction(bool activeRendering, size_t *submitted, size_t *total) const;
+ 
+     bool getResumedFromFileCondition() const { return mResumedFromFileCondition; }
+-    void setResumedFromFileCondition() { mResumedFromFileCondition = true; }
++    void setResumedFromFileCondition(bool resumed = true) { mResumedFromFileCondition = resumed; }
+ 
+     const scene_rdl2::fb_util::VariablePixelBuffer *getBeautyAovBuff() const;
+     const scene_rdl2::fb_util::VariablePixelBuffer *getAlphaAovBuff() const;
+diff --git a/lib/rendering/rndr/RenderContext.cc b/lib/rendering/rndr/RenderContext.cc
+index 99cb4f3b68e91589a9e6f6fc492ee58eef654498..65b608db70ce440f0b003cfe19e6907837be75ba 100644
+--- a/lib/rendering/rndr/RenderContext.cc
++++ b/lib/rendering/rndr/RenderContext.cc
+@@ -1238,6 +1238,12 @@ RenderContext::getCurrentFrame() const
+     return mSceneContext->getSceneVariables().get(scene_rdl2::rdl2::SceneVariables::sFrameKey);
+ }
+ 
++void
++RenderContext::resetCheckpointState()
++{
++    mDriver->resetCheckpointState();
++}
++
+ bool
+ RenderContext::isBackendComputation() const
+ //
+@@ -1581,8 +1587,10 @@ RenderContext::snapshotAovsForDisplayFilters(bool untile, bool parallel) const
+                         [](const scene_rdl2::rdl2::RenderOutput * /*ro*/) {}, // non active AOV
+                         [&](const int aovIdx) { // Visibility AOV
+                             if (mDriver->getDisplayFilterDriver().isAovRequired(aovIdx)) {
+-                                snapshotVisibilityBuffer(mDriver->getDisplayFilterDriver().getAovBuffer(aovIdx),
+-                                                         aovIdx, untile, parallel);
++                                // Never the full dump of resumable output: filters read one channel.
++                                mDriver->snapshotVisibilityBuffer(
++                                    mDriver->getDisplayFilterDriver().getAovBuffer(aovIdx),
++                                    aovIdx, untile, parallel, /*fulldumpVisibility*/ false);
+                             }
+                         },
+                         [&](const int aovIdx) { // regular AOV
+@@ -1648,7 +1656,7 @@ RenderContext::snapshotRenderOutput(scene_rdl2::fb_util::VariablePixelBuffer *bu
+         return;
+     }
+ 
+-    if (mRenderOutputDriver->isVisibilityAov(aovIdx)) {
++    if (mRenderOutputDriver->isVisibilityAov(roIndx)) {
+         snapshotVisibilityBuffer(buffer, aovIdx, untile, parallel);
+         return;
+     }
+diff --git a/lib/rendering/rndr/RenderContext.h b/lib/rendering/rndr/RenderContext.h
+index 79daeeccf4029d7b2c4afad121a4ef0b4507d057..564a939f48636a30b79af2d278f9aad9efa4de76 100644
+--- a/lib/rendering/rndr/RenderContext.h
++++ b/lib/rendering/rndr/RenderContext.h
+@@ -467,6 +467,10 @@ public:
+     FastRenderMode getFastRenderMode() const    { return mOptions.getFastRenderMode(); }
+     void setFastRenderMode(FastRenderMode mode) { mOptions.setFastRenderMode(mode); }
+ 
++    // The render driver outlives the frame: call this before startFrame() if this frame has to read its resume file or
++    // write its checkpoints regardless of what the process rendered before.
++    void resetCheckpointState();
++
+     bool isBackendComputation() const; // detects whether moonray is backend computation or not
+ 
+     scene_rdl2::math::HalfOpenViewport getRezedRegionWindow() const;
+diff --git a/lib/rendering/rndr/RenderDriver.cc b/lib/rendering/rndr/RenderDriver.cc
+index be50b46c17d720f1ff220f51f3b36429b33fd95d..f236e5e6f1bb043d283dfb6870eb0d81eb862b85 100644
+--- a/lib/rendering/rndr/RenderDriver.cc
++++ b/lib/rendering/rndr/RenderDriver.cc
+@@ -718,6 +718,14 @@ RenderDriver::getTiles() const
+     }
+ }
+ 
++void
++RenderDriver::resetCheckpointState()
++{
++    mFilm->setResumedFromFileCondition(false);
++    mLastCheckpointFileEndSampleId = -1;
++    mCachedAovChannels.clear(); // Film::init() again: only then does it get the buffers of resumable output
++}
++
+ void
+ RenderDriver::startFrame(const FrameState &fs)
+ {
+@@ -880,15 +888,22 @@ RenderDriver::startFrame(const FrameState &fs)
+         unsigned numTiles = mTileScheduler->getTiles().size();
+         pbr::forEachTLS([&](pbr::TLState *tls) {
+             tls->mTilesRenderedTo.init(numTiles);
+-            tls->mStatistics.initLightStats(mFs.mScene->getLightCount());
+         });
+ 
+         updated = true;
+     }
+ 
++    // Every frame: render prep empties these, and lights may have been added. The integrator writes them unchecked.
++    pbr::forEachTLS([&](pbr::TLState *tls) {
++        tls->mStatistics.initLightStats(mFs.mScene->getLightCount());
++    });
++
+     // Initialize DisplayFilterDriver after Film, RenderOutputDriver, and TileScheduler have been initialized.
++    // runDisplayFiltersEndOfPass() indexes its buffers by TBB arena slot: there are as many slots as hardware threads,
++    // however few of them mDesiredNumTBBThreads allows to run.
+     mDisplayFilterDriver.init(mFilm, mFs.mRenderContext->getRenderOutputDriver(),
+-                              getTiles(), mTileScheduler->getTileIndices(), mFs.mViewport, getNumTBBThreads());
++                              getTiles(), mTileScheduler->getTileIndices(), mFs.mViewport,
++                              std::max(unsigned(getNumTBBThreads()), std::thread::hardware_concurrency()));
+ 
+ 
+     if (mFs.mNumRenderNodes <= 1) {
+diff --git a/lib/rendering/rndr/RenderDriver.h b/lib/rendering/rndr/RenderDriver.h
+index 99d6746906ea0d4c226de3bbaeb54298f52e1ab3..640c78116a072f58ce14024d6a3934b813bde028 100644
+--- a/lib/rendering/rndr/RenderDriver.h
++++ b/lib/rendering/rndr/RenderDriver.h
+@@ -146,6 +146,7 @@ public:
+ 
+     // We copy frame state internally so it doesn't need to persist on the caller side.
+     void                startFrame(const FrameState &fs);
++    void                resetCheckpointState(); // see RenderContext
+     void                requestStop();
+     void                requestStopAsyncSignalSafe(); // for call from signal handler
+     void                requestStopAtFrameReadyForDisplay();
+diff --git a/lib/rendering/rndr/RenderFrame.cc b/lib/rendering/rndr/RenderFrame.cc
+index 8926808de547a2201d16b177d20f346e719087b7..ae289192883538a7b87d33c18e879b6c88b223ad 100644
+--- a/lib/rendering/rndr/RenderFrame.cc
++++ b/lib/rendering/rndr/RenderFrame.cc
+@@ -346,7 +346,7 @@ RenderDriver::runDisplayFiltersEndOfPass(RenderDriver *driver, const FrameState
+ {
+     fs.mRenderContext->snapshotAovsForDisplayFilters(true, true);
+     const DisplayFilterDriver& displayFilterDriver = driver->getDisplayFilterDriver();
+-    simpleLoop (true, 0u, (unsigned int)driver->getTiles()->size() - 1u, [&](unsigned tileIdx) {
++    simpleLoop (true, 0u, (unsigned int)driver->getTiles()->size(), [&](unsigned tileIdx) {
+ #       ifdef TBB_ONEAPI
+         const int threadId = oneapi::tbb::this_task_arena::current_thread_index();
+ #       else
+diff --git a/lib/rendering/rndr/RenderOutputDriver.cc b/lib/rendering/rndr/RenderOutputDriver.cc
+index be92a9c467f401b669dddd3a41460d5a1f050b32..24c61243d08bb5e39a7100a7ff23da22536f1272 100644
+--- a/lib/rendering/rndr/RenderOutputDriver.cc
++++ b/lib/rendering/rndr/RenderOutputDriver.cc
+@@ -752,7 +752,8 @@ RenderOutputDriver::Impl::getNumberOfChannels(unsigned int indx) const
+ int
+ RenderOutputDriver::Impl::getAovBuffer(unsigned int indx) const
+ {
+-    return mAovBuffers[indx];
++    // DisplayFilterDriver passes getRenderOutputIndx()'s -1 for an input that was skipped (a bad expression).
++    return indx < mAovBuffers.size() ? mAovBuffers[indx] : -1;
+ }
+ 
+ int
+diff --git a/lib/rendering/rndr/RenderOutputDriverImplWrite.cc b/lib/rendering/rndr/RenderOutputDriverImplWrite.cc
+index 0db9d7d4db3b7356a9b02e927a78bb2ca941ab05..d431b99cbf9b4c5a4a0b9c23ffdd55d290c2af96 100644
+--- a/lib/rendering/rndr/RenderOutputDriverImplWrite.cc
++++ b/lib/rendering/rndr/RenderOutputDriverImplWrite.cc
+@@ -163,7 +163,7 @@ RenderOutputDriver::Impl::write(const bool checkpointOutput,
+ 
+                 // save timeSaveSecBySignalCheckpoint value into cache for statistical info dump
+                 float sec = mRenderContext->getResumeHistoryMetaData()->getTimeSaveSecBySignalCheckpoint();
+-                cache->setTimeSaveSecBySignalCheckpoint(sec);
++                if (cache) cache->setTimeSaveSecBySignalCheckpoint(sec); // no cache: no two stage or bg write
+             }
+             return attrTbl;
+         };
+diff --git a/lib/rendering/rndr/SampleIdBuff.h b/lib/rendering/rndr/SampleIdBuff.h
+index 24458896022b5584dde3166612cfe48a14152ed7..b0a1f6f2b462f6f115127b1ce320c574d0696157 100644
+--- a/lib/rendering/rndr/SampleIdBuff.h
++++ b/lib/rendering/rndr/SampleIdBuff.h
+@@ -34,6 +34,7 @@ public:
+     bool isValid() const { return (mWidth != 0 && mHeight != 0); }
+ 
+     void init(const FloatBuffer &srcWeightBuff, unsigned maxSampleId);
++    void reset() { mWidth = mHeight = 0; mArray.reset(); } // no longer valid
+ 
+     unsigned getSampleId(int sx, int sy) const { return mGetFunc(sx, sy); }
+     void setSampleId(int sx, int sy, unsigned sampleId) { mSetFunc(sx, sy, sampleId); }
+diff --git a/lib/rendering/rt/GeometryManager.cc b/lib/rendering/rt/GeometryManager.cc
+index f770e6c8dd9a91101bc94aefc91511b826ad9ae1..b7b94294508087268d3cab04f7189f710eae5b29 100644
+--- a/lib/rendering/rt/GeometryManager.cc
++++ b/lib/rendering/rt/GeometryManager.cc
+@@ -156,11 +156,14 @@ private:
+     const scene_rdl2::rdl2::Geometry* mGeometry;
+ };
+ 
++typedef std::unordered_map<const scene_rdl2::rdl2::Geometry*, std::vector<ShadowExclusionMapping>>
++    ShadowExclusionMappings;
++
+ class ShadowLinkingSetter : public GeometryManagerPrimitiveVisitor
+ {
+ public:
+     explicit ShadowLinkingSetter(const scene_rdl2::rdl2::Layer* layer,
+-                                 const std::vector<ShadowExclusionMapping>& mappings):
++                                 const ShadowExclusionMappings& mappings):
+         mLayer(layer),
+         mShadowExclusionMappings(mappings)
+     {}
+@@ -188,11 +191,15 @@ public:
+ 
+             // find caster id in mappings
+             const ShadowExclusionMapping* mappingPtr = nullptr;
+-            for (auto& mapping : mShadowExclusionMappings) {
+-                if (mapping.mCasterParts.empty() ||
+-                    mapping.mCasterParts.find(casterId) != mapping.mCasterParts.end()) {
+-                    mappingPtr = &mapping;
+-                    break;
++            // The mappings of the caster's own geometry: an instanced primitive is visited through the instancer's.
++            const auto geomMappings = mShadowExclusionMappings.find(mLayer->lookupGeomAndPart(casterId).first);
++            if (geomMappings != mShadowExclusionMappings.end()) {
++                for (auto& mapping : geomMappings->second) {
++                    if (mapping.mCasterParts.empty() ||
++                        mapping.mCasterParts.find(casterId) != mapping.mCasterParts.end()) {
++                        mappingPtr = &mapping;
++                        break;
++                    }
+                 }
+             }
+             // TO-DO: should we check that it doesn't occur a 2nd time?
+@@ -257,7 +264,7 @@ public:
+ 
+ private:
+     const scene_rdl2::rdl2::Layer* mLayer;
+-    const std::vector<ShadowExclusionMapping>& mShadowExclusionMappings;
++    const ShadowExclusionMappings& mShadowExclusionMappings;
+ };
+ 
+ // This visitor performs two functions:
+@@ -1740,6 +1747,7 @@ void GeometryManager::updateShadowLinkings(const scene_rdl2::rdl2::Layer* layer)
+     }
+ 
+     // Now map shadow casters to receiver sets
++    ShadowExclusionMappings geomMappings;
+     for (const scene_rdl2::rdl2::Geometry* geometry : geometries) {
+ 
+         // Construct the mappings described by the shadow_exclusion_mappings geometry string attribute.
+@@ -1771,11 +1779,16 @@ void GeometryManager::updateShadowLinkings(const scene_rdl2::rdl2::Layer* layer)
+             } 
+             entryString = strtok_r(NULL, " \t\n", &context);
+         }
++        if (!mappings.empty()) {
++            geomMappings.emplace(geometry, std::move(mappings));
++        }
++    }
+ 
+-        // Set up the shadow linking info
++    // Set up the shadow linking info
++    for (const scene_rdl2::rdl2::Geometry* geometry : geometries) {
+         const geom::Procedural* procedural = geometry->getProcedural();
+         if (procedural) {
+-            ShadowLinkingSetter shadowLinkingSetter(layer, mappings);
++            ShadowLinkingSetter shadowLinkingSetter(layer, geomMappings);
+             const_cast<geom::Procedural *>(procedural)->forEachPrimitive(shadowLinkingSetter);
+         }
+     }

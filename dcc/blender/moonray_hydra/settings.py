@@ -5,9 +5,9 @@ import json
 from pathlib import Path
 
 import bpy
-from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
+from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatProperty, IntProperty, StringProperty
 
-from . import bake
+from . import bake, partial
 from .catalogue import nice
 from .objects import tagged
 from .panels import ENGINE_ID, Panel
@@ -50,6 +50,8 @@ LABELS = {
     'enable_subsurface_scattering': "Subsurface Scattering", 'enable_shadowing': "Shadows",
     'enable_presence_shadows': "Transparent Shadows", 'shadow_terminator_fix': "Shadow Terminator",
     'enable_max_geometry_resolution': "Limit Subdivision", 'max_geometry_resolution': "Max Resolution",
+    'deep_format': "Format", 'deep_curvature_tolerance': "Curvature Tolerance", 'deep_z_tolerance': "Depth Tolerance",
+    'deep_vol_compression_res': "Volume Steps",
     'propagate_visibility_bounce_type': "Inherit Ray Visibility", 'cryptomatte_multi_presence': "Through Transparency",
 }
 HELP = {
@@ -68,13 +70,15 @@ LIMITS = {
     **{k: dict(min=0, soft_max=8) for k in ('light_samples', 'bsdf_samples', 'bssrdf_samples')},
     **{k: dict(min=0, soft_max=32) for k in ('max_depth', 'max_diffuse_depth', 'max_glossy_depth', 'max_mirror_depth',
                                            'max_hair_depth', 'max_volume_depth', 'max_presence_depth')},
+    'deep_curvature_tolerance': dict(min=0.0, soft_max=180.0), 'deep_vol_compression_res': dict(min=1, soft_max=64),
     'max_geometry_resolution': dict(min=1, soft_max=256), 'texture_cache_size': dict(min=64, soft_max=64000),
     **{k: dict(min=0.0, max=1.0, subtype='FACTOR') for k in (
         'light_sampling_quality', 'presence_quality', 'transparency_threshold', 'presence_threshold',
         'roughness_clamping_factor', 'volume_opacity_threshold', 'volume_attenuation_factor',
         'volume_contribution_factor', 'volume_phase_attenuation_factor')},
 }
-ENUM_NAMES = {'rnd': "Random", 'On (Sine Compensation Alternative)': "On (Sine)",
+ENUM_NAMES = {'openexr2.0': "OpenEXR", 'opendcx2.0': "OpenDCX (Subpixel Masks)", 'rnd': "Random",
+              'On (Sine Compensation Alternative)': "On (Sine)",
               'On (GGX Compensation Alternative)': "On (GGX)", 'On (Cosine Compensation Alternative': "On (Cosine)"}
 
 # Greyed out unless the condition holds.
@@ -128,9 +132,34 @@ def _annotations():
                                    description="Write the scene of each final render as a MoonRay scene file")
     ann['rdla_path'] = StringProperty(name="RDLA File", subtype='FILE_PATH', default='//scene_####.rdla',
                                       description="#### is the frame number")
+    ann['use_checkpoint'] = BoolProperty(
+        name="Checkpoints", description="Save the unfinished image of final renders now and then, to go on from later. "
+                                        "The first is written after a few seconds, the last when the render ends")
+    ann['checkpoint_path'] = StringProperty(
+        name="Checkpoint File", subtype='FILE_PATH', default='//checkpoints/####.exr',
+        description="#### is the frame number (added if missing). The previous file is kept with the ending .bak")
+    ann['checkpoint_interval'] = FloatProperty(
+        name="Interval", default=15.0, min=0.1, soft_max=120.0, precision=1,
+        description="Minutes between checkpoints. A cancelled render loses what came after the last one")
+    ann['checkpoint_time_cap'] = FloatProperty(
+        name="Time Limit", default=0.0, min=0.0, soft_max=600.0, precision=1,
+        description="Minutes after which the frame ends with the samples it has, at its next checkpoint. "
+                    "0 is unlimited")
+    ann['use_resume'] = BoolProperty(
+        name="Resume", description="Go on from the frame's checkpoint, if there is one. Only the number of samples (or "
+                                   "the target error) may differ: other changes to the scene get mixed with the old "
+                                   "image")
+    ann['use_split'] = BoolProperty(
+        name="Split Across Machines", description="Render this machine's share of the samples of every frame. Each "
+                                                  "share is a complete, noisier image; merge them afterwards")
+    ann['split_machines'] = IntProperty(name="Machines", default=2, min=2, soft_max=64)
+    ann['split_machine'] = IntProperty(name="This Machine", default=1, min=1, soft_max=64,
+                                       description="From 1; another one on each machine")
     ann['bake_type'] = EnumProperty(name="Bake Type", items=[(k, v[0], "") for k, v in bake.TYPES.items()])
     ann['bake_margin'] = IntProperty(name="Margin", default=16, min=0, soft_max=64, subtype='PIXEL',
                                      description="Extend the result past the UV islands")
+    ann['bake_ao_distance'] = FloatProperty(name="Distance", default=1.0, min=0.0, subtype='DISTANCE',
+                                            description="How far away geometry still occludes; 0 is unlimited")
     return ann
 
 
@@ -208,6 +237,8 @@ def _draw_bake(layout, context):
     s = context.scene.moonray
     layout.operator('moonray.bake', icon='RENDER_STILL')
     layout.prop(s, 'bake_type')
+    if s.bake_type == 'AO':
+        layout.prop(s, 'bake_ao_distance')
     layout.prop(s, 'bake_margin')
 
 
@@ -218,6 +249,64 @@ def _draw_files(layout, context):
         sub = layout.column()
         sub.active = getattr(s, toggle)
         sub.prop(s, path, text="File")
+        if toggle == 'use_deep':
+            _draw(sub, s, ('deep_format', 'deep_curvature_tolerance', 'deep_z_tolerance', 'deep_vol_compression_res'))
+
+
+def _draw_checkpoints(layout, context):
+    s = context.scene.moonray
+    layout.active = not s.use_split
+    layout.prop(s, 'use_checkpoint')
+    sub = layout.column()
+    sub.active = s.use_checkpoint
+    sub.prop(s, 'checkpoint_path', text="File")
+    sub.prop(s, 'use_resume')
+    sub.prop(s, 'checkpoint_interval', text="Interval (min)")
+    sub.prop(s, 'checkpoint_time_cap', text="Time Limit (min)")
+    if s.use_checkpoint and s.use_deep:
+        sub.label(text="No deep EXR with checkpoints", icon='INFO')
+
+
+def _draw_split(layout, context):
+    s = context.scene.moonray
+    layout.prop(s, 'use_split')
+    sub = layout.column()
+    sub.active = s.use_split
+    sub.prop(s, 'split_machine')
+    sub.prop(s, 'split_machines')
+    if s.use_split:
+        layout.label(text="Not denoised. Save as multilayer EXR, one file per machine", icon='INFO')
+        if s.split_machine > s.split_machines:
+            layout.label(text="This machine is not one of them", icon='ERROR')
+    layout.operator('moonray.merge_shares')
+
+
+class MOONRAY_OT_merge_shares(bpy.types.Operator):
+    bl_idname = 'moonray.merge_shares'
+    bl_label = "Merge Shares"
+    bl_description = "Merge the EXRs that several machines rendered of the same frames, into <name>_merged.exr"
+
+    files: CollectionProperty(type=bpy.types.OperatorFileListElement, options={'HIDDEN', 'SKIP_SAVE'})
+    directory: StringProperty(subtype='DIR_PATH', options={'HIDDEN', 'SKIP_SAVE'})
+    filter_glob: StringProperty(default='*.exr', options={'HIDDEN'})
+
+    def invoke(self, context, event):
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, context):
+        folder = Path(bpy.path.abspath(self.directory))
+        try:
+            for paths in partial.group_frames([str(folder / f.name) for f in self.files if f.name]):
+                out = Path(paths[0]).with_suffix('')
+                warning = partial.merge(paths, f'{out}_merged.exr')
+                if warning:
+                    self.report({'WARNING'}, warning)
+                self.report({'INFO'}, f"Wrote {out}_merged.exr")
+        except (ValueError, OSError) as e:
+            self.report({'ERROR'}, str(e))
+            return {'CANCELLED'}
+        return {'FINISHED'}
 
 
 # (id, title, starts open, contents: settings for _draw() or a draw function), subpanels as "parent.child". Panels
@@ -253,6 +342,9 @@ PANELS = [
     ('performance', "Performance", False, ()),
     ('performance.textures', "Textures", True, _draw_textures),
     ('performance.memory', "Memory", True, ('fast_geometry_update',)),
+    ('partial', "Partial Renders", False, ()),
+    ('partial.checkpoints', "Checkpoints", True, _draw_checkpoints),
+    ('partial.split', "Split Across Machines", True, _draw_split),
     ('bake', "Bake", False, _draw_bake),
     ('files', "Extra Files", False, _draw_files),
 ]
@@ -275,7 +367,7 @@ def _panel(order, ident, title, opened, contents):
     return type(f"MOONRAY_RENDER_PT_{ident.replace('.', '_')}", (Panel,), ns)
 
 
-CLASSES = (MoonRaySettings, *(_panel(i, *p) for i, p in enumerate(PANELS)))
+CLASSES = (MoonRaySettings, MOONRAY_OT_merge_shares, *(_panel(i, *p) for i, p in enumerate(PANELS)))
 
 
 def _draw_device(self, context):

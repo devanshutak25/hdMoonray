@@ -7,7 +7,7 @@ from types import SimpleNamespace as NS
 
 from plain import Block, load
 
-host, passes = load('host', 'passes')
+host, passes, display_filters = load('host', 'passes', 'display_filters')
 assert 'bpy' not in sys.modules
 
 
@@ -15,17 +15,31 @@ def aov(name, kind, value):
     return NS(name=name, kind=kind, expression='' if kind == 'state' else value, state_variable=value)
 
 
-def view_layer(*flags, name='Layer', depth=6, groups=(), aovs=(), override=None):
+def display_filter(cls, name=None, **values):
+    """A filter with its defaults and these attributes; inputs start as panels.py sets them."""
+    cls += 'DisplayFilter'
+    default = display_filters.catalogue.default
+    f = NS(name=name or cls, type=cls)
+    for n, a in display_filters.FILTERS[cls].items():
+        setattr(f, display_filters.prop(cls, n), display_filters.INPUTS.get(n, '') if 'socket' in a else default(a))
+    for n, v in values.items():
+        assert n in display_filters.FILTERS[cls], n
+        setattr(f, display_filters.prop(cls, n), v)
+    return f
+
+
+def view_layer(*flags, name='Layer', depth=6, groups=(), aovs=(), override=None, filters=(), camera='PERSP', data=()):
     known = [p[0] for p in passes.BUILTIN_PASSES] + [flag for flag, _ in passes.CRYPTO_TYPES]
     assert set(flags) <= set(known), flags
     return NS(name=name, pass_cryptomatte_depth=depth, lightgroups=[NS(name=g) for g in groups], moonray_aovs=aovs,
-              material_override=override,
+              material_override=override, moonray_filters=filters, moonray_use_filters=True, moonray_crypto_data=data,
+              id_data=NS(camera=NS(data=NS(type=camera))),
               **{f: f in flags for f in known})
 
 
 def settings(layer, objects=(), ids=(), others=(), instanced=()):
     """What a fresh engine sends for the layer's passes, without what is always sent; the metadata."""
-    scene = NS(view_layers=[layer, *others])
+    scene = NS(camera=None, view_layers=[layer, *others])
     instances = [NS(is_instance=True, instance_object=ob, object=NS(data=None)) for ob in instanced]
     depsgraph = NS(view_layer=layer, view_layer_eval=layer, objects=objects, ids=ids, scene=scene,
                    object_instances=instances)
@@ -57,6 +71,10 @@ assert passes.enabled_passes(layer) == [
     ('Prim', 'primvars:Cd', 3, 'RGB', 'COLOR'), ('Normals', 'N', 3, 'RGB', 'COLOR'),
     ('Motion', 'motionvec', 2, 'XY', 'VECTOR'), ('Deep', 'Z', 1, 'X', 'VALUE')]
 
+# Light visibility has one channel
+assert passes.enabled_passes(view_layer(aovs=[aov('Shadow', 'visibility', 'C<RD>L')])) == [
+    ('Shadow', 'visibility:C<RD>L', 1, 'X', 'VALUE')]
+
 # What primvar AOVs read from the geometry, for objects.py
 assert passes.attributes_read(layer) == {('Cd', 'color')} and passes.attributes_read(view_layer()) == set()
 assert passes.attributes_read(view_layer(aovs=[aov('Empty', 'primvars', '')])) == set()
@@ -71,6 +89,61 @@ pick_a, pick_b = sent_a['aovToken:Pick'], sent_b['aovToken:Pick']
 assert pick_a != pick_b and sent_a[f'moonray:aov:{pick_a}'] == 'shader:albedo'
 assert sent_b[f'moonray:aov:{pick_b}'] == 'shader:roughness'
 assert settings(a)[0]['aovToken:Pick'] == pick_a
+
+
+
+# Display filters
+def filters(*fs, **kw):
+    return [(spec, problem) for _, spec, problem in passes.filters(view_layer(filters=fs, **kw))]
+
+
+specs = filters(*(display_filter(cls.removesuffix('DisplayFilter')) for cls in display_filters.FILTERS))
+problems = {cls: p for cls, (_, p) in zip(display_filters.FILTERS, specs) if p}
+incomplete = ('Blend', 'Image', 'Op', 'Over', 'Shadow', 'TangentSpace')
+assert problems.keys() == {f'{n}DisplayFilter' for n in incomplete}, problems
+sent = settings(view_layer(filters=[display_filter('Clamp', 'Soft', input='Depth', max=(2, 2, 2))]))[0]
+alias = sent['aovToken:Soft']
+prefix, _, text = sent[f'moonray:aov:{alias}'].partition(':')
+assert alias.isidentifier() and prefix == 'displayFilter' and json.loads(text) == {
+    'class': 'ClampDisplayFilter', 'inputs': {'input': 'cameraDepth'},
+    'params': {'min': [0, 0, 0], 'max': [2, 2, 2], 'invert_mask': False, 'mix': 1.0}}
+# Inputs: custom AOVs, light groups, the filters above, not those below; the pass needn't be enabled
+grey = display_filter('ColorCorrect', 'Grey', saturation=0.0)
+blend = display_filter('Blend', 'Mix', input1='Grey', input2='Combined_key', mask='Dir')
+dirs = dict(groups=['key'], aovs=[aov('Dir', 'state', 'N')])
+(first, _), (second, _) = filters(grey, blend, **dirs)
+assert second['inputs'] == {'input1': first, 'input2': "lpe:C.*[<L.'key'><O.'key'>]", 'mask': 'N'}
+assert filters(blend, grey, **dirs)[0][0] is None
+assert passes.enabled_passes(view_layer(filters=[blend, grey], **dirs))[-1][0] == 'Grey'  # only what can run
+off = view_layer(filters=[grey])
+off.moonray_use_filters = False
+assert passes.enabled_passes(off) == []
+engines = view_layer(filters=[grey])
+scene, engines.id_data = engines.id_data, None  # as in update_render_passes()
+assert [p[0] for p in passes.enabled_passes(engines, scene)] == ['Grey']
+# What MoonRay would crash on
+for bad in (display_filter('Dof', input='Depth'), display_filter('Dof', depth='Normal'),
+            display_filter('Clamp', 'Depth'),
+            display_filter('Clamp', input='Clamp'), display_filter('Op', operation='add'),
+            display_filter('Convolution', kernel_type='custom'),
+            display_filter('Convolution', kernel_type='custom', custom_kernel='1 1 1 1'),
+            display_filter('Ramp', positions='0 1'), display_filter('Ramp', positions='0 a b 1'),
+            display_filter('Ramp', ramp_type='input_ramp', input='')):
+    (spec, problem), = filters(bad)
+    assert spec is None and problem, bad
+assert filters(display_filter('Dof'), camera='PANO')[0][1] and not filters(display_filter('Dof'))[0][1]
+assert filters(display_filter('Dof', use_camera_attributes=False), camera='PANO')[0][0]['params']['aperture'] == 8
+assert filters(display_filter('Op', operation='abs'))[0][0]['inputs'] == {'input1': 'beauty'}
+kernel = filters(display_filter('Convolution', kernel_type='custom', custom_kernel='0 1 0 1 -4 1 0 1 0'))[0][0]
+assert kernel['params']['custom_kernel'] == {'t': 'float[]', 'v': [0, 1, 0, 1, -4, 1, 0, 1, 0]}
+
+# Data kept with Cryptomatte ids: a pass per level, none of which the compositor could take for ids
+layer = view_layer('use_pass_cryptomatte_object', depth=3, data={'NORMAL', 'UV'})
+assert passes.enabled_passes(layer)[2:] == [
+    *((f'CryptoNormal0{i}', f'cryptomatte:normals:{i}', 3, 'XYZ', 'VECTOR') for i in range(3)),
+    *((f'CryptoUV0{i}', f'cryptomatte:uv:{i}', 2, 'UV', 'VECTOR') for i in range(3))]
+assert passes.enabled_passes(view_layer(data={'NORMAL'})) == []
+assert not any(f'Crypto{d[1]}'.startswith(kind) for d in passes.CRYPTO_DATA for _, kind in passes.CRYPTO_TYPES)
 
 # Light groups
 assert passes.enabled_passes(view_layer(groups=['key'])) == [

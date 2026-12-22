@@ -479,5 +479,48 @@
     "comment": "If use_rotation_motion_blur is false this will use slerp to interpolate the node_xform for motion blur"
    }
   ]
+ },
+ {
+  "group": "Deep Images",
+  "attrs": [
+   {
+    "name": "deep_format",
+    "type": "Int",
+    "default": 1,
+    "label": "deep format",
+    "comment": "Deep image format:\n\t\topenexr2.0: vanilla OpenEXR deep\n\t\topendcx2.0: DCX abuffer mask encoding",
+    "enum": [
+     [
+      "openexr2.0",
+      0
+     ],
+     [
+      "opendcx2.0",
+      1
+     ]
+    ]
+   },
+   {
+    "name": "deep_curvature_tolerance",
+    "type": "Float",
+    "default": 45.0,
+    "label": "deep curvature tolerance",
+    "comment": "Maximum curvature (in degrees) of the deep surface within a pixel before it is split"
+   },
+   {
+    "name": "deep_z_tolerance",
+    "type": "Float",
+    "default": 2.0,
+    "label": "deep z tolerance",
+    "comment": "Maximum range of the deep surface's Z values within a pixel before it is split"
+   },
+   {
+    "name": "deep_vol_compression_res",
+    "type": "Int",
+    "default": 10,
+    "label": "deep vol compression res",
+    "comment": "Volume opacity compression resolution.  Lower values gives higher compression."
+   }
+  ]
  }
 ]

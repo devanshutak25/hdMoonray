@@ -7,7 +7,7 @@ from pathlib import Path
 
 import bpy
 
-from . import bake, camera, export, host, nodes, objects, panels, passes, settings, world
+from . import bake, camera, export, host, nodes, objects, panels, partial, passes, settings, world
 
 DELEGATE_ID = 'HdMoonrayRendererPlugin'
 
@@ -55,6 +55,7 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
         self._updated = None  # viewport: original IDs whose geometry settings are out of date
         self._motion = None  # an objects.Motion: final renders with motion blur
         self._crypto_meta = {}
+        self._share = None  # metadata of one machine's share of a frame
 
     # Blender calls get_render_settings() from these, after syncing the depsgraph; material networks need it.
     def update(self, data, depsgraph):
@@ -74,7 +75,8 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
         scene = depsgraph.scene_eval
         materials, reads = export.material_overrides(depsgraph)
         parts = [self._scene_overrides(engine_type, scene),
-                 camera.camera_overrides(scene, engine_type, self._context),
+                 # Baking renders through a camera of its own.
+                 {} if bake.active() else camera.camera_overrides(depsgraph, engine_type, self._context, materials),
                  objects.motion_overrides(self._motion),
                  materials,
                  world.world_overrides(depsgraph),
@@ -83,15 +85,59 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
                  bake.bake_overrides(depsgraph)]
         if engine_type != 'VIEWPORT':
             aovs, self._crypto_meta = passes.pass_overrides(depsgraph)
-            parts.append(aovs)
+            parts += [aovs, self._partial_overrides(depsgraph, aovs)]
         return self._host.settings(depsgraph, *parts)
+
+    def _frame(self, scene):
+        # With motion blur the depsgraph is at shutter open, maybe in the frame before.
+        return math.floor(self._motion.frame) if self._motion else scene.frame_current
+
+    def _partial_overrides(self, depsgraph, aovs):
+        """Checkpoints, or one machine's share of the frame. The variables are always sent: "" doesn't reset them."""
+        scene = depsgraph.scene_eval
+        s, final = scene.moonray, not self.is_preview and not bake.active()
+        split = final and s.use_split
+        self._share = f'{s.split_machine}/{s.split_machines}' if split else None
+        variables = {'num_machines': s.split_machines if split else -1,
+                     'machine_id': s.split_machine - 1 if split else -1,
+                     'checkpoint_interval': s.checkpoint_interval, 'checkpoint_time_cap': s.checkpoint_time_cap}
+        render = {}
+        if split:
+            if s.split_machine > s.split_machines:
+                self.report({'ERROR'}, f"Machine {self._share} doesn't exist: its image can't be merged")
+            variables.update(partial.share_sampling(s.split_machines, s.pixel_samples, s.min_adaptive_samples,
+                                                    s.max_adaptive_samples, s.target_adaptive_error))
+            render['denoise'] = None  # the merged image is the one to denoise
+            aovs = {'aov': {partial.SAMPLES_PASS: 'weight'}}
+        elif final and s.use_checkpoint:
+            render = self._checkpoint(depsgraph, scene, aovs['aov'].values())
+        return {'variable': variables, 'render': render, 'aov': aovs['aov']}
+
+    def _checkpoint(self, depsgraph, scene, aovs):
+        s, r = scene.moonray, scene.render
+        layer = depsgraph.view_layer_eval.name if sum(v.use for v in scene.view_layers) > 1 else None
+        path = _frame_path(partial.checkpoint_path(s.checkpoint_path, layer), self._frame(scene))
+        size = [n * r.resolution_percentage // 100 for n in (r.resolution_x, r.resolution_y)]
+        if r.use_border:
+            size = [int(size[0] * (r.border_max_x - r.border_min_x)), int(size[1] * (r.border_max_y - r.border_min_y))]
+        guides = ('denoise_albedo', 'denoise_normal') if s.denoise else ()  # RndrRenderer::setDenoise
+        try:
+            resume, problem = partial.start_checkpoint(path, s.use_resume, size, s.sampling_mode == 'adaptive',
+                                                       (*aovs, *guides))
+        except OSError as e:
+            self.report({'ERROR'}, f"Rendering without checkpoints: {e}")
+            return {}
+        if problem:
+            self.report({'WARNING'}, f"Rendering from the start, can't go on from {path}: {problem}. "
+                                     "It is kept with the ending .bak")
+        # A resumed render has no deep data of the samples before.
+        return {'checkpointFile': path, 'resumeRender': resume, 'deepOutput': None}
 
     def _scene_overrides(self, engine_type, scene):
         s, viewport = scene.moonray, engine_type == 'VIEWPORT'
         final = not viewport and not self.is_preview
         files = final and not bake.active()
-        # With motion blur the depsgraph is at shutter open, maybe in the frame before.
-        frame = math.floor(self._motion.frame) if self._motion else scene.frame_current
+        frame = self._frame(scene)
         variables = {name: getattr(s, name) for name in settings.SCENE_VARIABLES}
         if self.is_preview:  # cheap, whatever the scene asks for: ~1 s for a 128 px preview
             variables.update(sampling_mode='uniform', pixel_samples=8)
@@ -118,14 +164,18 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
         finally:
             if self._motion:  # the depsgraph is at shutter open
                 objects.frame_set(self, self._motion.frame)
-        if self._crypto_meta:  # the compositor's Cryptomatte node finds layers and names through these
+        # The compositor's Cryptomatte node finds layers and names through these.
+        stamp = {**self._crypto_meta, **({partial.SHARE: self._share} if self._share else {})}
+        if stamp:
             result = self.get_result()
-            for key, value in self._crypto_meta.items():
+            for key, value in stamp.items():
                 result.stamp_data_add_field(key, value)
 
     def update_render_passes(self, scene, render_layer):
-        for name, _, channels, chan_id, kind in passes.enabled_passes(render_layer):
+        for name, _, channels, chan_id, kind in passes.enabled_passes(render_layer, scene):
             self.register_pass(scene, render_layer, name, channels, chan_id, kind)
+        if scene.moonray.use_split and not (self.is_preview or bake.active()):
+            self.register_pass(scene, render_layer, partial.SAMPLES_PASS, 1, 'X', 'VALUE')
 
 
 # Built-in panels: everything engine-agnostic ('BLENDER_RENDER'), minus what Hydra ignores or our own panels replace,
@@ -150,13 +200,14 @@ _classes = (MoonRayHydraRenderEngine, *panels.CLASSES)
 
 def register():
     _setup_runtime()
+    camera.register()
     objects.register()  # before the panels: they show its properties
     for c in _classes:
         bpy.utils.register_class(c)
     settings.register()
     nodes.register()
-    bpy.types.ViewLayer.moonray_aovs = bpy.props.CollectionProperty(type=panels.MoonRayAOV)
-    bpy.types.ViewLayer.moonray_aov_index = bpy.props.IntProperty()
+    for name, prop in panels.VIEW_LAYER.items():
+        setattr(bpy.types.ViewLayer, name, prop)
     for p in _builtin_panels():
         p.COMPAT_ENGINES.add(MoonRayHydraRenderEngine.bl_idname)
 
@@ -164,10 +215,11 @@ def register():
 def unregister():
     for p in _builtin_panels():
         p.COMPAT_ENGINES.discard(MoonRayHydraRenderEngine.bl_idname)
-    del bpy.types.ViewLayer.moonray_aovs
-    del bpy.types.ViewLayer.moonray_aov_index
+    for name in panels.VIEW_LAYER:
+        delattr(bpy.types.ViewLayer, name)
     nodes.unregister()
     settings.unregister()
     for c in reversed(_classes):
         bpy.utils.unregister_class(c)
     objects.unregister()
+    camera.unregister()

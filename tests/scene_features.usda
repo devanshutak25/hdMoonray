@@ -1,0 +1,276 @@
+#usda 1.0
+(
+    upAxis = "Y"
+    metersPerUnit = 1
+    startTimeCode = 1
+    endTimeCode = 2
+    timeCodesPerSecond = 24
+    renderSettingsPrimPath = "/Render/settings"
+)
+
+# What a host other than Blender uses of hdMoonray: every UsdLux light type, light linking, transparency, instancers
+# (still, moving, nested), moving and deforming meshes, curves, points and AOVs of each kind. tests/husk_compare.py.
+
+def Camera "cam"
+{
+    double3 xformOp:translate = (0, 1, 9)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+    float focalLength = 35
+    float horizontalAperture = 36
+    float verticalAperture = 24
+    double shutter:open = 0
+    double shutter:close = 0.5
+}
+
+def Scope "lights"
+{
+    def DomeLight "dome"
+    {
+        float inputs:intensity = 0.3
+        color3f inputs:color = (0.6, 0.7, 1.0)
+    }
+    def DistantLight "sun"
+    {
+        float3 xformOp:rotateXYZ = (-45, 30, 0)
+        uniform token[] xformOpOrder = ["xformOp:rotateXYZ"]
+        float inputs:intensity = 1
+    }
+    def RectLight "rect"
+    {
+        double3 xformOp:translate = (-3, 3, 2)
+        float3 xformOp:rotateXYZ = (-60, -30, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+        float inputs:intensity = 8
+        color3f inputs:color = (1, 0.6, 0.3)
+    }
+    def SphereLight "sphere" (prepend apiSchemas = ["CollectionAPI:lightLink", "CollectionAPI:shadowLink"])
+    {
+        double3 xformOp:translate = (3, 2, 2)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        float inputs:radius = 0.2
+        float inputs:intensity = 40
+        color3f inputs:color = (0.2, 1, 0.3)
+        uniform bool collection:lightLink:includeRoot = 1
+        rel collection:lightLink:excludes = </ball>
+        uniform bool collection:shadowLink:includeRoot = 1
+        rel collection:shadowLink:excludes = </glassy>
+    }
+    def DiskLight "disk"
+    {
+        double3 xformOp:translate = (0, 4, 0)
+        float3 xformOp:rotateXYZ = (-90, 0, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ"]
+        float inputs:radius = 0.6
+        float inputs:intensity = 4
+    }
+    def CylinderLight "cylinder"
+    {
+        double3 xformOp:translate = (0, 0.2, 3)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        float inputs:length = 2
+        float inputs:radius = 0.05
+        float inputs:intensity = 6
+    }
+}
+
+def Mesh "ground"
+{
+    int[] faceVertexCounts = [4]
+    int[] faceVertexIndices = [0, 1, 2, 3]
+    point3f[] points = [(-10, -1, 10), (10, -1, 10), (10, -1, -10), (-10, -1, -10)]
+    color3f[] primvars:displayColor = [(0.5, 0.5, 0.5)]
+}
+
+def Sphere "ball" (prepend apiSchemas = ["MaterialBindingAPI"])
+{
+    double radius = 0.8
+    double3 xformOp:translate.timeSamples = { 1: (-1.5, 0, 0), 2: (-0.9, 0.3, 0) }
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+    rel material:binding = </mats/red>
+}
+
+def Mesh "glassy" (prepend apiSchemas = ["MaterialBindingAPI"])
+{
+    double3 xformOp:translate = (1.8, 0.5, 1.5)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+    int[] faceVertexCounts = [4]
+    int[] faceVertexIndices = [0, 1, 2, 3]
+    point3f[] points = [(-0.8, -1, 0), (0.8, -1, 0), (0.8, 1, 0), (-0.8, 1, 0)]
+    rel material:binding = </mats/half>
+}
+
+def Mesh "bend"
+{
+    double3 xformOp:translate = (0.6, 0, 0)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+    int[] faceVertexCounts = [4]
+    int[] faceVertexIndices = [0, 1, 2, 3]
+    point3f[] points.timeSamples = {
+        1: [(-0.4, -1, 0), (0.4, -1, 0), (0.4, 1, 0), (-0.4, 1, 0)],
+        2: [(-0.4, -1, 0), (0.4, -1, 0), (1.2, 1, 0), (0.4, 1, 0)] }
+    color3f[] primvars:displayColor = [(0.2, 0.4, 0.9)]
+}
+
+def BasisCurves "strands"
+{
+    uniform token type = "cubic"
+    uniform token basis = "bspline"
+    int[] curveVertexCounts = [4, 4, 4]
+    point3f[] points = [(2.8, -1.5, 0), (2.8, -0.5, 0), (3, 0.5, 0), (3.4, 1.5, 0), (3.1, -1.5, 0), (3.1, -0.5, 0),
+        (3.3, 0.5, 0), (3.7, 1.5, 0), (3.4, -1.5, 0), (3.4, -0.5, 0), (3.6, 0.5, 0), (4, 1.5, 0)]
+    float[] widths = [0.1] (interpolation = "constant")
+    color3f[] primvars:displayColor = [(0.9, 0.7, 0.2)]
+}
+
+def Points "dots"
+{
+    point3f[] points = [(-3.4, -0.6, 1), (-3, -0.4, 1), (-2.6, -0.6, 1)]
+    float[] widths = [0.3, 0.3, 0.3]
+    color3f[] primvars:displayColor = [(0.9, 0.2, 0.8)]
+}
+
+def PointInstancer "still"
+{
+    rel prototypes = </still/cube>
+    int[] protoIndices = [0, 0, 0]
+    point3f[] positions = [(-3.5, 1, -1), (-2.8, 1.3, -1), (-2.1, 1, -1)]
+    quath[] orientations = [(1, 0, 0, 0), (0.92, 0, 0.38, 0), (0.7, 0.7, 0, 0)]
+    def Cube "cube"
+    {
+        double size = 0.4
+        color3f[] primvars:displayColor = [(0.3, 0.9, 0.9)]
+    }
+}
+
+def PointInstancer "moving"
+{
+    rel prototypes = </moving/cube>
+    int[] protoIndices = [0, 0]
+    point3f[] positions = [(1, 2.4, -1), (2.2, 2.4, -1)]
+    vector3f[] velocities = [(12, 0, 0), (0, 12, 0)]
+    def Cube "cube"
+    {
+        double size = 0.4
+        color3f[] primvars:displayColor = [(0.9, 0.9, 0.3)]
+    }
+}
+
+def PointInstancer "nested"
+{
+    rel prototypes = </nested/inner>
+    int[] protoIndices = [0, 0]
+    point3f[] positions = [(-1, 2.4, -1), (-0.2, 2.8, -1)]
+    def PointInstancer "inner"
+    {
+        rel prototypes = </nested/inner/cube>
+        int[] protoIndices = [0, 0]
+        point3f[] positions = [(0, 0, 0), (0.3, 0.3, 0)]
+        def Cube "cube"
+        {
+            double size = 0.2
+            color3f[] primvars:displayColor = [(0.9, 0.4, 0.1)]
+        }
+    }
+}
+
+def Scope "mats"
+{
+    def Material "red"
+    {
+        token outputs:surface.connect = </mats/red/preview.outputs:surface>
+        def Shader "preview"
+        {
+            uniform token info:id = "UsdPreviewSurface"
+            color3f inputs:diffuseColor = (0.8, 0.2, 0.1)
+            float inputs:roughness = 0.3
+            token outputs:surface
+        }
+    }
+    def Material "half"
+    {
+        token outputs:surface.connect = </mats/half/preview.outputs:surface>
+        def Shader "preview"
+        {
+            uniform token info:id = "UsdPreviewSurface"
+            color3f inputs:diffuseColor = (0.3, 0.8, 0.4)
+            float inputs:opacity = 0.4
+            token outputs:surface
+        }
+    }
+}
+
+def Scope "Render"
+{
+    def RenderSettings "settings"
+    {
+        rel camera = </cam>
+        rel products = </Render/product>
+        uniform int2 resolution = (480, 320)
+    }
+    def RenderProduct "product"
+    {
+        rel camera = </cam>
+        rel orderedVars = [</Render/color>, </Render/depth>, </Render/N>, </Render/primId>, </Render/instanceId>,
+            </Render/direct>, </Render/albedo>, </Render/Cd>]
+        token productName = "features.exr"
+        uniform int2 resolution = (480, 320)
+    }
+    def RenderVar "color"
+    {
+        uniform token dataType = "color4f"
+        uniform string sourceName = "color"
+        token driver:parameters:aov:format = "color4f"
+        string driver:parameters:aov:name = "color"
+    }
+    def RenderVar "depth"
+    {
+        uniform token dataType = "float"
+        uniform string sourceName = "depth"
+        token driver:parameters:aov:format = "float"
+        string driver:parameters:aov:name = "depth"
+    }
+    def RenderVar "N"
+    {
+        uniform token dataType = "normal3f"
+        uniform string sourceName = "normal"
+        token driver:parameters:aov:format = "color3f"
+        string driver:parameters:aov:name = "N"
+    }
+    def RenderVar "primId"
+    {
+        uniform token dataType = "int"
+        uniform string sourceName = "primId"
+        token driver:parameters:aov:format = "int"
+        string driver:parameters:aov:name = "primId"
+    }
+    def RenderVar "instanceId"
+    {
+        uniform token dataType = "int"
+        uniform string sourceName = "instanceId"
+        token driver:parameters:aov:format = "int"
+        string driver:parameters:aov:name = "instanceId"
+    }
+    def RenderVar "direct"
+    {
+        uniform token dataType = "color3f"
+        uniform string sourceName = "C<RD>L"
+        uniform token sourceType = "lpe"
+        token driver:parameters:aov:format = "color3f"
+        string driver:parameters:aov:name = "lpe:C<RD>L"
+    }
+    def RenderVar "albedo"
+    {
+        uniform token dataType = "color3f"
+        uniform string sourceName = "shader:albedo"
+        token driver:parameters:aov:format = "color3f"
+        string driver:parameters:aov:name = "shader:albedo"
+    }
+    def RenderVar "Cd"
+    {
+        uniform token dataType = "color3f"
+        uniform string sourceName = "displayColor"
+        uniform token sourceType = "primvar"
+        token driver:parameters:aov:format = "color3f"
+        string driver:parameters:aov:name = "primvars:displayColor"
+    }
+}

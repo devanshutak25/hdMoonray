@@ -123,7 +123,14 @@ How the extension gets around Blender's Hydra export (all render settings, from 
 - **World** (`world.py`): `moonray:light:/scene/World` JSON overrides the dome's attributes (`Light.cc`). A constant
   colour or an equirect HDRI (optionally rotation-only Mapping, which Blender's export already bakes into the dome)
   stays an EnvLight; anything else becomes a MeshLight dome (inward sphere, radius 1e4) whose `map_shader` is the
-  translated world graph. Worlds are not baked to images.
+  translated world graph. Worlds are not baked to images, except a Sky Texture other than Preetham: `sky.py` computes it
+  (single scattering, 1024x512 EXR in the image cache). `tests/blender_cycles_parity.py` compares it with Cycles.
+- **World volume**: `moonray:world:volume` JSON is a BaseVolume network with constant values;
+  `RenderDelegate::syncWorldVolume` puts it on a cube of half size 1e6 around the scene.
+- **Light portals**: `moonray.portal` on an area light sends `"portal": true`, and `Light.cc`
+  makes a PortalLight that `Light::linkPortals` points at the world's EnvLight. MoonRay then turns the EnvLight itself
+  off, so the world is only seen and only lights through portals; Cycles' own portal switch is ignored for that reason.
+  Needs the `Scene.cc` patch in core (a portal without its light crashed). No effect with a procedural world.
 - **Camera** (`camera.py`): `moonray:camera:<attr>` and `moonray:camera:class` settings (`Camera.cc`); their
   defaults are in `host.py`.
 - A volume-only material (Surface unlinked) sends an empty `surface` terminal, which removes Blender's default surface
@@ -161,7 +168,28 @@ How the extension gets around Blender's Hydra export (all render settings, from 
   cached by a hash of their contents, so a changed link drops the cache and relinks every geometry.
 - **Motion blur** (final renders): the engine moves the depsgraph to shutter close (`RenderEngine.frame_set`), records
   transforms and points, then renders at shutter open. Shading is therefore evaluated at shutter open, not mid-frame.
+  Instances (along straight lines, also when they turn) and particle hair: instances are matched by emitter, source and persistent ID and
+  go to `xform_list_1`, an attribute our core patch adds to RdlInstancerGeometry: **build core and delegate together**.
 - **Denoising**: `moonray:denoise` in `RndrRenderer.cc` (`mcrt_denoise`, OIDN or OptiX), with albedo and normal guides.
+
+- **Motion in Houdini and Maya**: scene delegates made of scene indices (husk's) only give motion samples for an interval
+  they are asked for. `Camera::Sync` passes the shutter to `RenderDelegate::addShutter`, and prims sample through
+  `sampleTransform` / `samplePrimvar`. Before that no husk render had motion blur unless its camera moved.
+
+Features on top of MoonRay's own renderer:
+
+- **Velocity and curved blur** (`objects._path`): both become point samples plus `velocity_list_0/1` (MoonRay's Hermite
+  mode), scaled for the scene variable `fps` = 24, which nobody sets. Setting it breaks curved paths.
+- **Checkpoints** (`partial.py`, `RndrRenderer::setCheckpoint`): core's render driver writes and reads them. Background and
+  two-stage writing stay off (a use after free on cancel, an unlink Windows refuses). A changed scene can't be detected.
+- **Split frames** (`partial.merge`): a share is a whole image with fewer samples; the merge is a mean weighted by the
+  `Samples` pass. It is wrong for non-mean AOVs, display filters and the data kept per Cryptomatte id.
+- **Display filters** (`display_filters.py`, `RenderBuffer::filterOutput`): the filter's JSON is the AOV name.
+  `resolve()` rejects settings that make MoonRay read out of bounds.
+- **Camera medium** (`Camera::updateMedium`): forces scalar mode, the only integrator that has it.
+- **Ignore Shadows From** (`objects.shadow_exclusions`): receiver labels on geometry; needs the `accumulateRayPresence`
+  patch in core, or it does nothing with transparent shadows on.
+- Stubs in MoonRay, so not offered: bokeh weighting (`ProjectiveCamera.cc` drops the weight), ND_ambientocclusion.
 
 ### Settings and nodes
 
@@ -202,13 +230,29 @@ How the extension gets around Blender's Hydra export (all render settings, from 
   - Limits: unused inputs grey out (not hidden); long labels on colour/menu rows still truncate (sidebar shows them);
     Tab into the generated tree is possible and edits are lost; old nodes in linked libraries aren't migrated.
 
+## Upstream
+
+Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonray 14).
+
+- Don't merge hdMoonray: upstream rewrote it for Hydra 2.0. 28 files conflict, and its result has file names that differ
+  only in case, which Windows can't check out. moonray has 7 conflicts, all in CMake files.
+- Worth picking into moonray, all apply cleanly: `beedb8f` (light filter NaN, the reason for our minimum gobo blur),
+  `9a1f389` then `3803eb6` (endless volume march), `18e99b8` (abort with extra TBB threads), `118b0e1` (emissive VDB
+  overflow), `4c7a5bd` (visible lights in vectorized and XPU mode). They change hair and fabric looks: `da0e1ad`,
+  `c959418`, `999bfca`.
+- Bugs we fixed that upstream still has (worth reporting): display filters skip the last tile and index buffers by thread
+  slot; `isVisibilityAov` gets the wrong index; a portal without its light crashes; presence shadows ignore shadow
+  receivers, and instanced casters their exclusions; light statistics are written past the end when lights are added; a
+  Cryptomatte race counts samples twice; an adaptive resume makes later frames in the process skip samples; volume state
+  of a frame with the camera inside a volume crashes the next one without volumes.
+
 ## Known limitations
 
 - Translator approximations left (warned on the console): Add Shader of two non-emissive shaders is a 50/50 mix;
-  Sky Texture other than Preetham is a gradient; Gabor is Perlin; Voronoi points differ from Cycles, 2D/4D are 3D,
+  Multiple Scattering and Hosek / Wilkie skies use single scattering; Gabor is Perlin; Voronoi points differ from Cycles, 2D/4D are 3D,
   Detail is ignored, Smooth F1 Color/Position use the nearest cell; Light Path outputs are constants except
-  ray-type -> Mix Shader -> Output (RaySwitchMaterial); Bevel, Pointiness, Shader to RGB, Holdout, Thin Film
-  unsupported; Color Ramp HSV/HSL interpolation runs in RGB; equidistant fisheye on non-square images is circular;
+  ray-type -> Mix Shader -> Output (RaySwitchMaterial); Bevel, Ambient Occlusion, Shader to RGB, Holdout, Thin Film
+  unsupported; equidistant fisheye on non-square images is circular;
   mirror ball, lens polynomial, central cylindrical render perspective; tangent normal maps assume non-mirrored
   UVs; Vector Displacement in World space is sent as object space (needs a world->object transform). Subsurface
   looks more saturated than Cycles' random walk; a Diffuse+Glossy mix is darker; Cycles' bump shadowing term is
@@ -222,13 +266,15 @@ How the extension gets around Blender's Hydra export (all render settings, from 
   (`Cryptomatte.h` isn't installed; `shortcut:` comment).
 - Emissive light group labels follow the material.
 - An unlinked light added to existing light sets leaves their hash keys stale (duplicate sets only).
-- No motion blur for instances, particle hair, volumes or the viewport; no shadow catcher or holdout (MoonRay has
+- No motion blur for volumes or the viewport; no shadow catcher or holdout (MoonRay has
   neither); see `dcc/blender/README.md`.
 - Arras distributed rendering and the Qt apps are not ported. Unit tests are off.
 - Houdini: the dome light is not visible to the camera.
 
 ## Windows-specific behavior and risks
 
+- **`long` has 32 bits.** Casts of `size_t` or `time_t` storage to `long` broke reading every `.rdlb` file
+  (`ValueContainerDeq.h`) and crashed checkpoint metadata (`TimeUtil.h`). Look for this first in code from upstream.
 - DLL name clashes inside DCC processes. A loaded DLL with the same name wins process-wide. OIIO, OCIO, OpenVDB and
   Embree are built as `*_omr` DLLs through overlay ports (`ports/`) rather than per-port triplet settings, because
   any triplet change rebuilds every port. oneTBB is pinned to 2021.11 so our code runs on every DCC's `tbb12.dll`;

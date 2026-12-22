@@ -12,8 +12,9 @@ render engine in Blender 5.3 and a Hydra render delegate in Houdini 22 (Solaris 
 | MoonRay core with MSVC 2022 | Builds, renders upstream's `testdata` scenes |
 | XPU mode (CUDA / OptiX) | Works, falls back to the CPU without a GPU |
 | Blender 5.3 | Final, viewport and preview renders, Blender and MoonRay shader nodes, passes, motion blur, denoising, baking. Full list: [dcc/blender/README.md](dcc/blender/README.md) |
-| Houdini 22.0.429 | Renders from the USD Render ROP and husk. **The interactive viewport has not been tested** |
-| Maya, Nuke | Not started |
+| Houdini 22.0.429, 22.0.508 | Renders from the USD Render ROP and husk, with motion blur of objects and deforming meshes (not of instancers' velocities). **The interactive viewport has not been tested** |
+| Maya 2026 | Final frames only, first stage: a small test scene renders. See [dcc/maya/README.md](dcc/maya/README.md) |
+| Nuke | Not started |
 
 ## How it fits together
 

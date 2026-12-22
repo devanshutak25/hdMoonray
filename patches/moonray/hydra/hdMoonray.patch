@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sun, 6 Jul 2025 11:02:08 -0600
-Subject: [PATCH 01/19] MSVC compile definitions
+Subject: [PATCH 01/20] MSVC compile definitions
 
 (cherry picked from commit 8996b57536084e14caf9bc50f0c4d250386f5078)
 ---
@@ -30,7 +30,7 @@ index 085b22bd030e2f5387c98766675328ede6a1ebd1..7556e5946da6eb7b1e5a7509567acccd
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sun, 6 Jul 2025 11:09:06 -0600
-Subject: [PATCH 02/19] Platform header for windows
+Subject: [PATCH 02/20] Platform header for windows
 
 (cherry picked from commit 2cd048dc210574a638790f5a1220e9613a82e531)
 ---
@@ -209,7 +209,7 @@ index 97c6df143e3ef344a93040efe819bc4831bec7df..e16da69497bee7f7d8b1627309925b84
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sun, 6 Jul 2025 11:09:54 -0600
-Subject: [PATCH 03/19] Windows-compatible inline
+Subject: [PATCH 03/20] Windows-compatible inline
 
 (cherry picked from commit 993e5fe189fd1204f9a68851014a7b686a17c156)
 ---
@@ -237,7 +237,7 @@ index 6914976a261da2976636deab994d0bb2a2142364..039700988b1e4dffe8db000a58ef6213
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 03:29:08 +0530
-Subject: [PATCH 04/19] Windows: junction include link and absolute ISPC header
+Subject: [PATCH 04/20] Windows: junction include link and absolute ISPC header
  dir
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -262,7 +262,7 @@ index b5cc674d0bfeb64cb1f0ec678afa6a6f0b3f2e9e..c7a299319872e0e5519e2565af54f5d6
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 04:05:16 +0530
-Subject: [PATCH 05/19] Windows/USD 26.05: in-process delegate as the MoonRay
+Subject: [PATCH 05/20] Windows/USD 26.05: in-process delegate as the MoonRay
  renderer
 
 - Options: HDMOONRAY_BUILD_ARRAS_DELEGATE, HDMOONRAY_BUILD_CMD, HDMOONRAY_FIND_VULKAN
@@ -842,7 +842,7 @@ index 35146a231ab56f5380aa6afed9e7a266fb48496a..8d7e14d4c8c1bd18e705afa72a9cab4a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 05:00:29 +0530
-Subject: [PATCH 06/19] Blender 5.2 host support
+Subject: [PATCH 06/20] Blender 5.2 host support
 
 - RenderBuffer::Map() resolves first: Blender reads AOVs with Map() only and
   never calls Resolve(), so it got empty buffers.
@@ -933,7 +933,7 @@ index bb8b7905ff799a2771480ac8cf588cff3688af80..1c5c23c1adabb3fb51e92a77992dfc37
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 05:59:28 +0530
-Subject: [PATCH 07/19] Convert textures to cached .tx automatically
+Subject: [PATCH 07/20] Convert textures to cached .tx automatically
 
 MoonRay's TextureSampler only reads tiled, MIP-mapped images, so ordinary
 PNG/JPG/EXR textures from a DCC failed with 'Unable to read texture file'.
@@ -1042,7 +1042,7 @@ index 1c5c23c1adabb3fb51e92a77992dfc37571303e4..72a65f55e72779eb4a86caaa2fd97443
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 06:05:19 +0530
-Subject: [PATCH 08/19] AOV name aliases and unique output channels
+Subject: [PATCH 08/20] AOV name aliases and unique output channels
 
 - 'moonray:aov:<alias>' render settings map a plain alias to the real AOV
   (lpe:/shader:/primvars:). Blender builds prim paths from AOV names, and
@@ -1119,7 +1119,7 @@ index 568aa68bf12a1dc69fedd5a61cab05243d7ba32c..669c13b4ccf4bfa4328516cbc4cd3808
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 06:08:20 +0530
-Subject: [PATCH 09/19] Spot lights from Blender: read inputs:shaping:* too
+Subject: [PATCH 09/20] Spot lights from Blender: read inputs:shaping:* too
 
 Blender writes the spot cone under the USD attribute names
 (inputs:shaping:cone:angle/softness), not the Hydra parameter names, so its
@@ -1187,7 +1187,7 @@ index eec4c3aba039b35369083d26ddf58bcbf282a6bd..44bd1fbc16595bb3bd2f48dca64bae20
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 06:16:16 +0530
-Subject: [PATCH 10/19] MaterialX surfaces: map onto MoonRay materials
+Subject: [PATCH 10/20] MaterialX surfaces: map onto MoonRay materials
 
 - Report the 'moonray' and 'mtlx' material render contexts, so hosts send
   MaterialX networks (pattern nodes run on MoonRay's materialx_shaders).
@@ -1476,7 +1476,7 @@ index cc3fc84fa4f9e1f99ca3fc37547289dfacc307f3..5e4b0af1f46537e363ffe06091f6b0d3
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 06:30:00 +0530
-Subject: [PATCH 11/19] MaterialX: BSDF graphs and normal inputs
+Subject: [PATCH 11/20] MaterialX: BSDF graphs and normal inputs
 
 - pbrlib BSDF nodes (diffuse, dielectric, conductor via artistic_ior,
   generalized_schlick, sheen, subsurface, translucent) become
@@ -1766,7 +1766,7 @@ index f5dd40c6aef4d357954ac24650f20aa5f2d081ee..ced82887afaab44602fc6f1b3c680953
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 17:27:31 +0530
-Subject: [PATCH 12/19] Blender 5.3 (USD 26.08), camera and material overrides,
+Subject: [PATCH 12/20] Blender 5.3 (USD 26.08), camera and material overrides,
  opaque background
 
 - USD 26.08: IsSupported takes HdRendererCreateArgsSchema, bool overload removed.
@@ -2109,7 +2109,7 @@ index a89887f8fb5f394a6a5be9366047fcb0a83875b4..a9df165c002e6124c50b63450a77be62
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 18:28:22 +0530
-Subject: [PATCH 13/19] World override (moonray:light:<path>), shared network
+Subject: [PATCH 13/20] World override (moonray:light:<path>), shared network
  builder
 
 - Light: the moonray:light:<dome path> render setting (JSON) overrides the dome's
@@ -2452,7 +2452,7 @@ index 078dc09988c2e36846b22cd7d03e4fd4b723aafe..00b4b256fccd09dc016d16c678c7a0ff
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 19:57:39 +0530
-Subject: [PATCH 14/19] Point lights with zero radius; viewport progress for
+Subject: [PATCH 14/20] Point lights with zero radius; viewport progress for
  Blender
 
 - A zero-radius SphereLight (Blender 5.3's default point light) has a degenerate
@@ -2523,7 +2523,7 @@ index 46a82f74cd3fe72fe0b5a007ec409401fa29dbef..01823e93df5481227bf4ae6b7d2707b4
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 23:16:33 +0530
-Subject: [PATCH 15/19] Material JSON: an empty terminal removes the host's
+Subject: [PATCH 15/20] Material JSON: an empty terminal removes the host's
  network
 
 A volume-only Blender material (Surface unlinked) kept Blender's default
@@ -2567,7 +2567,7 @@ index a768aaae9ee6086afab60ae76a79f7ceeddb96aa..b4fec17ff6ffe6bcb73db4fad00c5719
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 29 Nov 2026 22:20:14 +0530
-Subject: [PATCH 16/19] Cryptomatte, light labels, unlinked lights, lights
+Subject: [PATCH 16/20] Cryptomatte, light labels, unlinked lights, lights
  without geometry
 
 - moonray:cryptomatte:<prim> ids become cryptomatte_id user data; cryptomatte:<n>
@@ -3001,7 +3001,7 @@ index a6bec8fc19940adb25a95942cb9ac7dc0f106fe0..3624f6c9d4a9028a4d1c442ed15a92c0
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 20 Dec 2026 13:15:19 +0530
-Subject: [PATCH 17/19] Host overrides for objects and lights, motion samples,
+Subject: [PATCH 17/20] Host overrides for objects and lights, motion samples,
  denoising, deep EXR
 
 For hosts whose prims can't carry MoonRay attributes (Blender), as JSON
@@ -4161,7 +4161,7 @@ index 3624f6c9d4a9028a4d1c442ed15a92c097796cf2..c5d313276b5352e7863b9cfb066a529c
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 22 Dec 2026 13:07:39 +0530
-Subject: [PATCH 18/19] Host overrides in one module, stale materials and node
+Subject: [PATCH 18/20] Host overrides in one module, stale materials and node
  class changes
 
 HostOverride reads every "moonray:<kind>:<path>" setting: parsing, errors,
@@ -4907,7 +4907,7 @@ index ea5b12e60c0f3f42dff44b67b72e0b9acf11021a..910174dbc7969a08fa87672375376669
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 22 Dec 2026 14:54:52 +0530
-Subject: [PATCH 19/19] Cryptomatte ids as a host override; outputs added after
+Subject: [PATCH 19/20] Cryptomatte ids as a host override; outputs added after
  the first frame
 
 GeometryMixin reads the "moonray:cryptomatte:" ids with its other
@@ -5277,3 +5277,1463 @@ index 37e57672c76bb83c157d3ff324f110625e4307a2..0c4938e657b341d2ba741c354165134b
          Logger::error("Can't rename \"", tmp.u8string(), "\": ", ec.message());
          return path;
      }
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Tue, 22 Dec 2026 20:59:16 +0530
+Subject: [PATCH 20/20] Motion samples over the camera shutter; portals, fog,
+ filters, checkpoints
+
+Scene delegates made of scene indices (husk's) only give motion samples for
+an interval they are asked for: prims now sample over the cameras' shutter.
+Before, nothing blurred unless the camera moved.
+
+New host settings: light portals, a world volume, the medium a camera is in,
+instances and hair at shutter close, display filters and visibility AOVs,
+data per Cryptomatte id, checkpoints and resuming.
+
+A distant light with an angle of 0 gives light. Primvars whose names start
+with "part" are kept. Second samples the host no longer sends are taken back.
+Builds against USD 25.05 (Maya).
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ lib/hydramoonray/Camera.cc                |  49 ++++-
+ lib/hydramoonray/Camera.h                 |   6 +-
+ lib/hydramoonray/GeometryMixin.cc         |  79 +++++++-
+ lib/hydramoonray/GeometryMixin.h          |   8 +
+ lib/hydramoonray/Instancer.cc             |   4 +
+ lib/hydramoonray/Light.cc                 |  69 ++++++-
+ lib/hydramoonray/Light.h                  |   8 +-
+ lib/hydramoonray/LightFilter.cc           |   6 +-
+ lib/hydramoonray/LightFilter.h            |   2 +-
+ lib/hydramoonray/PixelData.h              |   2 +
+ lib/hydramoonray/Primvars.cc              |   9 +-
+ lib/hydramoonray/RenderBuffer.cc          | 231 ++++++++++++++++------
+ lib/hydramoonray/RenderBuffer.h           |   3 +
+ lib/hydramoonray/RenderDelegate.cc        | 132 ++++++++++++-
+ lib/hydramoonray/RenderDelegate.h         |  25 +++
+ lib/hydramoonray/RenderPass.cc            |   7 +
+ plugin/hd_moonray/RendererPlugin.cc       |   4 +-
+ plugin/hd_moonray_debug/RendererPlugin.cc |   4 +-
+ plugin/hd_moonray_debug/RndrRenderer.cc   | 107 +++++++++-
+ plugin/hd_moonray_debug/RndrRenderer.h    |   8 +
+ 20 files changed, 672 insertions(+), 91 deletions(-)
+
+diff --git a/lib/hydramoonray/Camera.cc b/lib/hydramoonray/Camera.cc
+index c9b9d804431f0975723ebe43bb578786b100c818..29f0f20772297729a61526343fb75cf394fdadeb 100644
+--- a/lib/hydramoonray/Camera.cc
++++ b/lib/hydramoonray/Camera.cc
+@@ -11,6 +11,7 @@
+ 
+ #include "Camera.h"
+ #include "GeometryMixin.h"
++#include "Material.h"
+ #include "RenderDelegate.h"
+ #include "ValueConverter.h"
+ #include "HdmLog.h"
+@@ -22,6 +23,7 @@
+ 
+ #include <scene_rdl2/scene/rdl2/Camera.h>
+ #include <scene_rdl2/scene/rdl2/Geometry.h>
++#include <scene_rdl2/scene/rdl2/Material.h>
+ 
+ #include <iostream>
+ 
+@@ -77,6 +79,7 @@ Camera::Sync(pxr::HdSceneDelegate* sceneDelegate,
+ 
+     // must call this first, it updates members like GetViewMatrix():
+     HdCamera::Sync(sceneDelegate, renderParam, dirtyBits);
++    renderDelegate.addShutter(GetShutterOpen(), GetShutterClose()); // cameras are synced before geometry
+ 
+     // determine the type of camera (orthographic or perspective or custom RDL)
+     pxr::TfToken newClass;
+@@ -157,7 +160,7 @@ Camera::updateCamera(pxr::HdSceneDelegate* sceneDelegate, RenderDelegate& render
+     // update the inverse view matrix (in RDL this is node_xform)
+     if (bits & CamDirtyView) {
+         pxr::HdTimeSampleArray<pxr::GfMatrix4d, 4> sampledXforms;
+-        sceneDelegate->SampleTransform(id, &sampledXforms);
++        renderDelegate.sampleTransform(sceneDelegate, id, &sampledXforms);
+         
+         if (sampledXforms.count <= 1) {
+             // if there's only one sample, it should match the cached value
+@@ -312,6 +315,46 @@ Camera::updateCamera(pxr::HdSceneDelegate* sceneDelegate, RenderDelegate& render
+     //      arbitrary clipping planes, not supported by Moonray
+ }
+ 
++// The material and the geometry the host says the camera is inside ("moonray:camera:mediumMaterial", "mediumGeometry":
++// prim paths). Not in updateCamera(): both are synced after the camera, and editing a material may replace its object.
++void
++Camera::updateMedium(RenderDelegate& renderDelegate)
++{
++    const std::string materialPath = hostSetting(renderDelegate, "camera", "mediumMaterial");
++    const std::string geometryPath = hostSetting(renderDelegate, "camera", "mediumGeometry");
++    if (materialPath.empty() && geometryPath.empty() && mMediumMaterial.empty() && mMediumGeometry.empty()) return;
++    mMediumMaterial = materialPath;
++
++    // Getting the object stops the render: only when it changes, or while it isn't there yet and there is an update.
++    const bool changed = geometryPath != mMediumGeometry;
++    if (changed || (!mMediumObject && !geometryPath.empty() && renderDelegate.renderer().isUpdateActive())) {
++        mMediumGeometry = geometryPath;
++        // MoonRay marks the geometry itself, but never takes the mark off again.
++        const auto mark = [&](bool inside) {
++            if (!mMediumObject) return;
++            UpdateGuard guard(renderDelegate, mMediumObject);
++            mMediumObject->set("contains_camera", inside);
++        };
++        mark(false);
++        mMediumObject = geometryPath.empty() ? nullptr : renderDelegate.getSceneObject(geometryPath);
++        if (changed && !mMediumObject && !geometryPath.empty()) Logger::error("Camera medium: no geometry ", geometryPath);
++        mark(true);
++    }
++
++    scene_rdl2::rdl2::SceneObject* material = nullptr;
++    if (!materialPath.empty()) {
++        Material* prim = static_cast<Material*>(mSceneDelegate->GetRenderIndex().GetSprim(
++            pxr::HdPrimTypeTokens->material, pxr::SdfPath(materialPath)));
++        if (prim && prim->isEnabled()) material = prim->getMaterial(renderDelegate, mSceneDelegate, nullptr);
++    }
++    if (mCamera->get(mCamera->sMediumMaterial) == material &&
++        mCamera->get(mCamera->sMediumGeometry) == mMediumObject) return;
++    UpdateGuard guard(renderDelegate, mCamera);
++    mCamera->set("medium_material", material);
++    mCamera->set("medium_geometry", mMediumObject);
++    mParamsChanged = true;
++}
++
+ // Set this camera as the camera to use when rendering
+ //
+ // This code actually maintains a single RDL perspective camera ("primaryCamera"), and sets this camera as
+@@ -347,6 +390,8 @@ Camera::setAsPrimaryCamera(RenderDelegate& renderDelegate, double aspectRatio)
+         }
+     }
+ 
++    updateMedium(renderDelegate);
++
+     scene_rdl2::rdl2::Camera* cameraToUse;
+ 
+ #ifdef DONT_SWITCH_PERSPECTIVE_CAMERA // see HDM-351
+@@ -396,6 +441,8 @@ Camera::setAsPrimaryCamera(RenderDelegate& renderDelegate, double aspectRatio)
+             }
+             primary->set("pixel_aspect_ratio", mCamera->get<float>("pixel_aspect_ratio"));
+             primary->set("pixel_sample_map", mCamera->get<std::string>("pixel_sample_map"));
++            primary->set("medium_material", mCamera->get(mCamera->sMediumMaterial));
++            primary->set("medium_geometry", mCamera->get(mCamera->sMediumGeometry));
+             int stereo = mCamera->get<int>("stereo_view");
+             primary->set("stereo_view", stereo);
+             if (stereo) {
+diff --git a/lib/hydramoonray/Camera.h b/lib/hydramoonray/Camera.h
+index 42d7eafb3e04d7af760939144c5217e9b65d487d..7b7f1e42de68adfe8fe140ed04a38d45d6c64297 100644
+--- a/lib/hydramoonray/Camera.h
++++ b/lib/hydramoonray/Camera.h
+@@ -4,7 +4,7 @@
+ #pragma once
+ 
+ #include <pxr/imaging/hd/camera.h>
+-namespace scene_rdl2 {namespace rdl2 { class Camera; } }
++namespace scene_rdl2 {namespace rdl2 { class Camera; class SceneObject; } }
+ 
+ #include <mutex>
+ 
+@@ -42,6 +42,7 @@ public:
+ private:
+     pxr::HdSceneDelegate* mSceneDelegate = nullptr; // set by Sync, needed by setAsPrimaryCamera
+     void updateCamera(pxr::HdSceneDelegate*, RenderDelegate&, pxr::HdDirtyBits bits);
++    void updateMedium(RenderDelegate&);
+     scene_rdl2::rdl2::Camera* mCamera = nullptr;
+     std::mutex mCreateMutex;
+     float mNear = 1;
+@@ -53,6 +54,9 @@ private:
+     
+     pxr::TfToken mClass; // moonray:class
+     std::string mBakeGeometry; // prim path BakeCamera's mesh was set from
++    // What the camera is inside, from the host: prim paths last applied, and the geometry's object
++    std::string mMediumMaterial, mMediumGeometry;
++    scene_rdl2::rdl2::SceneObject* mMediumObject = nullptr;
+     std::string mHostXform1; // "moonray:camera:xform1" last applied
+     mutable bool mXformChanged = true;
+     mutable bool mProjChanged = true;
+diff --git a/lib/hydramoonray/GeometryMixin.cc b/lib/hydramoonray/GeometryMixin.cc
+index cbe63916ff3a312ab2f04655e021e40b89a70dbe..3cfcd26370b5962f0a4a2b0285c6a6a5326aed34 100644
+--- a/lib/hydramoonray/GeometryMixin.cc
++++ b/lib/hydramoonray/GeometryMixin.cc
+@@ -17,10 +17,13 @@
+ #include <scene_rdl2/scene/rdl2/UserData.h>
+ #include <pxr/base/gf/vec2f.h>
+ #include <algorithm>
++#include <cmath>
+ #include <filesystem>
+ #include <fstream>
+ #include <iostream>
++#include <map>
+ #include <optional>
++#include <string_view>
+ 
+ using namespace pxr;
+ using namespace scene_rdl2::rdl2;
+@@ -150,7 +153,7 @@ GeometryMixin::syncAttributes(HdSceneDelegate* sceneDelegate,
+     // cannot be overridden by a primvar
+     if (HdChangeTracker::IsTransformDirty(*dirtyBits, id)) {
+         HdTimeSampleArray<GfMatrix4d, 4> sampledXforms;
+-        sceneDelegate->SampleTransform(id, &sampledXforms);
++        renderDelegate.sampleTransform(sceneDelegate, id, &sampledXforms);
+         // if there's only one sample, it should match the cached value
+         if (sampledXforms.count <= 1) {
+             mGeometry->set(mGeometry->sNodeXformKey,
+@@ -361,6 +364,8 @@ GeometryMixin::restoreVisibility(HdSceneDelegate* sceneDelegate)
+ //   "primvars":   [{"name": name, "type": color|vec3|vec2|float, "rate": constant|uniform|vertex|face_varying,
+ //                   "file": path or "value": [numbers]}, ...]   (a name may come once per type)
+ //   "xform1":     [16 numbers, row-major]         transform at shutter close (Hydra's is at shutter open)
++//   "instances":  {"file": path}                  pairs of 4x4 floats: an instance at shutter open, and at close
++//   "hair":       {"PS_...": {"open": {"file": path}, "close": {"file": path}}}   points, by the end of the prim's name
+ //   "categories": [names]                         light and shadow links this object belongs to
+ // An object's submeshes and hair read the object's setting first, then their own.
+ 
+@@ -498,6 +503,62 @@ GeometryMixin::hostPrimvars(RenderDelegate& renderDelegate, const JsArray& primv
+     }
+ }
+ 
++// The host can't see the points Hydra got. It also sends what it takes for them, to prove that it has the right ones.
++void
++GeometryMixin::hostHair(const JsObject& files)
++{
++    const auto read = [&](const char* key) {
++        return readArray<Vec3fVector>(files.at(key).GetJsObject().at("file").GetString());
++    };
++    const Vec3fVector& points = mGeometry->get<Vec3fVector>("vertex_list_0");
++    const Vec3fVector open = read("open"), close = read("close");
++    bool same = open.size() == points.size() && close.size() == points.size();
++    float size = 0, error = 0;
++    for (size_t i = 0; same && i < points.size(); ++i) {
++        for (int c = 0; c < 3; ++c) {
++            size = std::max(size, std::abs(points[i][c]));
++            error = std::max(error, std::abs(points[i][c] - open[i][c]));
++        }
++    }
++    if (!same || error > 1e-3f * size) {
++        Logger::warn(rprim.GetId(), ": the host's points of this hair are not Hydra's: no deformation blur");
++        return;
++    }
++    mGeometry->set("vertex_list_1", close);
++    mHostHair = true;
++}
++
++std::vector<GfMatrix4d>
++GeometryMixin::hostInstancesAtClose(const std::vector<GfMatrix4d>& open) const
++{
++    const JsValue* file = find(mHostOverride[0].object(), "instances");
++    if (!file) file = find(mHostOverride[1].object(), "instances"); // a prim that is an object by itself: curves
++    if (!file) return {};
++    std::vector<GfMatrix4f> pairs;
++    try {
++        pairs = readArray<std::vector<GfMatrix4f>>(file->GetJsObject().at("file").GetString());
++    } catch (const std::exception& e) {
++        Logger::error(rprim.GetId(), ": ", e.what());
++        return {};
++    }
++    // Looked up by the transform at shutter open, not by order: Hydra may leave instances out, the host those that
++    // don't move. The host's floats are the ones Hydra's doubles were made from, so they compare exactly.
++    const auto key = [](const GfMatrix4f& m) {
++        return std::string_view(reinterpret_cast<const char*>(m.GetArray()), 16 * sizeof(float));
++    };
++    std::multimap<std::string_view, const GfMatrix4f*> moving;
++    for (size_t i = 0; i + 1 < pairs.size(); i += 2) moving.emplace(key(pairs[i]), &pairs[i + 1]);
++    std::vector<GfMatrix4d> out = open;
++    for (GfMatrix4d& m : out) {
++        const GfMatrix4f start(m);
++        const auto it = moving.lower_bound(key(start));
++        if (it == moving.end() || it->first != key(start)) continue;
++        m = GfMatrix4d(*it->second);
++        moving.erase(it); // instances in the same place take one each
++    }
++    return out;
++}
++
+ void
+ GeometryMixin::applyHostOverride(RenderDelegate& renderDelegate, bool force)
+ {
+@@ -516,6 +577,10 @@ GeometryMixin::applyHostOverride(RenderDelegate& renderDelegate, bool force)
+         mUserDataChanged = true;
+     }
+     const SceneClass& sceneClass = mGeometry->getSceneClass();
++    // Hydra only sends again what changed, so second samples that are gone have to be taken back here.
++    if (mHostXform1) mGeometry->set(mGeometry->sNodeXformKey, mGeometry->get(mGeometry->sNodeXformKey), TIMESTEP_END);
++    if (mHostHair) ValueConverter::setDefault(mGeometry, sceneClass.getAttribute("vertex_list_1"));
++    mHostXform1 = mHostHair = false;
+     for (const HostOverride& h : mHostOverride) {
+         const JsObject& o = h.object();
+         if (const JsValue* params = find(o, "params")) {
+@@ -551,11 +616,21 @@ GeometryMixin::applyHostOverride(RenderDelegate& renderDelegate, bool force)
+             if (const JsValue* primvars = find(o, "primvars"); primvars && supportsUserData()) {
+                 hostPrimvars(renderDelegate, primvars->GetJsArray());
+             }
++            if (const JsValue* hair = find(o, "hair")) {
++                const std::string& name = rprim.GetId().GetName();
++                const size_t ps = name.find("PS_");
++                const JsValue* files = ps == std::string::npos ? nullptr :
++                                       find(hair->GetJsObject(), name.substr(ps).c_str());
++                if (files) hostHair(files->GetJsObject());
++            }
+         } catch (const std::exception& e) {
+             Logger::error(rprim.GetId(), ": ", e.what());
+         }
+         Mat4d m;
+-        if (readXform(o, "xform1", m)) mGeometry->set(mGeometry->sNodeXformKey, m, TIMESTEP_END);
++        if (readXform(o, "xform1", m)) {
++            mGeometry->set(mGeometry->sNodeXformKey, m, TIMESTEP_END);
++            mHostXform1 = true;
++        }
+     }
+     if (!force) syncPrimitiveAttributes();
+ }
+diff --git a/lib/hydramoonray/GeometryMixin.h b/lib/hydramoonray/GeometryMixin.h
+index ab7f5980609a21395d5763c435d76fd3176eb63f..faaf99d26e043b0a819819d9f521ee461b3fe0fe 100644
+--- a/lib/hydramoonray/GeometryMixin.h
++++ b/lib/hydramoonray/GeometryMixin.h
+@@ -6,6 +6,7 @@
+ #include "HostOverride.h"
+ 
+ #include <pxr/imaging/hd/rprim.h>
++#include <pxr/base/gf/matrix4d.h>
+ #include <pxr/base/gf/matrix4f.h>
+ 
+ #include <scene_rdl2/scene/rdl2/Layer.h>
+@@ -58,6 +59,9 @@ public:
+     /// Applies the host's "moonray:object:<path>" settings (see GeometryMixin.cc) on top of what Hydra synced.
+     /// Does nothing if they didn't change, unless forced (after a sync).
+     void applyHostOverride(RenderDelegate&, bool force);
++    /// Where the host's settings move the instances of this geometry with these transforms by shutter close; empty if
++    /// they don't say.
++    std::vector<pxr::GfMatrix4d> hostInstancesAtClose(const std::vector<pxr::GfMatrix4d>& open) const;
+     /// Redoes the materials and the light, shadow and light filter links of the last assignment.
+     void relink(RenderDelegate&);
+ 
+@@ -130,6 +134,7 @@ private:
+ 
+     // set a Vec3f attribute from a primvar with possible motion blur
+     void setVec3fPrimvarMb(pxr::HdSceneDelegate* sceneDelegate,
++                           const RenderDelegate& renderDelegate,
+                            const pxr::TfToken& hydraName, const pxr::VtValue& value,
+                            const std::string& rdlName_0, const std::string& rdlName_1);
+ 
+@@ -160,8 +165,11 @@ private:
+     HostOverride mHostOverride[2];
+     pxr::SdfPath hostObject() const;
+     bool readHostOverride(RenderDelegate&);
++    // The host gave a second sample of the transform, and of the points of hair
++    bool mHostXform1 = false, mHostHair = false;
+     pxr::VtArray<pxr::TfToken> withHostCategories(const pxr::VtArray<pxr::TfToken>&) const;
+     void hostPrimvars(RenderDelegate&, const pxr::JsArray&);
++    void hostHair(const pxr::JsObject& files);
+ 
+     // "moonray:cryptomatte:" setting: the mUserData key of the id in use, empty if there is none.
+     pxr::TfToken mHostCryptomatte;
+diff --git a/lib/hydramoonray/Instancer.cc b/lib/hydramoonray/Instancer.cc
+index 188e8b152aa0a1e4d4feb24a5b12108bc3f00a9e..6f26a9174b1fb7e9fd88bba2b98100b8720807ad 100644
+--- a/lib/hydramoonray/Instancer.cc
++++ b/lib/hydramoonray/Instancer.cc
+@@ -279,6 +279,10 @@ Instancer::makeInstanceGeometry(const pxr::SdfPath& prototypeId, scene_rdl2::rdl
+                 for (size_t i = 0; i < count; ++i)
+                     mv[i] = v[indices[i] % v.size()];
+                 instancer->set("xform_list", reinterpret_cast<const std::vector<scene_rdl2::rdl2::Mat4d>&>(mv));
++                // The host's settings name the prototype, not the instancers above it.
++                const std::vector<pxr::GfMatrix4d> close =
++                    level ? std::vector<pxr::GfMatrix4d>() : geometry->hostInstancesAtClose(mv);
++                instancer->set("xform_list_1", reinterpret_cast<const std::vector<scene_rdl2::rdl2::Mat4d>&>(close));
+             }
+ 
+         } else {
+diff --git a/lib/hydramoonray/Light.cc b/lib/hydramoonray/Light.cc
+index 172eea376c9521b428e3364cf31f492e2a931b99..936ab2e73f4815ba5ae54b0b70aba4aac2c734df 100644
+--- a/lib/hydramoonray/Light.cc
++++ b/lib/hydramoonray/Light.cc
+@@ -71,6 +71,7 @@ defaultRdlClassName(const pxr::TfToken& type)
+ //   "lightLink", "shadowLink": name of the category (see "moonray:object:") of the objects this light lights, and of
+ //     those that cast its shadows; without them every object does
+ //   "filters": [{"type": class, "params": {...}, "xform": [16 numbers]}, ...], applied to every object
++//   "portal": true makes it a PortalLight for the world's EnvLight (see linkPortals())
+ // A light instance (/scene/Instancer/O_<source>/NM_<n>) falls back to its parent's setting.
+ 
+ pxr::TfToken
+@@ -190,10 +191,10 @@ Light::fixCylinderLight(scene_rdl2::rdl2::Mat4d& mat) {
+ 
+ void
+ Light::syncXform(const pxr::SdfPath& id,
+-                 pxr::HdSceneDelegate *sceneDelegate)
++                 pxr::HdSceneDelegate *sceneDelegate, const RenderDelegate& renderDelegate)
+ {
+     pxr::HdTimeSampleArray<pxr::GfMatrix4d, 4> sampledXforms;
+-    sceneDelegate->SampleTransform(id, &sampledXforms);
++    renderDelegate.sampleTransform(sceneDelegate, id, &sampledXforms);
+     // if there's only one sample, it should match the cached value
+     if (sampledXforms.count <= 1) {
+         scene_rdl2::rdl2::Mat4d rdl2Xform0 =
+@@ -369,6 +370,15 @@ Light::syncParams(const pxr::SdfPath& id,
+                 if (val.IsHolding<float>()) radius = val.UncheckedGet<float>();
+                 mLight->set(AttributeKey<float>(**it), std::max(radius, 1.0e-3f));
+                 continue;
++            } else if (luxName == pxr::HdLightTokens->normalize && mType == pxr::HdPrimTypeTokens->distantLight) {
++                // With an angle of 0 (Maya's default) UsdLux takes the intensity as the irradiance, normalized or not.
++                // Without a size to give off light MoonRay's would be black.
++                const pxr::VtValue angle = sceneDelegate->GetLightParamValue(id, pxr::HdLightTokens->angle);
++                val = sceneDelegate->GetLightParamValue(id, luxName);
++                mLight->set(AttributeKey<scene_rdl2::rdl2::Bool>(**it),
++                            (val.IsHolding<bool>() && val.UncheckedGet<bool>()) ||
++                            (angle.IsHolding<float>() && angle.UncheckedGet<float>() <= 0.0f));
++                continue;
+             } else if (luxName == pxr::HdLightTokens->color) {
+                 pxr::GfVec3f color(1.0f);
+                 val = sceneDelegate->GetLightParamValue(id, luxName);
+@@ -455,16 +465,20 @@ Light::Sync(pxr::HdSceneDelegate *sceneDelegate,
+     mHostOverride.read(renderDelegate, "light", id, id.GetParentPath());
+     const pxr::JsObject& override = mHostOverride.object();
+     const bool proceduralDome = mType == pxr::HdPrimTypeTokens->domeLight && override.count("map") > 0;
++    const bool portal = override.count("portal") > 0;
++    // A portal lets the world's light through, whatever its own power (Cycles ignores it too).
++    if (portal) intensity = !renderDelegate.getDisableLighting() && sceneDelegate->GetVisible(id) ? 1.0f : 0.0f;
+     // The override's intensity wins: Blender exports a world it can't read (a MoonRay Environment node) at 0.
+     if (auto p = override.find("params"); p != override.end() && p->second.IsObject() &&
+         !renderDelegate.getDisableLighting()) {
+         const pxr::JsObject& params = p->second.GetJsObject();
+         if (auto i = params.find("intensity"); i != params.end()) intensity = float(i->second.GetReal());
+     }
+-    if (mLight && mType == pxr::HdPrimTypeTokens->domeLight &&
+-        (mLight->getSceneClass().getName() == "MeshLight") != proceduralDome) {
++    if (mLight && (portal != mPortal || (mType == pxr::HdPrimTypeTokens->domeLight &&
++        (mLight->getSceneClass().getName() == "MeshLight") != proceduralDome))) {
+         Finalize(renderParam);
+     }
++    mPortal = portal;
+ 
+     bool initialize = false;
+     if (not mLight) {
+@@ -472,7 +486,8 @@ Light::Sync(pxr::HdSceneDelegate *sceneDelegate,
+         if (not (intensity > 0)) return; // don't create invisible lights
+         // currently if the class changes, Finalize() is called, so there is no need to check
+         // for this after the object is created.
+-        const std::string rdlClass = proceduralDome ? std::string("MeshLight") : rdlClassName(id, sceneDelegate);
++        const std::string rdlClass = proceduralDome ? std::string("MeshLight") :
++                                     portal ? std::string("PortalLight") : rdlClassName(id, sceneDelegate);
+         scene_rdl2::rdl2::SceneObject* object = renderDelegate.createSceneObject(rdlClass, id);
+         mLight = object ? object->asA<scene_rdl2::rdl2::Light>() : nullptr;
+         if (not mLight) return; // if there was an error this already printed an error message
+@@ -483,7 +498,7 @@ Light::Sync(pxr::HdSceneDelegate *sceneDelegate,
+     UpdateGuard guard(renderDelegate, mLight);
+ 
+     if ((*dirtyBits) & pxr::HdLight::DirtyTransform) {
+-        syncXform(id, sceneDelegate);
++        syncXform(id, sceneDelegate, renderDelegate);
+     }
+ 
+     if ((*dirtyBits) & pxr::HdLight::DirtyParams) {
+@@ -643,6 +658,48 @@ Light::syncHostOverride(RenderDelegate& renderDelegate)
+     Sync(mSceneDelegate, renderDelegate.GetRenderParam(), &bits);
+ }
+ 
++void
++Light::linkPortals(RenderDelegate& renderDelegate, const std::set<pxr::HdSprim*>& lights)
++{
++    using RdlLight = scene_rdl2::rdl2::Light;
++    // Only an EnvLight: MoonRay's portals can't sample a procedural world's MeshLight, which then lights the scene
++    // without them.
++    RdlLight* env = nullptr;
++    for (pxr::HdSprim* p : lights) {
++        const Light* light = static_cast<Light*>(p);
++        if (light->mOn && light->mType == pxr::HdPrimTypeTokens->domeLight &&
++            light->mLight->getSceneClass().getName() == "EnvLight") env = light->mLight;
++    }
++    for (pxr::HdSprim* p : lights) {
++        RdlLight* portal = static_cast<Light*>(p)->mPortal ? static_cast<Light*>(p)->mLight : nullptr;
++        if (!portal) continue;
++        // This runs for every frame: an update without a change would restart the render.
++        scene_rdl2::rdl2::SceneObject* target = env;
++        if (portal->get<scene_rdl2::rdl2::SceneObject*>("light") != target) {
++            UpdateGuard guard(renderDelegate, portal);
++            portal->set("light", target);
++        }
++        if (!env) continue;
++        // MoonRay takes these from the portal, but it is the world's light: its light group, visibility and shadows.
++        auto copy = [&](auto key) {
++            if (portal->get(key) == env->get(key)) return;
++            UpdateGuard guard(renderDelegate, portal);
++            portal->set(key, env->get(key));
++        };
++        copy(RdlLight::sLabel);
++        copy(RdlLight::sVisibleInCameraKey);
++        copy(RdlLight::sVisibleDiffuseReflection);
++        copy(RdlLight::sVisibleDiffuseTransmission);
++        copy(RdlLight::sVisibleGlossyReflection);
++        copy(RdlLight::sVisibleGlossyTransmission);
++        copy(RdlLight::sVisibleMirrorReflection);
++        copy(RdlLight::sVisibleMirrorTransmission);
++        copy(RdlLight::sMaxShadowDistanceKey);
++        copy(RdlLight::sMinShadowDistanceKey);
++        copy(RdlLight::sPresenceShadowsKey);
++    }
++}
++
+ void
+ Light::Finalize(pxr::HdRenderParam *renderParam)
+ {
+diff --git a/lib/hydramoonray/Light.h b/lib/hydramoonray/Light.h
+index e7342b15b14146489a74f46012fdd660fa423c58..3ec43ad8d5f3a62584888ae091077aaa84e5bbf2 100644
+--- a/lib/hydramoonray/Light.h
++++ b/lib/hydramoonray/Light.h
+@@ -9,6 +9,7 @@
+ 
+ #include <scene_rdl2/scene/rdl2/Types.h>
+ 
++#include <set>
+ #include <string>
+ #include <vector>
+ 
+@@ -44,12 +45,16 @@ public:
+     /// Syncs again if the host's "moonray:light:<path>" setting changed since the last sync.
+     void syncHostOverride(RenderDelegate& renderDelegate);
+ 
++    /// Points the portals among the lights at the world's EnvLight, or at nothing if there is none (they give no light
++    /// then). Call it once all lights are synced: portals and world come, go and change in any order.
++    static void linkPortals(RenderDelegate& renderDelegate, const std::set<pxr::HdSprim*>& lights);
++
+ private:
+     const std::string& rdlClassName(const pxr::SdfPath& id,
+                                     pxr::HdSceneDelegate *sceneDelegate);
+ 
+     void syncXform(const pxr::SdfPath& id,
+-                   pxr::HdSceneDelegate *sceneDelegate);
++                   pxr::HdSceneDelegate *sceneDelegate, const RenderDelegate&);
+     void syncParams(const pxr::SdfPath& id,
+                     pxr::HdSceneDelegate *sceneDelegate,
+                     RenderDelegate& renderDelegate);
+@@ -74,6 +79,7 @@ private:
+ 
+     scene_rdl2::rdl2::Light* mLight = nullptr;
+     bool mOn = false;
++    bool mPortal = false; // mLight is a PortalLight the host asked for
+     void setOn(bool, RenderDelegate& renderDelegate);
+ 
+     // the name of a category holding all geometry lit by this light
+diff --git a/lib/hydramoonray/LightFilter.cc b/lib/hydramoonray/LightFilter.cc
+index 7170d37b9f3d7ababfbd28da6330cfbaad1ad8c1..a4a6f9c04af467ef6a784a7c4f96efd722c27927 100644
+--- a/lib/hydramoonray/LightFilter.cc
++++ b/lib/hydramoonray/LightFilter.cc
+@@ -58,7 +58,7 @@ LightFilter::syncParams(const pxr::SdfPath& id,
+ 
+         const std::string& attrName = (*it)->getName();
+         if (attrName == "node_xform") {
+-            syncXform(id, sceneDelegate);
++            syncXform(id, sceneDelegate, renderDelegate);
+         } else if (attrName == "projector") {
+             syncProjector(id,sceneDelegate, renderDelegate);
+         } else if (attrName == "texture_map") {
+@@ -102,14 +102,14 @@ LightFilter::syncProjector(const pxr::SdfPath& id,
+ 
+ void
+ LightFilter::syncXform(const pxr::SdfPath& id,
+-                       pxr::HdSceneDelegate *sceneDelegate)
++                       pxr::HdSceneDelegate *sceneDelegate, const RenderDelegate& renderDelegate)
+ {
+     // some light filters (e.g. Rod) have a blurrable node_xform attr
+     // (although not actually inherited from Node, so don't use Node's attribute key)
+     // Do not call this function without first verifying that the
+     // light filter has an attribute called "node_xform"
+     pxr::HdTimeSampleArray<pxr::GfMatrix4d, 4> sampledXforms;
+-    sceneDelegate->SampleTransform(id, &sampledXforms);
++    renderDelegate.sampleTransform(sceneDelegate, id, &sampledXforms);
+     // if there's only one sample, it should match the cached value
+     if (sampledXforms.count <= 1) {
+         scene_rdl2::rdl2::Mat4d rdl2Xform0 =
+diff --git a/lib/hydramoonray/LightFilter.h b/lib/hydramoonray/LightFilter.h
+index 80d9e7fb2f1d16ff651a41780beedad1e494b2de..28c6eeeb00e6af4c516801bc90b2cb8a4b928785 100644
+--- a/lib/hydramoonray/LightFilter.h
++++ b/lib/hydramoonray/LightFilter.h
+@@ -46,7 +46,7 @@ private:
+                     pxr::HdSceneDelegate *sceneDelegate,
+                     RenderDelegate& renderDelegate);
+     void syncXform(const pxr::SdfPath& id,
+-                    pxr::HdSceneDelegate *sceneDelegate);
++                    pxr::HdSceneDelegate *sceneDelegate, const RenderDelegate&);
+     void syncTextureMap(const pxr::SdfPath& id,
+                         pxr::HdSceneDelegate *sceneDelegate,
+                         RenderDelegate& renderDelegate);
+diff --git a/lib/hydramoonray/PixelData.h b/lib/hydramoonray/PixelData.h
+index 5ec4083e664acd6715636b039b027f4914f7af7f..7335c79b87daa0ded9bc0a25c35ee2a11adaf48b 100644
+--- a/lib/hydramoonray/PixelData.h
++++ b/lib/hydramoonray/PixelData.h
+@@ -3,6 +3,7 @@
+ 
+ #pragma once
+ 
++#include <string>
+ #include <vector>
+ #include <scene_rdl2/common/fb_util/VariablePixelBuffer.h>
+ 
+@@ -23,6 +24,7 @@ struct PixelData: public PixelSize {
+     std::vector<float> vec; // renderer can use this to store the data (but it does not have to)
+     scene_rdl2::fb_util::VariablePixelBuffer vpb; // renderer can use this to store the data also
+     int cryptomatteLayer = -1; // >= 0: this buffer holds one 4-channel layer (2 id/coverage pairs) of the cryptomatte
++    std::string cryptomatteData; // or, if this names a cryptomatte_output_* attribute, that data of one id
+ };
+ 
+ }
+diff --git a/lib/hydramoonray/Primvars.cc b/lib/hydramoonray/Primvars.cc
+index 9b3218189415fb19e18b562dc2f643814e7ea4de..8d746297a778c516440824fe7048b3f35dcd10fa 100644
+--- a/lib/hydramoonray/Primvars.cc
++++ b/lib/hydramoonray/Primvars.cc
+@@ -30,7 +30,7 @@ namespace {
+     {
+         if (name.GetText()[0] == '_') return true; // Hydra internal variables
+         if (not strncmp(name.GetText(), "usd", 3)) return true; // sceneflow data
+-        if (not strncmp(name.GetText(), "part:", 4)) return true; // obsolete part api
++        if (not strncmp(name.GetText(), "part:", 5)) return true; // obsolete part api
+         static const std::set<TfToken> names {
+             TfToken("PreMenvPosingRefPose"), // I think this may be something from Pixar's animation
+             TfToken("gprimID"), // Hydra sets this but never requests it
+@@ -161,11 +161,11 @@ GeometryMixin::primvarChanged(HdSceneDelegate *sceneDelegate,
+     
+     // point primvars are supported by all geometry, so handle them here.
+     if (name == HdTokens->points) {
+-        setVec3fPrimvarMb(sceneDelegate, HdTokens->points, value,
++        setVec3fPrimvarMb(sceneDelegate, renderDelegate, HdTokens->points, value,
+                         "vertex_list_0", "vertex_list_1");
+         return;
+     } else if (name == HdTokens->velocities) {
+-        setVec3fPrimvarMb(sceneDelegate, HdTokens->velocities, value,
++        setVec3fPrimvarMb(sceneDelegate, renderDelegate, HdTokens->velocities, value,
+                          "velocity_list_0", "velocity_list_1");
+         return;
+     } else if (name == HdTokens->accelerations) {
+@@ -364,6 +364,7 @@ GeometryMixin::primvarUserData(RenderDelegate& renderDelegate,
+ // if present. Resets attribute to default if value is empty
+ void 
+ GeometryMixin::setVec3fPrimvarMb(HdSceneDelegate* sceneDelegate,
++                                 const RenderDelegate& renderDelegate,
+                                  const TfToken& hydraName,
+                                  const VtValue& value,
+                                  const std::string& rdlName_0,
+@@ -378,7 +379,7 @@ GeometryMixin::setVec3fPrimvarMb(HdSceneDelegate* sceneDelegate,
+         }
+    
+         HdTimeSampleArray<VtValue, 4> vals;
+-        sceneDelegate->SamplePrimvar(rprim.GetId(), hydraName, &vals);
++        renderDelegate.samplePrimvar(sceneDelegate, rprim.GetId(), hydraName, &vals);
+ 
+         if (vals.count <= 1) {
+             setVec3fPrimvar(mGeometry, rdlName_0, value);
+diff --git a/lib/hydramoonray/RenderBuffer.cc b/lib/hydramoonray/RenderBuffer.cc
+index f0034155f1b549317069105457e295e340dc6b88..fbae85155885f15bb6bbcac8aaaad306f602ca34 100644
+--- a/lib/hydramoonray/RenderBuffer.cc
++++ b/lib/hydramoonray/RenderBuffer.cc
+@@ -7,14 +7,21 @@
+ #include "Camera.h"
+ #include "ValueConverter.h"
+ #include "HdmLog.h"
++#include "Material.h"
+ 
+ #include <scene_rdl2/scene/rdl2/SceneContext.h>
+ #include <scene_rdl2/scene/rdl2/SceneVariables.h>
+ #include <scene_rdl2/scene/rdl2/RenderOutput.h>
++#include "pxr/base/js/json.h"
++#include "pxr/base/tf/stringUtils.h"
+ #include "pxr/base/work/loops.h"
+ 
++#include <algorithm>
+ #include <iostream>
+ #include <cmath>
++#include <map>
++#include <mutex>
++#include <stdexcept>
+ 
+ #ifdef __GNUC__
+ #define UNUSED __attribute__ ((unused))
+@@ -132,6 +139,78 @@ void split(pxr::TfToken token, pxr::TfToken& prefix, pxr::TfToken& suffix)
+     suffix = token;
+ }
+ 
++// "displayFilter:<JSON>", see RenderBuffer::filterOutput(). "visibility:<light path expression>".
++const pxr::TfToken displayFilterPrefix("displayFilter:");
++const pxr::TfToken visibilityPrefix("visibility:");
++const pxr::TfToken cryptomattePrefix("cryptomatte:");
++
++// Sets what a RenderOutput holds
++void
++setOutput(RO& ro, const pxr::TfToken& name)
++{
++    auto desc = lookup(name);
++    if (desc) {
++        if (desc->hdFormat == pxr::HdFormatInt32) {
++            // this is for the instanceId (important for viewport selection) and similar primvars
++            ro.setResult(RO::RESULT_PRIMITIVE_ATTRIBUTE);
++            ro.setPrimitiveAttribute(name.GetString());
++            ro.setPrimitiveAttributeType(RO::PRIMITIVE_ATTRIBUTE_TYPE_FLOAT);
++            ro.setMathFilter(RO::MATH_FILTER_CLOSEST);
++
++        } else {
++            ro.setResult(desc->result);
++            if (desc->result ==  RO::RESULT_STATE_VARIABLE) {
++                ro.setStateVariable(desc->stateVariable);
++            } else if (desc->result == RO::RESULT_DEPTH) {
++                ro.setMathFilter(RO::MATH_FILTER_MIN);
++            }
++        }
++
++    } else {
++        pxr::TfToken prefix, suffix; split(name, prefix, suffix);
++        if (prefix == pxr::HdAovTokens->primvars) {
++            ro.setResult(RO::RESULT_PRIMITIVE_ATTRIBUTE);
++            ro.setPrimitiveAttribute(suffix.GetString());
++            switch (getPrimvarFormat(suffix)) {
++            case pxr::HdFormatInt32:
++                ro.setPrimitiveAttributeType(RO::PRIMITIVE_ATTRIBUTE_TYPE_FLOAT);
++                ro.setMathFilter(RO::MATH_FILTER_CLOSEST);
++                break;
++            case pxr::HdFormatFloat32:
++                ro.setPrimitiveAttributeType(RO::PRIMITIVE_ATTRIBUTE_TYPE_FLOAT);
++                break;
++            case pxr::HdFormatFloat32Vec2:
++                ro.setPrimitiveAttributeType(RO::PRIMITIVE_ATTRIBUTE_TYPE_VEC2F);
++                break;
++            default:
++                ro.setPrimitiveAttributeType(RO::PRIMITIVE_ATTRIBUTE_TYPE_RGB);
++                break;
++            }
++        } else if (prefix == pxr::HdAovTokens->lpe) {
++            ro.setResult(RO::RESULT_LIGHT_AOV);
++            ro.setLpe(suffix.GetString());
++        } else if (prefix == pxr::HdAovTokens->shader) {
++            ro.setResult(RO::RESULT_MATERIAL_AOV);
++            ro.setMaterialAov(suffix.GetString());
++        } else if (prefix == visibilityPrefix) {
++            ro.setResult(RO::RESULT_VISIBILITY_AOV);
++            ro.set("visibility_aov", suffix.GetString());
++        }
++    }
++}
++
++// Counts the buffers that use an output of a display filter: returns how many do after adding change.
++int
++countUses(const RO* ro, int change)
++{
++    static std::mutex mutex;
++    static std::map<const RO*, int> uses;
++    std::lock_guard<std::mutex> lock(mutex);
++    const int n = uses[ro] += change;
++    if (n == 0) uses.erase(ro);
++    return n;
++}
++
+ }
+ 
+ namespace hdMoonray {
+@@ -154,8 +233,16 @@ RenderBuffer::getAovDescriptor(pxr::TfToken const& name)
+         format = pxr::HdFormatFloat32Vec3;
+     } else if (prefix == pxr::HdAovTokens->shader) {
+         format = pxr::HdFormatFloat32Vec3;
+-    } else if (prefix == pxr::TfToken("cryptomatte:")) {
+-        format = pxr::HdFormatFloat32Vec4;
++    } else if (prefix == cryptomattePrefix) {
++        // ids, or the data MoonRay keeps with each id, see bind()
++        if (pxr::TfStringStartsWith(suffix.GetString(), "uv:")) format = pxr::HdFormatFloat32Vec2;
++        else if (pxr::TfStringStartsWith(suffix.GetString(), "positions:") ||
++                 pxr::TfStringStartsWith(suffix.GetString(), "normals:")) format = pxr::HdFormatFloat32Vec3;
++        else format = pxr::HdFormatFloat32Vec4;
++    } else if (prefix == visibilityPrefix) {
++        format = pxr::HdFormatFloat32;
++    } else if (prefix == displayFilterPrefix) {
++        format = pxr::HdFormatFloat32Vec3;
+     }
+     return pxr::HdAovDescriptor(format, false, pxr::VtValue());
+ }
+@@ -213,6 +300,61 @@ RenderBuffer::Allocate(const pxr::GfVec3i& dimensions, pxr::HdFormat format, boo
+     return ret;
+ }
+ 
++// The output of a display filter, given as JSON: {"class": MoonRay class, "params": {attribute: value}, "inputs":
++// {attribute: AOV name, or another filter}}; or the output for an input, given as its AOV name. Outputs are named after
++// what they hold, so that buffers share them: a filter that is a pass and an input of other filters runs once.
++// shortcut: an input that is also a pass is rendered into both outputs; share them if the memory matters.
++RO*
++RenderBuffer::filterOutput(const pxr::JsValue& spec)
++{
++    const std::string name = spec.IsString() ? spec.GetString() : pxr::JsWriteToString(spec);
++    const std::string id = "/_outputs/filter/" + (spec.IsString() ? name :
++        pxr::TfStringPrintf("%016llx", static_cast<unsigned long long>(std::hash<std::string>()(name))));
++    scene_rdl2::rdl2::SceneObject* object = mRenderDelegate->createSceneObject("RenderOutput", id);
++    if (not object) return nullptr;
++    RO* output = object->asA<RO>();
++    if (std::find(mFilterOutputs.begin(), mFilterOutputs.end(), output) != mFilterOutputs.end()) return output;
++    mFilterOutputs.push_back(output);
++    countUses(output, 1);
++
++    scene_rdl2::rdl2::SceneObject* filter = nullptr; // without one MoonRay skips the output
++    if (spec.IsObject()) {
++        try {
++            const pxr::JsObject& o = spec.GetJsObject();
++            object = mRenderDelegate->createSceneObject(o.at("class").GetString(), id + "/filter");
++            if (not object) throw std::runtime_error("no such class");
++            UpdateGuard guard(object);
++            for (const auto& [attr, value] : o.at("params").GetJsObject()) {
++                const pxr::VtValue v = valueFromJson(value);
++                if (not v.IsEmpty()) {
++                    ValueConverter::setAttribute(object, object->getSceneClass().getAttribute(attr), v);
++                }
++            }
++            for (const auto& [attr, value] : o.at("inputs").GetJsObject()) {
++                scene_rdl2::rdl2::SceneObject* input = filterOutput(value);
++                object->set(attr, input);
++            }
++            object->requestUpdate(); // it may be one of an earlier frame, see bind()
++            filter = object;
++        } catch (const std::exception& e) {
++            Logger::error(GetId(), ": display filter: ", e.what());
++        }
++    }
++
++    auto& ro(*output);
++    UpdateGuard guard(ro);
++    ro.setActive(true);
++    ro.setFileName("/tmp/scene.exr"); // see bind()
++    ro.setChannelName(id);
++    if (spec.IsString()) {
++        setOutput(ro, pxr::TfToken(name));
++    } else {
++        ro.setResult(RO::RESULT_DISPLAY_FILTER);
++        ro.set("display_filter", filter);
++    }
++    return output;
++}
++
+ // Called by RenderPass. Only at this point do we have all the information needed to correctly
+ // set mRenderOutput and to set data needed by Resolve()
+ void
+@@ -240,6 +382,14 @@ RenderBuffer::bind(const pxr::HdRenderPassAovBinding& aovBinding, const Camera*
+     }
+ 
+     if (bound()) {
++        // Display filters read the camera and the resolution in update(), which nothing else causes.
++        if (not mFilterOutputs.empty() && mRenderDelegate->renderer().isUpdateActive()) {
++            for (RO* ro : mFilterOutputs) {
++                scene_rdl2::rdl2::SceneObject* filter =
++                    ro->get<scene_rdl2::rdl2::SceneObject*>(std::string("display_filter"));
++                if (filter) filter->requestUpdate();
++            }
++        }
+         hdmLogRenderBuffer("EndBindBound", GetId());
+         return; // Hydra does not reuse render buffers for different aovs, so assume it is unchanged
+     }
+@@ -252,9 +402,17 @@ RenderBuffer::bind(const pxr::HdRenderPassAovBinding& aovBinding, const Camera*
+     } else if (mAovName == pxr::TfToken("cryptomatte") ||
+                pxr::TfStringStartsWith(mAovName.GetString(), "cryptomatte:")) {
+         // "cryptomatte:<n>" is layer n (Cryptomatte<n>, 4 channels) of the one cryptomatte output, for hosts that
+-        // read each layer as its own pass (Blender's CryptoObject00, ...).
++        // read each layer as its own pass (Blender's CryptoObject00, ...). "cryptomatte:<data>:<n>" is what the
++        // attribute cryptomatte_output_<data> adds for the id at place n in every pixel.
+         if (mAovName != pxr::TfToken("cryptomatte")) {
+-            mPixelData.cryptomatteLayer = std::atoi(mAovName.GetText() + strlen("cryptomatte:"));
++            const std::string layer = mAovName.GetString().substr(cryptomattePrefix.size());
++            const size_t colon = layer.find(':');
++            if (colon == std::string::npos) {
++                mPixelData.cryptomatteLayer = std::atoi(layer.c_str());
++            } else {
++                mPixelData.cryptomatteLayer = std::atoi(layer.c_str() + colon + 1);
++                mPixelData.cryptomatteData = "cryptomatte_output_" + layer.substr(0, colon);
++            }
+         }
+         //Add dummy render output first
+         std::string idName = mRenderDelegate->getDeepIdAttrName();
+@@ -285,6 +443,8 @@ RenderBuffer::bind(const pxr::HdRenderPassAovBinding& aovBinding, const Camera*
+             const pxr::VtValue depth = mRenderDelegate->GetRenderSetting(pxr::TfToken("moonray:cryptomatteDepth"));
+             if (depth.IsHolding<long>()) ro.set("cryptomatte_depth", scene_rdl2::rdl2::Int(depth.UncheckedGet<long>()));
+             else if (depth.IsHolding<int>()) ro.set("cryptomatte_depth", scene_rdl2::rdl2::Int(depth.UncheckedGet<int>()));
++            // Stays on while the renderer lives: only the cryptomatte's memory grows.
++            if (not mPixelData.cryptomatteData.empty()) ro.set(mPixelData.cryptomatteData, true);
+             const SceneClass& sceneClass = mRenderOutput->getSceneClass();
+             for (auto it = sceneClass.beginAttributes(); it != sceneClass.endAttributes(); ++it) {
+                 const std::string& attrName = (*it)->getName();
+@@ -295,6 +455,8 @@ RenderBuffer::bind(const pxr::HdRenderPassAovBinding& aovBinding, const Camera*
+                 }
+             }
+         }
++    } else if (pxr::TfStringStartsWith(mAovName.GetString(), displayFilterPrefix.GetString())) {
++        mRenderOutput = filterOutput(pxr::JsParseString(mAovName.GetString().substr(displayFilterPrefix.size())));
+     }
+     else {
+         if (not mRenderOutput) {
+@@ -315,56 +477,8 @@ RenderBuffer::bind(const pxr::HdRenderPassAovBinding& aovBinding, const Camera*
+             // N.X/Y/Z) and MoonRay drops one. The AOV name is unique per buffer.
+             ro.setChannelName(mAovName.GetString());
+ 
+-            mDepth = false;
+-            auto desc = lookup(mAovName);
+-            if (desc) {
+-                if (desc->hdFormat == pxr::HdFormatInt32) {
+-                    // this is for the instanceId (important for viewport selection) and similar primvars
+-                    ro.setResult(RO::RESULT_PRIMITIVE_ATTRIBUTE);
+-                    ro.setPrimitiveAttribute(mAovName.GetString());
+-                    ro.setPrimitiveAttributeType(RO::PRIMITIVE_ATTRIBUTE_TYPE_FLOAT);
+-                    ro.setMathFilter(RO::MATH_FILTER_CLOSEST);
+-
+-                } else {
+-                    ro.setResult(desc->result);
+-                    if (desc->result ==  RO::RESULT_STATE_VARIABLE) {
+-                        ro.setStateVariable(desc->stateVariable);
+-                    } else if (desc->result == RO::RESULT_DEPTH) {
+-                        ro.setMathFilter(mRenderOutput->MATH_FILTER_MIN);
+-                        if (mAovName == pxr::HdAovTokens->depth) {
+-                            mDepth = true; // process to OpenGL type clip space
+-                        }
+-                    }
+-                }
+-
+-            } else {
+-                pxr::TfToken prefix, suffix; split(mAovName, prefix, suffix);
+-                if (prefix == pxr::HdAovTokens->primvars) {
+-                    ro.setResult(mRenderOutput->RESULT_PRIMITIVE_ATTRIBUTE);
+-                    ro.setPrimitiveAttribute(suffix.GetString());
+-                    switch (getPrimvarFormat(suffix)) {
+-                    case pxr::HdFormatInt32:
+-                        ro.setPrimitiveAttributeType(ro.PRIMITIVE_ATTRIBUTE_TYPE_FLOAT);
+-                        ro.setMathFilter(mRenderOutput->MATH_FILTER_CLOSEST);
+-                        break;
+-                    case pxr::HdFormatFloat32:
+-                        ro.setPrimitiveAttributeType(ro.PRIMITIVE_ATTRIBUTE_TYPE_FLOAT);
+-                        break;
+-                    case pxr::HdFormatFloat32Vec2:
+-                        ro.setPrimitiveAttributeType(ro.PRIMITIVE_ATTRIBUTE_TYPE_VEC2F);
+-                        break;
+-                    default:
+-                        ro.setPrimitiveAttributeType(ro.PRIMITIVE_ATTRIBUTE_TYPE_RGB);
+-                        break;
+-                    }
+-                } else if (prefix == pxr::HdAovTokens->lpe) {
+-                    ro.setResult(ro.RESULT_LIGHT_AOV);
+-                    ro.setLpe(suffix.GetString());
+-                } else if (prefix == pxr::HdAovTokens->shader) {
+-                    ro.setResult(ro.RESULT_MATERIAL_AOV);
+-                    ro.setMaterialAov(suffix.GetString());
+-                }
+-            }
++            mDepth = mAovName == pxr::HdAovTokens->depth; // process to OpenGL type clip space
++            setOutput(ro, mAovName);
+ 
+             // Add any custom moonray settings
+             const SceneClass& sceneClass = mRenderOutput->getSceneClass();
+@@ -564,7 +678,14 @@ RenderBuffer::Finalize(pxr::HdRenderParam* renderParam)
+ 
+     hdmLogRenderBuffer("Finalize", GetId());
+ 
+-    if (mRenderOutput) {
++    if (not mFilterOutputs.empty()) {
++        for (RO* ro : mFilterOutputs) {
++            if (countUses(ro, -1) > 0) continue;
++            UpdateGuard guard(RenderDelegate::get(renderParam), ro);
++            ro->setActive(false);
++        }
++        mFilterOutputs.clear();
++    } else if (mRenderOutput) {
+         RenderDelegate& renderDelegate(RenderDelegate::get(renderParam));
+         {
+             UpdateGuard guard(renderDelegate, mRenderOutput);
+diff --git a/lib/hydramoonray/RenderBuffer.h b/lib/hydramoonray/RenderBuffer.h
+index 00a862ddfa35ea44c5ccf0694228a7c659a7520a..0cc20e9900b135efaa7ba7b644cd60e1abb7bdec 100644
+--- a/lib/hydramoonray/RenderBuffer.h
++++ b/lib/hydramoonray/RenderBuffer.h
+@@ -6,6 +6,7 @@
+ #include <pxr/imaging/hd/renderBuffer.h>
+ #include <pxr/imaging/hd/aov.h>
+ #include <pxr/base/gf/vec4f.h>
++#include <pxr/base/js/value.h>
+ 
+ #include "PixelData.h"
+ 
+@@ -59,6 +60,7 @@ public:
+ 
+ private:
+     void _Deallocate() override;
++    scene_rdl2::rdl2::RenderOutput* filterOutput(const pxr::JsValue& spec);
+ 
+     PixelData mPixelData;
+     pxr::HdFormat mFormat = pxr::HdFormatInvalid;
+@@ -67,6 +69,7 @@ private:
+     scene_rdl2::rdl2::RenderOutput* mRenderOutput = nullptr;
+     static constexpr unsigned INSTANCE_NESTING = 1; // can do n+1 nested instancers
+     scene_rdl2::rdl2::RenderOutput* mMoreOutputs[INSTANCE_NESTING] = {0};
++    std::vector<scene_rdl2::rdl2::RenderOutput*> mFilterOutputs; // of a display filter: its own, and all inputs'
+ 
+     bool isDepth() const { return mDepth; }
+     bool isBeauty() const { return not mRenderOutput; }
+diff --git a/lib/hydramoonray/RenderDelegate.cc b/lib/hydramoonray/RenderDelegate.cc
+index efef7b4bf51ce70d9a83f4698953a877eacaa4ef..43cd2d2f3f038fd968f8fea8d29a9e05c160c610 100644
+--- a/lib/hydramoonray/RenderDelegate.cc
++++ b/lib/hydramoonray/RenderDelegate.cc
+@@ -22,6 +22,7 @@
+ #include <pxr/imaging/hd/extComputation.h>
+ #include <pxr/base/gf/vec2f.h>
+ #include <pxr/usdImaging/usdImaging/delegate.h>
++#include <algorithm>
+ 
+ #include <scene_rdl2/common/except/exceptions.h>
+ #include <scene_rdl2/render/logging/logging.h>
+@@ -576,6 +577,11 @@ RenderDelegate::assign(scene_rdl2::rdl2::Geometry* geometry, const std::string&
+     return mDefaultLayer->assign(geometry, partName, assignment);
+ }
+ 
++static const char* const visibilityAttrs[] = {
++    "visible_in_camera", "visible_shadow", "visible_diffuse_reflection", "visible_diffuse_transmission",
++    "visible_glossy_reflection", "visible_glossy_transmission", "visible_mirror_reflection",
++    "visible_mirror_transmission", "visible_volume"};
++
+ void
+ RenderDelegate::assignLightsPlaceholder()
+ {
+@@ -590,12 +596,7 @@ RenderDelegate::assignLightsPlaceholder()
+         mLightsPlaceholder->set("vertices_by_index", scene_rdl2::rdl2::IntVector{0, 1, 2});
+         mLightsPlaceholder->set("face_vertex_count", scene_rdl2::rdl2::IntVector{3});
+         mLightsPlaceholder->set("is_subd", false);
+-        for (const char* v : {"visible_in_camera", "visible_shadow", "visible_diffuse_reflection",
+-                              "visible_diffuse_transmission", "visible_glossy_reflection",
+-                              "visible_glossy_transmission", "visible_mirror_reflection",
+-                              "visible_mirror_transmission", "visible_volume"}) {
+-            mLightsPlaceholder->set(v, false);
+-        }
++        for (const char* v : visibilityAttrs) mLightsPlaceholder->set(v, false);
+     }
+     // Every update: lights come and go, and the light set follows them.
+     scene_rdl2::rdl2::LayerAssignment assignment;
+@@ -799,6 +800,7 @@ RenderDelegate::applyHostOverrides()
+     bool relink = false;
+     for (pxr::HdSprim* p : mMaterials) relink |= static_cast<Material*>(p)->syncHostOverride(*this);
+     for (pxr::HdSprim* p : mLights) static_cast<Light*>(p)->syncHostOverride(*this);
++    Light::linkPortals(*this, mLights);
+     for (GeometryMixin* g : mGeometries) g->applyHostOverride(*this, false);
+     if (mLinksChanged.exchange(false)) {
+         // Sets are named and looked up by a hash of their contents: forget them, so that relinking refills each one.
+@@ -807,10 +809,60 @@ RenderDelegate::applyHostOverrides()
+         mLightFilterSets.clear();
+         relink = true;
+     }
++    if (relink) beginUpdate(); // the layer is about to change: stop rendering
++    syncWorldVolume();
+     if (!relink) return;
+     for (GeometryMixin* g : mGeometries) g->relink(*this);
+ }
+ 
++void
++RenderDelegate::syncWorldVolume()
++{
++    // MoonRay has no scene-wide medium, but a volume may hold the camera: a cube around everything, with the shader as
++    // its only assignment. Centred on the world's origin; light from an EnvLight comes from beyond it, so any density
++    // above ~1e-5 hides the sky, as in Cycles, where the world's volume has no end.
++    if (mWorldVolume.read(*this, "world", pxr::SdfPath("volume"))) {
++        const pxr::SdfPath id("/__hdMoonray_world_volume");
++        mWorldVolumeShader = nullptr;
++        pxr::HdMaterialNetworkMap networks;
++        if (!mWorldVolume.object().empty() && networkFromJson(mWorldVolume.object(), id, networks)) {
++            scene_rdl2::rdl2::SceneObject* shader = Material::buildNetwork(
++                networks.map[pxr::HdMaterialTerminalTokens->volume], id, *this, nullptr, nullptr, false);
++            if (shader) mWorldVolumeShader = shader->asA<scene_rdl2::rdl2::VolumeShader>();
++        }
++        if (mWorldVolumeShader && !mWorldVolumeGeometry) {
++            scene_rdl2::rdl2::SceneObject* obj = createSceneObject("RdlMeshGeometry", id);
++            if (!obj) return;
++            mWorldVolumeGeometry = obj->asA<scene_rdl2::rdl2::Geometry>();
++            const float r = 1.0e6f;
++            scene_rdl2::rdl2::Vec3fVector points;
++            for (int i = 0; i < 8; ++i) points.emplace_back(i & 1 ? r : -r, i & 2 ? r : -r, i & 4 ? r : -r);
++            UpdateGuard guard(*this, mWorldVolumeGeometry);
++            mWorldVolumeGeometry->set("vertex_list_0", points);
++            // Wound to face outwards: MoonRay tells by the normals whether a ray leaves or enters a volume.
++            mWorldVolumeGeometry->set("vertices_by_index", scene_rdl2::rdl2::IntVector{
++                0, 2, 3, 1,  4, 5, 7, 6,  0, 1, 5, 4,  2, 6, 7, 3,  0, 4, 6, 2,  1, 3, 7, 5});
++            mWorldVolumeGeometry->set("face_vertex_count", scene_rdl2::rdl2::IntVector{4, 4, 4, 4, 4, 4});
++            mWorldVolumeGeometry->set("is_subd", false);
++        }
++        if (!mWorldVolumeShader && mWorldVolumeGeometry) {
++            // The fog is gone, but rdl2 objects can't be deleted, and MoonRay crashes if a volume loses its shader or
++            // its visibility between frames: fill the cube with nothing.
++            if (scene_rdl2::rdl2::SceneObject* none = createSceneObject("BaseVolume", id.GetString() + "/none")) {
++                UpdateGuard guard(*this, none);
++                none->set("attenuation_intensity", 0.0f);
++                mWorldVolumeShader = none->asA<scene_rdl2::rdl2::VolumeShader>();
++            }
++        }
++    }
++    // Every update, like the lights' placeholder: the light set follows the lights.
++    if (!mWorldVolumeShader || !mRenderer->isUpdateActive()) return;
++    scene_rdl2::rdl2::LayerAssignment assignment;
++    updateAssignmentFromCategories(assignment, pxr::VtArray<pxr::TfToken>());
++    assignment.mVolumeShader = mWorldVolumeShader;
++    assign(mWorldVolumeGeometry, assignment);
++}
++
+ void RenderDelegate::addLight()
+ {
+     std::lock_guard<std::mutex> lock(mCategoriesMutex); // reuse this lock to protect this
+@@ -904,6 +956,74 @@ void RenderDelegate::setForcePolygon(bool v)
+     }
+ }
+ 
++std::pair<float, float>
++RenderDelegate::shutter() const
++{
++    if (!mEnableMotionBlur) return {0.0f, 0.0f};
++    std::lock_guard<std::mutex> lock(mShutterMutex);
++    return mShutter;
++}
++
++void
++RenderDelegate::addShutter(double open, double close)
++{
++    if (!(open < close)) return;
++    {
++        std::lock_guard<std::mutex> lock(mShutterMutex);
++        std::pair<float, float> shutter{float(open), float(close)};
++        if (mShutter.first < mShutter.second) {
++            shutter = {std::min(shutter.first, mShutter.first), std::max(shutter.second, mShutter.second)};
++        }
++        if (shutter == mShutter) return;
++        mShutter = shutter;
++    }
++    markAllRprimsDirty(pxr::HdChangeTracker::DirtyTransform | pxr::HdChangeTracker::DirtyPoints);
++}
++
++namespace {
++
++// Hydra gives the samples around the interval's ends where there are none at them.
++template <typename T>
++void
++cutToInterval(const std::pair<float, float>& interval, pxr::HdTimeSampleArray<T, 4>& samples)
++{
++    const T open = samples.Resample(interval.first), close = samples.Resample(interval.second);
++    samples.Resize(2);
++    samples.times[0] = interval.first;
++    samples.times[1] = interval.second;
++    samples.values[0] = open;
++    samples.values[1] = close;
++}
++
++}
++
++void
++RenderDelegate::sampleTransform(pxr::HdSceneDelegate* sceneDelegate, const pxr::SdfPath& id,
++                                pxr::HdTimeSampleArray<pxr::GfMatrix4d, 4>* samples) const
++{
++    const std::pair<float, float> interval = shutter();
++    if (!(interval.first < interval.second)) return sceneDelegate->SampleTransform(id, samples);
++    sceneDelegate->SampleTransform(id, interval.first, interval.second, samples);
++    if (samples->count > 1) cutToInterval(interval, *samples);
++}
++
++void
++RenderDelegate::samplePrimvar(pxr::HdSceneDelegate* sceneDelegate, const pxr::SdfPath& id, const pxr::TfToken& name,
++                              pxr::HdTimeSampleArray<pxr::VtValue, 4>* samples) const
++{
++    const std::pair<float, float> interval = shutter();
++    if (!(interval.first < interval.second)) return sceneDelegate->SamplePrimvar(id, name, samples);
++    sceneDelegate->SamplePrimvar(id, name, interval.first, interval.second, samples);
++    for (size_t i = 0; i < samples->count; ++i) {
++        if (!samples->values[i].IsHolding<pxr::VtVec3fArray>() ||
++            samples->values[i].GetArraySize() != samples->values[0].GetArraySize()) {
++            samples->Resize(1);
++            return;
++        }
++    }
++    if (samples->count > 1) cutToInterval(interval, *samples);
++}
++
+ void RenderDelegate::markAllRprimsDirty(pxr::HdDirtyBits bits)
+ {
+     if (mRenderIndex) mRenderIndex->GetChangeTracker().MarkAllRprimsDirty(bits);
+diff --git a/lib/hydramoonray/RenderDelegate.h b/lib/hydramoonray/RenderDelegate.h
+index a251226835de96adbe458f9fe77b01dfd086b0e8..2894e54d2a225291ff510c3dacac1f3e7c09e855 100644
+--- a/lib/hydramoonray/RenderDelegate.h
++++ b/lib/hydramoonray/RenderDelegate.h
+@@ -3,10 +3,14 @@
+ 
+ #pragma once
+ 
++#include "HostOverride.h"
+ #include "RenderSettings.h"
+ 
+ #include <pxr/imaging/hd/renderDelegate.h>
++#include <pxr/imaging/hd/timeSampleArray.h>
+ #include <atomic>
++#include <mutex>
++#include <utility>
+ #include <pxr/usdImaging/usdImaging/delegate.h>
+ 
+ namespace scene_rdl2 {namespace rdl2 {
+@@ -284,6 +288,10 @@ public:
+     void applyHostOverrides();
+     void setLinksChanged() { mLinksChanged = true; }
+ 
++    /// Fills the scene with the volume of the host setting "moonray:world:volume" (see networkFromJson()), like
++    /// Blender's world volume.
++    void syncWorldVolume();
++
+     // Reusable camera
+     scene_rdl2::rdl2::Camera* primaryCamera() const { return mPrimaryCamera; }
+ 
+@@ -304,6 +312,18 @@ public:
+     void setDecodeNormals(bool v);
+     bool getEnableMotionBlur() const { return mEnableMotionBlur; }
+     void setEnableMotionBlur(bool v) { mEnableMotionBlur = v; }
++
++    /// Frame-relative times over which the cameras' shutters are open, empty (first >= second) without motion blur.
++    /// Prims ask Hydra for their motion over it: scene delegates made of scene indices (husk's) don't know it.
++    /// shortcut: one interval around those of all cameras, as prims are synced before the render's camera is known.
++    std::pair<float, float> shutter() const;
++    void addShutter(double open, double close);
++    /// A prim's transform at both ends of the shutter; a single sample if it doesn't move.
++    void sampleTransform(pxr::HdSceneDelegate*, const pxr::SdfPath& id,
++                         pxr::HdTimeSampleArray<pxr::GfMatrix4d, 4>* samples) const;
++    /// The same for a primvar holding a Vec3f array; also a single sample if its size changes.
++    void samplePrimvar(pxr::HdSceneDelegate*, const pxr::SdfPath& id, const pxr::TfToken& name,
++                       pxr::HdTimeSampleArray<pxr::VtValue, 4>* samples) const;
+     bool getForcePolygon() const {return mForcePolygon;}
+ 
+     bool getPruneProcedural(const std::string& rdlName) const
+@@ -346,6 +366,8 @@ private:
+     bool mDecodeNormals = false;
+     bool mDecodeNormalsChanged = false;
+     bool mEnableMotionBlur = false;
++    std::pair<float, float> mShutter{0.0f, 0.0f};
++    mutable std::mutex mShutterMutex;
+     bool mForcePolygon = false;
+     std::set<std::string> mPrunedProcedurals; // stores RDL2 name
+     bool mPruneVolume = false;
+@@ -365,6 +387,9 @@ private:
+     mutable double mLastStatsElapsed = 1e30; // GetRenderStats(): detects a render (re)start
+     scene_rdl2::rdl2::LightSet* mEmptyLightSet = nullptr;
+     scene_rdl2::rdl2::Geometry* mLightsPlaceholder = nullptr;
++    HostOverride mWorldVolume;
++    scene_rdl2::rdl2::Geometry* mWorldVolumeGeometry = nullptr;
++    scene_rdl2::rdl2::VolumeShader* mWorldVolumeShader = nullptr; // null: never had a volume
+ 
+     unsigned mNumLights = 0;
+     std::mutex layerMutex; // protects defaultLayer
+diff --git a/lib/hydramoonray/RenderPass.cc b/lib/hydramoonray/RenderPass.cc
+index 5cbfb805f10e158f6321eed89cb00763737b0982..a1232730544dc0e97478e370d49ac80758cb58ad 100644
+--- a/lib/hydramoonray/RenderPass.cc
++++ b/lib/hydramoonray/RenderPass.cc
+@@ -106,6 +106,13 @@ RenderPass::_Execute(const pxr::HdRenderPassStateSharedPtr& renderPassState,
+         motionSteps[1] = interval.second;
+     }
+ 
++    // What the prims were sampled over, if the camera has a shutter
++    const std::pair<float, float> shutter = renderDelegate.shutter();
++    if (shutter.first < shutter.second) {
++        motionSteps[0] = shutter.first;
++        motionSteps[1] = shutter.second;
++    }
++
+     // Hosts that send no motion samples (Blender) give the sampled interval, in frames, as "<open> <close>"; the
+     // second samples come with the "moonray:object:", "moonray:light:" and "moonray:camera:xform1" settings.
+     const pxr::VtValue hostSteps = renderDelegate.GetRenderSetting(pxr::TfToken("moonray:motionSteps"));
+diff --git a/plugin/hd_moonray/RendererPlugin.cc b/plugin/hd_moonray/RendererPlugin.cc
+index 3798fe0f8813b4dc4d3bf3d826547a1e667f07c2..2e77fb60a1e013cadd0b0902d336641c14f5b32a 100644
+--- a/plugin/hd_moonray/RendererPlugin.cc
++++ b/plugin/hd_moonray/RendererPlugin.cc
+@@ -43,8 +43,8 @@ public:
+         return true;
+     }
+ #else
+-#if PXR_VERSION >= 2408
+-    // pure virtual since USD 26.05
++#if PXR_VERSION >= 2511
++    // pure virtual since USD 26.05; 25.05 (Maya) has no HdRendererCreateArgs
+     bool IsSupported(pxr::HdRendererCreateArgs const&, std::string* = nullptr) const override {
+         return true;
+     }
+diff --git a/plugin/hd_moonray_debug/RendererPlugin.cc b/plugin/hd_moonray_debug/RendererPlugin.cc
+index a9df165c002e6124c50b63450a77be6262c7fb99..46eaf32b3135f3cc4872bd692bb378b0d9416b98 100644
+--- a/plugin/hd_moonray_debug/RendererPlugin.cc
++++ b/plugin/hd_moonray_debug/RendererPlugin.cc
+@@ -57,8 +57,8 @@ public:
+         return true;
+     }
+ #else
+-#if PXR_VERSION >= 2408
+-    // pure virtual since USD 26.05
++#if PXR_VERSION >= 2511
++    // pure virtual since USD 26.05; 25.05 (Maya) has no HdRendererCreateArgs
+     bool IsSupported(pxr::HdRendererCreateArgs const&, std::string* = nullptr) const override {
+         return true;
+     }
+diff --git a/plugin/hd_moonray_debug/RndrRenderer.cc b/plugin/hd_moonray_debug/RndrRenderer.cc
+index 3907d314537443e2fa07ae746fb2b640860a45c8..752dcef252d78d24e1de3551f0f4216c8bb5694e 100644
+--- a/plugin/hd_moonray_debug/RndrRenderer.cc
++++ b/plugin/hd_moonray_debug/RndrRenderer.cc
+@@ -236,13 +236,26 @@ RndrRenderer::resolve(scene_rdl2::rdl2::RenderOutput* ro, PixelData& pd)
+     pd.mWidth = pd.vpb.getWidth();
+     pd.mHeight = pd.vpb.getHeight();
+     pd.mData = pd.vpb.getData();
++    using RO = scene_rdl2::rdl2::RenderOutput;
++    const bool visibility = ro->getResult() == RO::RESULT_VISIBILITY_AOV;
++    if (!mCheckpointFile.empty() && (visibility || ro->getMathFilter() == RO::MATH_FILTER_CLOSEST)) {
++        // Resumable output has more channels here than the host expects: hits, attempts, visibility; or depth at the end.
++        const unsigned in = pd.mChannels, first = visibility ? in - 1 : 0, out = visibility ? 1 : in - 1;
++        const float* data = reinterpret_cast<const float*>(pd.vpb.getData());
++        const size_t pixels = size_t(pd.mWidth) * pd.mHeight;
++        pd.vec.resize(pixels * out);
++        for (size_t i = 0; i < pixels; ++i) std::copy_n(data + i * in + first, out, &pd.vec[i * out]);
++        pd.mChannels = out;
++        pd.mData = pd.vec.data();
++    }
+     return true;
+ }
+ 
+ 
+-// One 4-channel layer of the cryptomatte output. MoonRay keeps cryptomatte as per-pixel fragment lists that render
+-// threads append to, and writes them only into files: read them once the frame is complete, the way its EXR writer
+-// does (finalize, outputFragments, unfinalize), and keep every layer for the other layers' buffers.
++// One 4-channel layer of the cryptomatte output, or the data kept with one id (see RenderBuffer::bind()).
++// MoonRay keeps cryptomatte as per-pixel fragment lists that render threads append to, and writes them only into files:
++// read them once the frame is complete, the way its EXR writer does (finalize, outputFragments, unfinalize), and keep
++// every layer for the other layers' buffers.
+ bool
+ RndrRenderer::resolveCryptomatte(scene_rdl2::rdl2::RenderOutput* ro, PixelData& pd)
+ {
+@@ -251,7 +264,22 @@ RndrRenderer::resolveCryptomatte(scene_rdl2::rdl2::RenderOutput* ro, PixelData&
+     moonray::pbr::CryptomatteBuffer* buffer = mRenderContext->getCryptomatteBuffer();
+     if (!buffer) return false;
+     const int layers = ro->getCryptomatteNumLayers();
+-    if (pd.cryptomatteLayer >= layers) return false;
++    // What outputFragments() writes for a pixel: every layer, then for each id the data that is on, in this order.
++    static const std::pair<const char*, int> idData[] = {
++        {"cryptomatte_output_positions", 4}, {"cryptomatte_output_p0", 4}, {"cryptomatte_output_normals", 4},
++        {"cryptomatte_output_beauty", 4}, {"cryptomatte_output_refp", 4}, {"cryptomatte_output_refn", 4},
++        {"cryptomatte_output_uv", 2}};
++    int offset = pd.cryptomatteLayer * 4;
++    if (pd.cryptomatteData.empty()) {
++        if (pd.cryptomatteLayer >= layers) return false;
++    } else {
++        if (pd.cryptomatteLayer >= layers * 2) return false;
++        offset = layers * 4 + pd.cryptomatteLayer * ro->getCryptomatteNumExtraChannels();
++        for (const auto& [name, channels] : idData) {
++            if (pd.cryptomatteData == name) break;
++            if (ro->get<scene_rdl2::rdl2::Bool>(std::string(name))) offset += channels;
++        }
++    }
+     // The weight buffer holds the samples taken per pixel: what Film::fillPixelSampleCountBuffer gives the writer.
+     scene_rdl2::fb_util::VariablePixelBuffer weights;
+     mRenderContext->snapshotWeightBuffer(&weights, true, true);
+@@ -273,10 +301,10 @@ RndrRenderer::resolveCryptomatte(scene_rdl2::rdl2::RenderOutput* ro, PixelData&
+         buffer->unfinalize(samples);
+         mCryptomatteStride = stride;
+     }
+-    pd.vec.resize(size_t(w) * h * 4);
++    const size_t channels = pd.mChannels; // as allocated: positions and normals leave out their fourth, unused one
++    pd.vec.resize(size_t(w) * h * channels);
+     for (size_t i = 0; i < size_t(w) * h; ++i)
+-        std::copy_n(&mCryptomatte[i * mCryptomatteStride + pd.cryptomatteLayer * 4], 4, &pd.vec[i * 4]);
+-    pd.mChannels = 4;
++        std::copy_n(&mCryptomatte[i * mCryptomatteStride + offset], channels, &pd.vec[i * channels]);
+     pd.mWidth = w;
+     pd.mHeight = h;
+     pd.mData = pd.vec.data();
+@@ -436,6 +464,68 @@ RndrRenderer::writeDeep() const
+     }
+ }
+ 
++// MoonRay's render driver writes the checkpoints and reads the resume file by itself, in this mode and with these scene
++// variables. After a resume the film holds the samples of both renders, so every output resolves as usual.
++void
++RndrRenderer::setCheckpoint(const std::string& file, bool resume)
++{
++    using RO = scene_rdl2::rdl2::RenderOutput;
++    using SV = scene_rdl2::rdl2::SceneVariables;
++    if (file == mCheckpointFile && resume == mResumeRender) return;
++    mCheckpointFile = file;
++    mResumeRender = resume;
++    beginUpdate();
++    const bool on = !file.empty();
++    mRenderContext->setRenderMode(on ? moonray::rndr::RenderMode::PROGRESS_CHECKPOINT
++                                     : moonray::rndr::RenderMode::PROGRESSIVE);
++    {
++        SV& sv = mSceneContext->getSceneVariables();
++        scene_rdl2::rdl2::SceneObject::UpdateGuard guard(&sv);
++        sv.set(SV::sCheckpointActive, on);
++        sv.set(SV::sResumableOutput, on);
++        sv.set(SV::sResumeRender, on && resume);
++        // The background writer would still use this RenderContext after the host cancels the render and deletes it.
++        sv.set(SV::sCheckpointBgWrite, false);
++        // Two stage output unlinks its open temporary file, which Windows refuses.
++        sv.set(SV::sTwoStageOutput, false);
++    }
++    if (on && mCheckpointOutputs.empty()) {
++        const std::pair<const char*, RO::Result> outputs[] = {
++            {"checkpoint_beauty", RO::RESULT_BEAUTY}, {"checkpoint_alpha", RO::RESULT_ALPHA},
++            {"checkpoint_weight", RO::RESULT_WEIGHT}, {"checkpoint_beauty_aux", RO::RESULT_BEAUTY_AUX},
++            {"checkpoint_alpha_aux", RO::RESULT_ALPHA_AUX}};
++        for (const auto& [name, result] : outputs) {
++            RO* ro = mSceneContext->createSceneObject("RenderOutput", name)->asA<RO>();
++            scene_rdl2::rdl2::SceneObject::UpdateGuard guard(ro);
++            ro->setResult(result);
++            ro->setChannelName(name);
++            mCheckpointOutputs.push_back(ro);
++        }
++    }
++    for (RO* ro : mCheckpointOutputs) {
++        scene_rdl2::rdl2::SceneObject::UpdateGuard guard(ro);
++        ro->setActive(on);
++    }
++}
++
++// Every output goes into the one checkpoint file, at full precision: a resume adds samples to these values.
++void
++RndrRenderer::prepareCheckpoint()
++{
++    using RO = scene_rdl2::rdl2::RenderOutput;
++    for (const RO* output : mSceneContext->getAllRenderOutputs()) {
++        if (!output->getActive()) continue;
++        RO* ro = mSceneContext->getSceneObject(output->getName())->asA<RO>();
++        scene_rdl2::rdl2::SceneObject::UpdateGuard guard(ro);
++        ro->setFileName("/tmp/scene.exr"); // never written; outputs with the same file name share a checkpoint
++        ro->setCheckpointFileName(mCheckpointFile);
++        ro->setResumeFileName(mResumeRender ? mCheckpointFile : std::string());
++        ro->setChannelFormat(RO::CHANNEL_FORMAT_FLOAT);
++        if (ro->getResult() == RO::RESULT_CRYPTOMATTE) ro->set("cryptomatte_support_resume_render", true);
++    }
++    mRenderContext->resetCheckpointState();
++}
++
+ void
+ RndrRenderer::deallocate(scene_rdl2::rdl2::RenderOutput* ro, PixelData& pd)
+ {
+@@ -465,6 +555,8 @@ RndrRenderer::applySettings(const RenderSettings& settings)
+     const pxr::VtValue progressive = settings.getHostSetting("moonray:denoiseProgressive");
+     setDenoise(text("moonray:denoise"), progressive.IsHolding<bool>() && progressive.UncheckedGet<bool>());
+     setDeepOutput(text("moonray:deepOutput"));
++    const pxr::VtValue resume = settings.getHostSetting("moonray:resumeRender");
++    setCheckpoint(text("moonray:checkpointFile"), resume.IsHolding<bool>() && resume.UncheckedGet<bool>());
+     const pxr::VtValue reloads = settings.getHostSetting("moonray:reloadTextures");
+     const int64_t n = reloads.CanCast<int64_t>() ? pxr::VtValue::Cast<int64_t>(reloads).Get<int64_t>() : 0;
+     if (n != mTextureReloads) {
+@@ -591,6 +683,7 @@ RndrRenderer::endUpdate()
+ #               ifdef DEBUG_MSG
+                 std::cerr << ">> RndrRenderer.cc     before call mRenderContext->startFrame() <<<<<<<<<<<<<<\n";
+ #               endif // end DEBUG_MSG
++                if (!mCheckpointFile.empty()) prepareCheckpoint();
+                 mRenderContext->startFrame();
+ #               ifdef DEBUG_MSG
+                 std::cerr << ">> RndrRenderer.cc     after call mRenderContext->startFrame() <<<<<<<<<<<<<<<<\n";
+diff --git a/plugin/hd_moonray_debug/RndrRenderer.h b/plugin/hd_moonray_debug/RndrRenderer.h
+index c5d313276b5352e7863b9cfb066a529c72efb5e2..14c31d15de9749114507b18ba0de0003fd4d36fc 100644
+--- a/plugin/hd_moonray_debug/RndrRenderer.h
++++ b/plugin/hd_moonray_debug/RndrRenderer.h
+@@ -95,6 +95,14 @@ private:
+     scene_rdl2::rdl2::RenderOutput* mDeepBeauty = nullptr;
+     void setDeepOutput(const std::string& path);
+     void writeDeep() const;
++
++    // Checkpoints of the frame ("moonray:checkpointFile": EXR path), and going on from that file
++    // ("moonray:resumeRender").
++    std::string mCheckpointFile;
++    bool mResumeRender = false;
++    std::vector<scene_rdl2::rdl2::RenderOutput*> mCheckpointOutputs; // what a resume needs besides the host's AOVs
++    void setCheckpoint(const std::string& file, bool resume);
++    void prepareCheckpoint();
+ };
+ 
+ }

@@ -18,9 +18,24 @@ it (`tests/blender_*.py`).
 | Light filters: gobo, barn doors, blocker, decay, color by distance, intensity | Tested | Light > Light Filters |
 | Light textures, spread, two-sided, shadow distances | Built, not tested | Light |
 | Motion blur: object, deformation, camera | Tested | Render > Motion Blur |
+| Motion blur: instances, particle hair | Tested | Render > Motion Blur |
+| Custom bokeh image; one stereo eye per render, also for equirectangular | Tested | Camera |
+| Camera inside a medium: refraction only, scalar mode only | Tested | Camera > Medium |
+| Sample map: an image that scales samples per pixel, uniform sampling only | Tested | Camera > Sampling |
+| Checkpoints and resume; one frame split across machines, and merging | Tested | Render > Partial Renders |
+| Velocity blur, curved and rotating motion paths, blur regions | Tested | Object > Motion Blur |
+| Display filters, each into its own pass; final renders only | Tested | View Layer > Passes |
+| Light visibility AOV; position, normal, UV and color per Cryptomatte id | Tested | View Layer > Passes |
+| Volume light filter (OpenVDB), clear radius | Tested | Light |
+| Ignore Shadows From: a collection that casts no shadows on an object | Tested | Object > Shading |
+| Light portals; the world then only lights through them | Tested | Light |
+| World volume with constant values | Tested | World |
+| Physical sky (single scattering) | Tested: within 8% of Cycles; Multiple Scattering and Hosek / Wilkie are approximations | World > Sky Texture |
+| Pointiness | Tested | Geometry node |
+| Baking: ambient occlusion, normal (tangent) | Maths tested, bakes not compared with Cycles | Render > Bake |
 | Motion blur: lights, curves | Built, not tested | Render > Motion Blur |
 | Passes, LPE/material/primvar AOVs with presets, Cryptomatte, light groups, one group per light | Tested | View Layer |
-| Baking: combined, emission, normal (combined, emission and normal tested), diffuse color, position | Active image node | Render > Bake |
+| Baking: combined, emission, diffuse color, normal, position | Combined and emission tested; the others changed since | Render > Bake |
 | Deep EXR, RDLA export | Tested | Render > Extra Files |
 | Material override (clay renders) | Tested | View Layer > Override |
 | Reload textures | Built, not tested | Render > Performance > Textures |
@@ -39,6 +54,5 @@ Nodes: `node_layout.py`, each change with its reason. Render settings: `DEFAULTS
 - **MoonRay has no equivalent:** shadow catcher, holdout, per-light bounce limits, fractional diffuse/specular light
   influence (0 works), OSL, path guiding, DLSS, shadow colors.
 - **Blender's Hydra export doesn't send it:** point clouds, per-instance attributes.
-- **Not done:** motion blur of instances, particle hair and volumes, and in the viewport; physical sky other than
-  Preetham; world volumes; baking from selected to active, ambient occlusion and tangent-space normals; resuming a
+- **Not done:** motion blur of volumes and in the viewport; textured world volumes; baking from selected to active; resuming a
   stopped render; choosing GPU devices; stopping farm renders on missing textures.

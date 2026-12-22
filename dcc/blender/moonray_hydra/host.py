@@ -25,7 +25,9 @@ _HYDRA_NAMES = {'rdlOutput', 'executionMode'}  # 'render' settings without the "
 # Always sent: Camera.cc goes back to an attribute's default only when it is given it.
 _CAMERA = {'class': None, 'bokeh': False, 'bokeh_sides': 0, 'bokeh_angle': 0.0,
            'min_latitude': -90.0, 'max_latitude': 90.0, 'min_longitude': -180.0, 'max_longitude': 180.0,
-           'mapping': 'equidistant', 'format': 'circular', 'fov': 180.0, 'zoom': 1.0, 'xform1': None}
+           'mapping': 'equidistant', 'format': 'circular', 'fov': 180.0, 'zoom': 1.0, 'xform1': None,
+           'bokeh_image': '', 'pixel_sample_map': '', 'stereo_view': 'center view',
+           'stereo_interocular_distance': 0.065, 'stereo_convergence_distance': 1.95}
 
 # What puts a setting back when it is no longer asked for. "" for all others: hdMoonray's readers take it as not set
 # (the Cryptomatte ids' and depth's readers skip anything but a number), but a camera's float attribute logs an error.

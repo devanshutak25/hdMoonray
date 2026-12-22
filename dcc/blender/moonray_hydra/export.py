@@ -926,6 +926,7 @@ def uv_map(b, n, out):
 
 
 ACTIVE_COLOR = 'mr:active_color'  # primvar of the colour attribute marked for rendering
+POINTINESS = 'mr:pointiness'  # primvar computed from the mesh (objects.pointiness)
 
 
 def alpha_name(name):
@@ -965,8 +966,10 @@ def geometry(b, n, out):
     if k == 'Backfacing':
         return b.cast(b.node('TwoSidedMap', C3, {'front_color': (0.0, 0.0, 0.0), 'back_color': (1.0, 1.0, 1.0)}),
                       FLOAT)
+    if k == 'Pointiness':
+        return b.primvar(POINTINESS, 'float', 0.5)
     b.warn(f"Geometry '{k}' isn't supported")
-    return b.f(0.5 if k == 'Pointiness' else 0.0)
+    return b.f(0.0)
 
 
 @translator('ShaderNodeObjectInfo')
@@ -1035,11 +1038,9 @@ def layer_weight(b, n, out):
 
 @translator('ShaderNodeAmbientOcclusion')
 def ambient_occlusion(b, n, out):
-    ao = b.nd('ambientocclusion', FLOAT, maxdistance=_const_or_default(
-        b, b.inp(n, 'Distance', FLOAT), 1.0, "AO distance"))
-    if out.identifier == 'AO':
-        return ao
-    return b.mul(b.inp(n, 'Color', C3), ao)
+    # MoonRay's maps can't trace rays: its ND_ambientocclusion always gives 1.
+    b.warn("Ambient Occlusion isn't supported in materials; using 1 (unoccluded)")
+    return b.f(1.0) if out.identifier == 'AO' else b.inp(n, 'Color', C3)
 
 
 @translator('ShaderNodeBevel')
@@ -1282,18 +1283,29 @@ def _ramp(b, inp, positions, colors, interps, t=C3):
 RAMP_INTERP = {'CONSTANT': 0, 'LINEAR': 1, 'EASE': 4, 'CARDINAL': 5, 'B_SPLINE': 5}
 
 
+def _ramp_knots(ramp, samples=33):
+    """(positions, RGB colours, interpolation) of a Color Ramp. RampMap blends in RGB, so an HSV/HSL ramp gets samples
+    between its stops; Blender ignores the interpolation setting there."""
+    knots = [(e.position, tuple(e.color)[:3]) for e in ramp.elements]
+    if ramp.color_mode != 'RGB':
+        stops = {x for x, _ in knots}
+        xs = (i / (samples - 1) for i in range(samples))
+        knots += [(x, tuple(ramp.evaluate(x))[:3]) for x in xs if min(stops) < x < max(stops) and x not in stops]
+    knots.sort(key=lambda k: k[0])  # by position only: two stops at one place keep their order
+    interp = RAMP_INTERP.get(ramp.interpolation, 1) if ramp.color_mode == 'RGB' else RAMP_INTERP['LINEAR']
+    return [x for x, _ in knots], [c for _, c in knots], interp
+
+
 @translator('ShaderNodeValToRGB')
 def color_ramp(b, n, out):
     ramp = n.color_ramp
     fac = b.inp(n, 'Fac', FLOAT)
-    els = sorted(ramp.elements, key=lambda e: e.position)
-    interp = RAMP_INTERP.get(ramp.interpolation, 1)
-    if ramp.color_mode != 'RGB':
-        b.warn("Color Ramp HSV/HSL interpolation is approximated in RGB")
-    if out.identifier == 'Alpha':
+    positions, colors, interp = _ramp_knots(ramp)
+    if out.identifier == 'Alpha':  # blended linearly in every colour mode: the stops are enough
+        els = sorted(ramp.elements, key=lambda e: e.position)
         r = _ramp(b, fac, [e.position for e in els], [(e.alpha,) * 3 for e in els], [interp] * len(els))
         return b.cast(r, FLOAT)
-    return _ramp(b, fac, [e.position for e in els], [tuple(e.color) for e in els], [interp] * len(els))
+    return _ramp(b, fac, positions, colors, [interp] * len(positions))
 
 
 def _curve_ramp(b, fac_in, curves, mapping, lo, hi, samples=33):

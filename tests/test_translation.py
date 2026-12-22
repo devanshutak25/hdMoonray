@@ -304,4 +304,26 @@ assert b.binop('power', export.V('vector3', (0.0, 2.0, -1.0)), f(-1)).const == (
 assert b.unary('exp', f(1e4)).const == b.unary('exp', f(100)).const == FLT_MAX and b.unary('exp', f(0)).const == 1
 assert [b.unary('round', f(x)).const for x in (0.5, 1.5, 2.5, -0.5, -1.5, 2.4)] == [1, 2, 3, 0, -1, 2]
 assert export._math(b, 'TANH', f(1e4), f(0), f(0)).const == 1
+
+# --- Color Ramp: HSV/HSL ramps are sampled between their stops ------------------------------------------------
+RED, GREEN, BLUE = (1.0, 0.0, 0.0, 1.0), (0.0, 1.0, 0.0, 1.0), (0.0, 0.0, 1.0, 1.0)
+
+
+def ramp(mode, *stops):
+    return NS(color_mode=mode, interpolation='EASE', elements=[NS(position=x, color=c, alpha=c[3]) for x, c in stops],
+              evaluate=lambda x: (x, 0.5, 0.5, 1.0))
+
+
+assert export._ramp_knots(ramp('RGB', (0.0, RED), (1.0, GREEN))) == ([0.0, 1.0], [RED[:3], GREEN[:3]], 4)
+xs, colors, interp = export._ramp_knots(ramp('HSV', (0.25, RED), (0.6, GREEN), (0.6, BLUE), (0.75, RED)))
+assert interp == 1 and xs == sorted(xs) and (xs[0], xs[-1]) == (0.25, 0.75) and len(xs) == 15 + 4, xs
+i = xs.index(0.6)  # a hard step stays one
+assert colors[0] == RED[:3] and colors[i:i + 2] == [GREEN[:3], BLUE[:3]] and colors[1] == (xs[1], 0.5, 0.5), colors
+
+# --- Pointiness: a primvar objects.py computes, 0.5 on geometry without it -------------------------------------
+b, n = export.Builder('/m'), node('ShaderNodeNewGeometry', outputs=[('Pointiness',)])
+v = b.emit(n, n.outputs[0])
+assert v.t == 'float' and b.reads == {(export.POINTINESS, 'float')} and not b.warnings, (v, b.reads, b.warnings)
+x = b.network(v)['nodes'][-1]
+assert (x['type'], x['params']) == ('ND_geompropvalue_float', {'geomprop': export.POINTINESS, 'default': 0.5}), x
 print('MOONRAY_TEST_OK')
