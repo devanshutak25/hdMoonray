@@ -1,5 +1,5 @@
 # Renders a .blend with MoonRay, every built-in pass and three custom AOVs, into a multilayer EXR:
-#   blender.exe -b --factory-startup <scene.blend> --python D:\hdMoonray\tests\blender_aovs.py -- <addon_dir> <out.exr>
+#   blender.exe -b --factory-startup <scene.blend> --python tests\blender_aovs.py -- <addon_dir> <out.exr>
 # (--factory-startup keeps an installed copy of the extension from registering alongside this one.)
 import sys
 from pathlib import Path

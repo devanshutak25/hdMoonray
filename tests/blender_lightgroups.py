@@ -1,7 +1,7 @@
 # Light group passes: two lights, an emissive cube and the world, each in its own light group, rendered by MoonRay
 # into a multilayer EXR. Checks each Combined_<group> pass has the right channels, isn't empty, that the groups sum
 # to the Combined pass, and that the compositor's Render Layers node offers the passes:
-#   blender.exe -b --factory-startup --python D:\hdMoonray\tests\blender_lightgroups.py -- <addon_parent> <out.exr> [auto|vectorized|scalar|xpu]
+#   blender.exe -b --factory-startup --python tests\blender_lightgroups.py -- <addon_parent> <out.exr> [auto|vectorized|scalar|xpu]
 import sys
 from pathlib import Path
 

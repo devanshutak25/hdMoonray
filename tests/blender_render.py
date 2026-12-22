@@ -1,5 +1,5 @@
 # Headless MoonRay render of Blender's factory scene (cube, light, camera):
-#   blender.exe -b --factory-startup --python D:\hdMoonray\tests\blender_render.py -- <addon_parent_dir> <out.png>
+#   blender.exe -b --factory-startup --python tests\blender_render.py -- <addon_parent_dir> <out.png>
 import sys
 from pathlib import Path
 

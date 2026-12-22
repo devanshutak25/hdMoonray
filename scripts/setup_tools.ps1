@@ -1,4 +1,4 @@
-# Portable build toolchain for OpenMoonRay on Windows. Installs into D:\hdMoonray\tools, no admin, no system PATH changes.
+# Portable build toolchain for OpenMoonRay on Windows. Installs into tools\, no admin, no system PATH changes.
 # Usage: pwsh -File scripts\setup_tools.ps1 ; then dot-source scripts\env.ps1 in each build shell.
 $ErrorActionPreference = 'Stop'
 $root  = Split-Path $PSScriptRoot -Parent

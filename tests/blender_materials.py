@@ -1,5 +1,5 @@
 # One sphere per Blender material feature, rendered with MoonRay and Cycles (MaterialX coverage check):
-#   blender.exe -b --factory-startup --python D:\hdMoonray\tests\blender_materials.py -- <addon_parent> <out_dir>
+#   blender.exe -b --factory-startup --python tests\blender_materials.py -- <addon_parent> <out_dir>
 # Writes <out_dir>/materials_{moonray,cycles}.png and materials.blend; the sphere order is FEATURES below.
 import math
 import sys

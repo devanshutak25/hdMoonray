@@ -3,7 +3,7 @@
 # shader_nodes.json's enum items, that defaults and ranges match, that socket names are unique within a panel, and that
 # Blender's socket usage inference greys out exactly the inputs the "enable if" / "disable when" wiring should, in a few
 # toggle/enum/number states. Then a few cases from the metadata audit (build/agent_audit/report.md):
-#   blender.exe -b --factory-startup --python D:\hdMoonray\tests\blender_node_layout.py -- <addon_parent>
+#   blender.exe -b --factory-startup --python tests\blender_node_layout.py -- <addon_parent>
 # Prints MOONRAY_TEST_OK, or the failures and MOONRAY_TEST_FAIL.
 import sys
 import bpy

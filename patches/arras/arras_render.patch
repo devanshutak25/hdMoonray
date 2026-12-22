@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Mon, 9 Nov 2026 03:30:19 +0530
+Subject: [PATCH] Windows: junction include link and absolute ISPC header dir
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CMakeLists.txt | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index a0051475375eaea32a5d34d1b0e28f5895b40b96..70f11664af2ecbe12df95f84158bc95f0f8ad64c 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -79,7 +79,7 @@ endif()
+ 
+ # Create include/${PACKAGE_NAME} link in the build directory for generated headers.
+ file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/include)
+-file(CREATE_LINK ../lib ${PROJECT_BINARY_DIR}/include/${PACKAGE_NAME} SYMBOLIC)
++omr_link_dir(../lib ${PROJECT_BINARY_DIR}/include/${PACKAGE_NAME})
+ 
+ include(${PROJECT_NAME}CompileDefinitions)
+ include(${PROJECT_NAME}CompileFeatures)

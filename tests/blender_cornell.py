@@ -1,5 +1,5 @@
 # Cornell box with a spread of materials, rendered with MoonRay through the moonray_hydra extension:
-#   blender.exe -b --factory-startup --python D:\hdMoonray\tests\blender_cornell.py -- <addon_parent_dir> <out.png>
+#   blender.exe -b --factory-startup --python tests\blender_cornell.py -- <addon_parent_dir> <out.png>
 # Also saves <out>.blend next to the image.
 import math
 import sys

@@ -1,5 +1,5 @@
 # Camera parity, MoonRay vs Cycles: depth of field with bokeh, lens shift, orthographic and panoramic cameras.
-#   blender.exe -b --factory-startup --python D:\hdMoonray\tests\blender_cameras.py -- <addon_parent> <out_dir>
+#   blender.exe -b --factory-startup --python tests\blender_cameras.py -- <addon_parent> <out_dir>
 # Writes <out_dir>/camera_<case>_{moonray,cycles}.png for every case in CASES.
 import math
 import sys

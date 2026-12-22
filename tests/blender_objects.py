@@ -1,6 +1,6 @@
 # Object, light, motion, denoise, deep and bake features (objects.py, bake.py), each checked on the pixels of a tiny
 # render seen from above by an orthographic camera (2 x 2 units unless noted):
-#   blender.exe -b --factory-startup --python D:\hdMoonray\tests\blender_objects.py -- <addon_parent> <out_dir> [test ...]
+#   blender.exe -b --factory-startup --python tests\blender_objects.py -- <addon_parent> <out_dir> [test ...]
 # Prints MOONRAY_TEST_OK n/n, or a line per failure.
 import sys
 import functools

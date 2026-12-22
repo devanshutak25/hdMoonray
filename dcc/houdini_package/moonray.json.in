@@ -2,13 +2,13 @@
     "enable": true,
     "load_package_once": true,
     "env": [
-        { "MOONRAY_HOUDINI": "D:/hdMoonray/install/houdini" },
-        { "MOONRAY_CORE": "D:/hdMoonray/install/core" },
+        { "MOONRAY_HOUDINI": "@CMAKE_INSTALL_PREFIX@" },
+        { "MOONRAY_CORE": "@MOONRAY_CORE@" },
         { "PATH": { "value": [
             "$MOONRAY_HOUDINI/bin",
             "$MOONRAY_CORE/bin",
-            "D:/hdMoonray/build/vcpkg_installed/x64-windows/bin",
-            "D:/hdMoonray/tools/oidn/bin"
+            "@VCPKG_INSTALLED_DIR@/@VCPKG_TARGET_TRIPLET@/bin",
+            "@HDM_ROOT@/tools/oidn/bin"
         ], "method": "append" } },
         { "PXR_PLUGINPATH_NAME": { "value": "$MOONRAY_HOUDINI/plugin/pxr", "method": "prepend" } },
         { "RDL2_DSO_PATH": "$MOONRAY_CORE/rdl2dso" },

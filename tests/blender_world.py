@@ -1,5 +1,5 @@
 # World parity, MoonRay vs Cycles, seen through an equirectangular camera with a sphere and a floor:
-#   blender.exe -b --factory-startup --python D:\hdMoonray\tests\blender_world.py -- <addon_parent> <out_dir> [case...]
+#   blender.exe -b --factory-startup --python tests\blender_world.py -- <addon_parent> <out_dir> [case...]
 # Writes <out_dir>/world_<case>_{moonray,cycles}.png and a generated test HDRI (world_test.exr).
 import math
 import sys

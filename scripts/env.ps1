@@ -1,10 +1,10 @@
-# Dot-source in a build shell: . D:\hdMoonray\scripts\env.ps1
+# Dot-source in a build shell: . scripts\env.ps1
 # Puts the portable toolchain on PATH and loads the MSVC x64 environment (VS 2022 Build Tools).
 $root  = Split-Path $PSScriptRoot -Parent
 $tools = Join-Path $root 'tools'
 $env:VCPKG_ROOT = Join-Path $tools 'vcpkg'
 $env:VCPKG_DISABLE_METRICS = '1'
-# Keep vcpkg build trees and binary cache on D: (C: is small).
+# Keep vcpkg build trees and binary cache inside the repo folder.
 $env:VCPKG_DEFAULT_BINARY_CACHE = Join-Path $root 'build\vcpkg-cache'
 New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
 $env:PATH = @("$tools\cmake\bin", "$tools\ninja", "$tools\ispc\bin", "$tools\winflexbison", "$tools\oidn\bin", $env:VCPKG_ROOT, $env:PATH) -join ';'

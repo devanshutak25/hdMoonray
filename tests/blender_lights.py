@@ -1,5 +1,5 @@
 # One scene per Blender light type, rendered with MoonRay (and Cycles for comparison):
-#   blender.exe -b --factory-startup --python D:\hdMoonray\tests\blender_lights.py -- <addon_parent> <out_dir> [hdri]
+#   blender.exe -b --factory-startup --python tests\blender_lights.py -- <addon_parent> <out_dir> [hdri]
 # Writes <out_dir>/lights_<type>_{moonray,cycles}.png. With an HDRI path, also renders an HDRI-lit scene.
 import math
 import sys

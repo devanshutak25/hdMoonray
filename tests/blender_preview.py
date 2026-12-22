@@ -1,5 +1,5 @@
 # Material and world previews through the MoonRay engine (bl_use_preview), headless:
-#   blender.exe -b --factory-startup --python D:\hdMoonray\tests\blender_preview.py -- <addon_parent> <out_dir>
+#   blender.exe -b --factory-startup --python tests\blender_preview.py -- <addon_parent> <out_dir>
 # The user's scene asks for a fisheye camera with depth of field and 1024 samples, which previews must ignore.
 # Renders every preview twice (crash and hang check), prints the time of each, fails on a black preview or one slower
 # than 30 s. Writes <out_dir>/previews.png (one tile per material, then the worlds).

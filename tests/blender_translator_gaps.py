@@ -1,5 +1,5 @@
 # Translator checks for the nodes the sweep can't cover by means alone, against Cycles:
-#   blender.exe -b --factory-startup --python D:\hdMoonray\tests\blender_translator_gaps.py -- <addon_parent> <out_dir>
+#   blender.exe -b --factory-startup --python tests\blender_translator_gaps.py -- <addon_parent> <out_dir>
 # 1. Camera-space nodes (Texture Coordinate Camera/Window, Camera Data, Vector Transform to/from camera) on a tilted
 #    plane seen by a perspective camera on a non-square image: per-pixel mean |MoonRay - Cycles|, fails if off.
 # 2. PNG pairs to compare by eye (<out_dir>/gaps_<scene>_{moonray,cycles}.png):

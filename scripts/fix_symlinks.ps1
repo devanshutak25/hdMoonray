@@ -1,6 +1,6 @@
 # Replace git symlinks (checked out as text files because core.symlinks=false) with directory junctions.
 # Junctions need no admin/Developer Mode. skip-worktree keeps `git status` clean.
-# Usage: pwsh -File scripts\fix_symlinks.ps1 [-Root D:\hdMoonray\src\openmoonray]
+# Usage: pwsh -File scripts\fix_symlinks.ps1 [-Root src\openmoonray]
 param([string]$Root = (Join-Path (Split-Path $PSScriptRoot -Parent) 'src\openmoonray'))
 $ErrorActionPreference = 'Stop'
 

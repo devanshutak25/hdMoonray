@@ -1,0 +1,2902 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Thu, 22 Aug 2024 00:19:05 +1000
+Subject: [PATCH 01/37] Initial windows support
+
+(cherry picked from commit 9cbdac70f1f3d5be0cc2abc17d0ea177343bca68)
+---
+ cmake/FindLog4cplus.cmake |  2 +-
+ cmake/MoonrayDso.cmake    | 48 ++++++++++++++++++++++++++++-----------
+ cmake/OMR_Platform.cmake  | 22 ++++++++++++++----
+ 3 files changed, 54 insertions(+), 18 deletions(-)
+
+diff --git a/cmake/FindLog4cplus.cmake b/cmake/FindLog4cplus.cmake
+index 818816c6903429fe923974e3ee47d47be13a2d8d..bd38b254340a34d38e699b6c7c20a220e51e0706 100644
+--- a/cmake/FindLog4cplus.cmake
++++ b/cmake/FindLog4cplus.cmake
+@@ -17,7 +17,7 @@ else()
+ endif()
+ 
+ find_library(Log4cplus_LIBRARIES
+-    NAMES log4cplus
++    NAMES log4cplus log4cplusU
+     HINTS $ENV{LOG4CPLUS_ROOT}/lib $ENV{Log4cplus_ROOT}/lib /usr/local/lib)
+ 
+ mark_as_advanced(Log4cplus_INCLUDE_DIR Log4cplus_INCLUDE_DIRS Log4cplus_LIBRARIES)
+diff --git a/cmake/MoonrayDso.cmake b/cmake/MoonrayDso.cmake
+index 101f9d3387292ed6fe0f0b4d4075177587915b02..247233d11da9091816d1172cb51868f1d97391ee 100644
+--- a/cmake/MoonrayDso.cmake
++++ b/cmake/MoonrayDso.cmake
+@@ -53,6 +53,13 @@ function(Moonray_dso_cxx_compile_options target)
+                 -march=core-avx2                # Specify the name of the target architecture
+                 -mavx                           # x86 options
+         )
++    elseif (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
++        target_compile_options(${target}
++            # TODO: Some if not all of these should probably be PUBLIC
++            PRIVATE
++                /arch:AVX2                      # Specify the name of the target architecture
++                /Zc:__cplusplus                 # Make sure the preprocessor is defined to check for C++ version
++        )
+     endif()
+ endfunction()
+ 
+@@ -60,7 +67,6 @@ function(Moonray_dso_ispc_compile_options target)
+     set(commonOptions
+         ${GLOBAL_ISPC_FLAGS}
+         --opt=force-aligned-memory          # always issue "aligned" vector load and store instructions
+-        --pic                               # Generate position-independent code.  Ignored for Windows target
+         #--werror                            # Treat warnings as errors
+         --wno-perf                          # Don't issue warnings related to performance-related issues
+     )
+@@ -76,6 +82,8 @@ function(Moonray_dso_ispc_compile_options target)
+         get_target_property(ISPC_HEADER_SUFFIX ${target} ISPC_HEADER_SUFFIX)
+         get_target_property(ISPC_HEADER_DIRECTORY ${target} ISPC_HEADER_DIRECTORY)
+         get_target_property(ISPC_INSTRUCTION_SETS ${target} ISPC_INSTRUCTION_SETS)
++        get_target_property(ISPC_ARCH ${target} ISPC_ARCH)
++        get_target_property(ISPC_TARGET_OS ${target} ISPC_TARGET_OS)
+ 
+         set(configDepFlags "")
+         if (CMAKE_BUILD_TYPE STREQUAL "Debug")
+@@ -113,9 +121,9 @@ function(Moonray_dso_ispc_compile_options target)
+                     -o ${objOut}
+                     -h "./${ISPC_HEADER_DIRECTORY}/${srcName}${ISPC_HEADER_SUFFIX}"
+                     -M -MF ${depFile}
+-                    --arch=aarch64                      # TODO: hardcoded...
++                    --arch=${ISPC_ARCH}
+                     --target=${ISPC_INSTRUCTION_SETS}
+-                    --target-os=macos
++                    --target-os=${ISPC_TARGET_OS}
+                     ${commonOptions}
+                     ${configDepFlags}
+                     "-I$<JOIN:$<TARGET_PROPERTY:${target},INCLUDE_DIRECTORIES>,;-I>"
+@@ -125,9 +133,12 @@ function(Moonray_dso_ispc_compile_options target)
+                 DEPFILE ${depFile}
+                 DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/${src})
+             list(APPEND ISPC_TARGET_OBJECTS ${objOut})
++            #set_source_files_properties(${ISPC_HEADER_DIRECTORY}/${srcName}${ISPC_HEADER_SUFFIX} PROPERTIES GENERATED)
+         endforeach()
+         target_link_libraries(${target}
+                 PRIVATE ${ISPC_TARGET_OBJECTS})
++        target_sources(${target}
++                PRIVATE ${ISPC_TARGET_OBJECTS})
+         add_custom_target(${target}_ispc_dep DEPENDS ${ISPC_TARGET_OBJECTS})
+         add_dependencies(${target} ${target}_ispc_dep)
+         # Store the ISPC dependency target name for later retrieval
+@@ -187,6 +198,10 @@ function(Moonray_dso_cxx_compile_definitions target)
+             _LIBCPP_ENABLE_CXX17_REMOVED_AUTO_PTR=1 # Clang - enable auto_ptr when targeting c++17
+             _LIBCPP_ENABLE_CXX17_REMOVED_RANDOM_SHUFFLE=1 # Clang - ensure std::random_shuffle is available
+             ${tbb_oneapi}                       # define TBB_ONEAPI if TBB version >= 2021.0
++            BOOST_ALL_DYN_LINK                  # MSVC
++            BOOST_ALL_NO_LIB                    # MSVC
++            NOMINMAX                            # MSVC
++            _USE_MATH_DEFINES                   # MSVC
+ 
+             $<$<BOOL:${MOONRAY_DWA_BUILD}>:
+                 DWA_OPENVDB                     # Enables some SIMD computations in DWA's version of openvdb
+@@ -216,17 +231,18 @@ function(Moonray_dso_cxx_compile_features target)
+ endfunction()
+ 
+ function(Moonray_dso_link_options target)
+-    if(NOT IsDarwinPlatform)
+-        target_link_options(${target}
+-            PRIVATE
+-                -Wl,--enable-new-dtags              # Use RUNPATH instead of RPATH
+-        )
+-    else()
++    if(IsWindowsPlatform)
++    elseif(IsDarwinPlatform)
+         target_link_options(${target}
+             PRIVATE
+                 -Wl,-ld_classic
+                 -undefined dynamic_lookup
+     )
++    else()
++        target_link_options(${target}
++            PRIVATE
++                -Wl,--enable-new-dtags              # Use RUNPATH instead of RPATH
++        )
+     endif()
+ endfunction()
+ 
+@@ -272,8 +288,8 @@ function(moonray_dso_simple targetName)
+ 
+     # full dso
+     set_target_properties(${targetName} PROPERTIES PREFIX "") # removes "lib" prefix from .so
+-    if(IsDarwinPlatform)
+-        set_target_properties(${targetName} PROPERTIES SUFFIX ".so") # switch .dylib for .so
++    if(IsDarwinPlatform OR IsWindowsPlatform)
++        set_target_properties(${targetName} PROPERTIES SUFFIX ".so") # switch .dylib/.dll for .so
+     endif()
+     target_sources(${targetName} PRIVATE ${src})
+     target_include_directories(${targetName} PRIVATE ${includeDir})
+@@ -286,6 +302,10 @@ function(moonray_dso_simple targetName)
+     # proxy dso
+     set_target_properties(${targetName}_proxy PROPERTIES
+         PREFIX "" OUTPUT_NAME ${dsoName} SUFFIX ".so.proxy")
++    if(IsWindowsPlatform)
++        set_target_properties(${targetName}_proxy PROPERTIES ARCHIVE_NAME ${targetName}_proxy)
++        set_target_properties(${targetName}_proxy PROPERTIES PDB_NAME ${targetName}_proxy)
++    endif()
+     target_sources(${targetName}_proxy PRIVATE ${attrs})
+     target_include_directories(${targetName}_proxy PRIVATE ${includeDir})
+     target_link_libraries(${targetName}_proxy PUBLIC SceneRdl2::scene_rdl2)
+@@ -406,7 +426,7 @@ function(moonray_ispc_dso name)
+         COMMAND
+             ${CMAKE_COMMAND} -E make_directory ${genDir}
+         COMMAND
+-            ${ISPC_DSO_GEN_SCRIPT} ${jsonSrc}
++            ${PYTHON_EXECUTABLE} ${ISPC_DSO_GEN_SCRIPT} ${jsonSrc}
+             -o ${genDir} -i ${jsonIncludeDir}
+         DEPENDS
+             ${jsonSrc}
+@@ -414,6 +434,7 @@ function(moonray_ispc_dso name)
+             ${CMAKE_CURRENT_LIST_DIR}
+         COMMENT
+             "Generating DSO files from ${jsonSrc}"
++        VERBATIM
+     )
+ 
+     # Mark files as generated so CMake doesn't expect them to exist at configure time
+@@ -426,7 +447,6 @@ function(moonray_ispc_dso name)
+         PROPERTIES
+             GENERATED TRUE
+     )
+-
+     # compile ispc to .o
+     set(objLib ${name}_objlib)
+     add_library(${objLib} OBJECT ${ispcSrc} ${genDir}/attributes.isph)
+@@ -441,6 +461,8 @@ function(moonray_ispc_dso name)
+         ISPC_HEADER_SUFFIX _ispc_stubs.h
+         ISPC_HEADER_DIRECTORY /${relBinDir}
+         ISPC_INSTRUCTION_SETS ${GLOBAL_ISPC_INSTRUCTION_SETS}
++        ISPC_ARCH ${GLOBAL_ISPC_ARCH}
++        ISPC_TARGET_OS ${GLOBAL_ISPC_TARGET_OS}
+         LINKER_LANGUAGE CXX
+     )
+     target_link_libraries(${objLib} PRIVATE ${ARG_DEPENDENCIES})
+diff --git a/cmake/OMR_Platform.cmake b/cmake/OMR_Platform.cmake
+index 6a38c8f30c664ef9b4210423876314cebbfe2088..dab96efb82d125145ec3dc20865129d2b0a2d855 100644
+--- a/cmake/OMR_Platform.cmake
++++ b/cmake/OMR_Platform.cmake
+@@ -65,24 +65,38 @@ if(IsDarwinPlatform)
+     set(CMAKE_XCODE_ATTRIBUTE_OTHER_CODE_SIGN_FLAGS "-o linker-signed")
+     set(GLOBAL_LINK_FLAGS "-Wl,-ld_classic")
+     set(GLOBAL_INSTALL_RPATH "@loader_path/" "@loader_path/../lib")
+-    set(GLOBAL_ISPC_FLAGS -D__aarch64__ -D__APPLE__ -D__ARM_NEON__)
++    set(GLOBAL_ISPC_FLAGS -D__aarch64__ -D__APPLE__ -D__ARM_NEON__ --pic)
+     set(GLOBAL_ISPC_INSTRUCTION_SETS neon-i32x4)
+     set(CMAKE_OSX_ARCHITECTURES arm64)
+-else() # Linux/Windows
++    set(GLOBAL_ISPC_ARCH aarch64)
++    set(GLOBAL_ISPC_TARGET_OS macos)
++elseif(IsLinuxPlatform)
+     set(GLOBAL_CPP_FLAGS __AVX__)
+     set(GLOBAL_LINK_FLAGS "-Wl,--enable-new-dtags")
+     set(GLOBAL_INSTALL_RPATH "$ORIGIN" "$ORIGIN/../lib64" "${COMPILER_LIBRARY_DIR}")
++    set(GLOBAL_ISPC_FLAGS --pic)
+     set(GLOBAL_ISPC_INSTRUCTION_SETS avx2-i32x8)
++elseif(IsWindowsPlatform)
++    set(GLOBAL_CPP_FLAGS __AVX__)
++    set(GLOBAL_INSTALL_RPATH "$ORIGIN" "$ORIGIN/../lib64" "${COMPILER_LIBRARY_DIR}")
++    set(GLOBAL_ISPC_FLAGS -D__x86_64__ -D__WIN32__ -D__AVX__ -D__AVX2__ --dllexport)
++    set(GLOBAL_ISPC_INSTRUCTION_SETS avx2-i32x8)
++    set(ISPC_COMPILER $ENV{ISPC} CACHE STRING "Path to ISPC compiler")
++    set(GLOBAL_ISPC_ARCH x86-64)
++    set(GLOBAL_ISPC_TARGET_OS windows)
++    set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS 1) # Windows needs to be explicit with exporting symbols
++    if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
++        set(CMAKE_CXX_STANDARD 17)
++    endif()
+ endif()
+ 
+ # ================================================
+ # Options
+ # ================================================
+-if(IsLinuxPlatform)
++if(IsLinuxPlatform OR IsWindowsPlatform)
+     option(MOONRAY_USE_OPTIX "Whether to enable XPU mode and Optix denoising" YES)
+ elseif(IsDarwinPlatform)
+     option(MOONRAY_USE_METAL "Whether to enable XPU mode and OIDN Metal denoising" YES)
+ endif()
+ 
+ 
+-
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Sun, 22 Dec 2024 21:54:30 +1100
+Subject: [PATCH 02/37] Bring the cmake modifications from scene_rdl2 that gets
+ rdl2_json_exporter to work at build-time on windows
+
+(cherry picked from commit 0203e0f0fa4518680b28ad45d7aaa2cf1e77f381)
+---
+ cmake/MoonrayDso.cmake | 21 +++++++++++++++++++--
+ 1 file changed, 19 insertions(+), 2 deletions(-)
+
+diff --git a/cmake/MoonrayDso.cmake b/cmake/MoonrayDso.cmake
+index 247233d11da9091816d1172cb51868f1d97391ee..8ecc9e65b9d3cb0660a65be3bb545c082b8901c9 100644
+--- a/cmake/MoonrayDso.cmake
++++ b/cmake/MoonrayDso.cmake
+@@ -530,19 +530,36 @@ function(moonray_ispc_dso name)
+        else()
+            set(configDir "")
+        endif()
++
+        set(proxyDsoPath "${CMAKE_CURRENT_BINARY_DIR}/${configDir}/${name}.so.proxy")
++
++       if(IsWindowsPlatform)
++           # To run rdl2_json_exporter at build-time, ensure required runtime
++           # libraries are available to dynamically link with.
++           list(APPEND _env_list
++               ${CMAKE_PREFIX_PATH}/bin
++               ${CMAKE_PREFIX_PATH}/lib
++               $ENV{PATH}
++           )
++           cmake_path(CONVERT "${_env_list}" TO_NATIVE_PATH_LIST _native_env_list)
++           set(jsonExporterCommand
++               ${CMAKE_COMMAND} -E env "PATH=${_native_env_list}"
++               rdl2_json_exporter)
++       else()
++           set(jsonExporterCommand rdl2_json_exporter)
++       endif()
++
+        add_custom_command(TARGET ${name} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/rdl2dso
+            COMMAND ${CMAKE_COMMAND} -E create_symlink $<TARGET_FILE:${name}> ${CMAKE_BINARY_DIR}/rdl2dso/$<TARGET_FILE_NAME:${name}>
+            COMMAND ${CMAKE_COMMAND} -E create_symlink $<TARGET_FILE:${name}_proxy> ${CMAKE_BINARY_DIR}/rdl2dso/$<TARGET_FILE_NAME:${name}_proxy>
+-           COMMAND rdl2_json_exporter --dso_path ${CMAKE_CURRENT_BINARY_DIR}/${configDir}
++           COMMAND ${jsonExporterCommand} --dso_path ${CMAKE_CURRENT_BINARY_DIR}/${configDir}
+                --in ${proxyDsoPath}
+                --out ${CMAKE_CURRENT_BINARY_DIR}/${name}.json
+            COMMENT "Creating symlinks and generating JSON metadata for ${name}"
+            VERBATIM
+        )
+    endif()
+-
+     if (NOT ARG_SKIP_INSTALL)
+         install(TARGETS ${name} COMPONENT ${name}
+             LIBRARY DESTINATION ${RDL2DSO_INSTALL_DIR}
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Sun, 22 Dec 2024 22:04:37 +1100
+Subject: [PATCH 03/37] MSVC - Prevent naming collisions of lib/pdbs with
+ proxied DSOs
+
+(cherry picked from commit 8bd78b2c3ad91fa8f492ee17a9155a00af4d8dfd)
+---
+ cmake/MoonrayDso.cmake | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/cmake/MoonrayDso.cmake b/cmake/MoonrayDso.cmake
+index 8ecc9e65b9d3cb0660a65be3bb545c082b8901c9..a99e85f97bc58f177aefa929af1365de32ce51bd 100644
+--- a/cmake/MoonrayDso.cmake
++++ b/cmake/MoonrayDso.cmake
+@@ -510,6 +510,10 @@ function(moonray_ispc_dso name)
+     add_library(${name}_proxy SHARED "")
+     set_target_properties(${name}_proxy PROPERTIES
+         PREFIX "" OUTPUT_NAME ${name} SUFFIX ".so.proxy")
++    if(IsWindowsPlatform)
++        set_target_properties(${name}_proxy PROPERTIES ARCHIVE_NAME ${name}_proxy)
++        set_target_properties(${name}_proxy PROPERTIES PDB_NAME ${name}_proxy)
++    endif()
+     target_compile_features(${name}_proxy
+         PRIVATE cxx_std_17)
+     target_sources(${name}_proxy PRIVATE ${genDir}/attributes.cc)
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Tue, 1 Apr 2025 22:12:52 +1100
+Subject: [PATCH 04/37] Microhttpd has include/microhttpd as an include
+ directory on windows
+
+(cherry picked from commit 83e002ff2aabbcbdfdfd3cc064f994a25ae8ccc7)
+---
+ cmake/FindMicrohttpd.cmake | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/cmake/FindMicrohttpd.cmake b/cmake/FindMicrohttpd.cmake
+index 2ac634acc5b37b508ee22fcb6269303d64fdaa62..82a739528737f7e20d265b0968efab6128d75480 100644
+--- a/cmake/FindMicrohttpd.cmake
++++ b/cmake/FindMicrohttpd.cmake
+@@ -3,7 +3,7 @@
+ 
+ find_path(Microhttpd_INCLUDE_DIRS
+   NAMES microhttpd.h
+-  HINTS $ENV{LIBMICROHTTPD_ROOT}/include /usr/include)
++  HINTS $ENV{LIBMICROHTTPD_ROOT}/include $ENV{LIBMICROHTTPD_ROOT}/include/microhttpd /usr/include)
+ find_library(Microhttpd_LIBRARY
+   NAMES microhttpd
+   HINTS $ENV{LIBMICROHTTPD_ROOT}/lib /lib64)
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Sat, 5 Jul 2025 23:13:44 -0600
+Subject: [PATCH 05/37] NUMA_SUPPORT definition
+
+(cherry picked from commit 40b548ad573d40770bb7c31ea24a038b18d142e4)
+---
+ cmake/OMR_Platform.cmake | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/cmake/OMR_Platform.cmake b/cmake/OMR_Platform.cmake
+index dab96efb82d125145ec3dc20865129d2b0a2d855..5a64ea6e306f2fc58091a12713e1ac3c27a065b8 100644
+--- a/cmake/OMR_Platform.cmake
++++ b/cmake/OMR_Platform.cmake
+@@ -36,6 +36,7 @@ endif()
+ 
+ if(IsLinuxPlatform)
+     list(APPEND GLOBAL_COMPILE_DEFINITIONS PLATFORM_LINUX)
++    list(APPEND GLOBAL_COMPILE_DEFINITIONS NUMA_SUPPORT)
+ endif()
+ 
+ if(IsDarwinPlatform)
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Sun, 6 Jul 2025 14:51:52 -0600
+Subject: [PATCH 06/37] Remove OPENVDB_USE_LOG4CPLUS for now on Windows until
+ OpenVDB is updated
+
+(cherry picked from commit 28a850d699015530b63b0d1e4f64318357bf1a66)
+---
+ cmake/MoonrayDso.cmake | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/cmake/MoonrayDso.cmake b/cmake/MoonrayDso.cmake
+index a99e85f97bc58f177aefa929af1365de32ce51bd..7fb2b6ca42e1e17094d3eea070e4269f7ec6a121 100644
+--- a/cmake/MoonrayDso.cmake
++++ b/cmake/MoonrayDso.cmake
+@@ -185,7 +185,7 @@ function(Moonray_dso_cxx_compile_definitions target)
+             BOOST_FILESYSTEM_VERSION=3          # TODO: add comment
+             DWA_BOOST_VERSION=1073000           # TODO: add comment
+             OPENVDB_USE_BLOSC                   # TODO: Move this to where it is needed?
+-            OPENVDB_USE_LOG4CPLUS               # TODO: Move this to where it is needed?
++            $<IF:$<NOT:$<BOOL:${IsWindowsPlatform}>>,OPENVDB_USE_LOG4CPLUS,> # TODO: Alex get OpenVDB to work with LOG4CPLUS windows
+             DWREAL_IS_DOUBLE=1                  # TODO: add comment
+             dwreal=double                       # TODO: add comment
+             GL_GLEXT_PROTOTYPES=1               # TODO: add comment
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Mon, 7 Jul 2025 00:34:02 -0600
+Subject: [PATCH 07/37] Ensures jsoncpp and log4cplus copies over to
+ executables like rdl2_json_exporter so it runs correctly during the build
+ process
+
+(cherry picked from commit c7490d7c6c0b700c588f0775654e71c06d22c507)
+---
+ cmake/FindJsonCpp.cmake   | 12 ++++++++++--
+ cmake/FindLog4cplus.cmake |  9 +++++++--
+ 2 files changed, 17 insertions(+), 4 deletions(-)
+
+diff --git a/cmake/FindJsonCpp.cmake b/cmake/FindJsonCpp.cmake
+index 5693e12d56318dc900759af7e578e83bd649ac14..4fe7a4d293fa72da466f575edfef4aea3910ac3b 100644
+--- a/cmake/FindJsonCpp.cmake
++++ b/cmake/FindJsonCpp.cmake
+@@ -16,6 +16,9 @@
+ #   where to find json.h etc...
+ # ``JsonCpp_LIBRARIES``
+ #   the libraries to link against to use jsoncpp
++# ``JsonCpp_DLLS``
++#   the DLLs (on windows) to ensure it copies over for executables during the
++#   build process.
+ #
+ find_path(JsonCpp_INCLUDE_DIR
+   NAMES json.h
+@@ -28,6 +31,10 @@ set(JsonCpp_INCLUDE_DIRS ${JsonCpp_INCLUDE_DIR}/..)
+ find_library(JsonCpp_LIBRARIES
+   NAMES json jsoncpp
+   HINTS $ENV{JSONCPP_ROOT}/lib $ENV{JsonCpp_ROOT}/lib /usr/local/lib)
++
++find_file(JsonCpp_DLLS
++  NAMES json.dll jsoncpp.dll
++  HINTS $ENV{JSONCPP_ROOT}/lib $ENV{JsonCpp_ROOT}/lib $ENV{JSONCPP_ROOT}/bin $ENV{JsonCpp_ROOT}/bin)
+ mark_as_advanced(JsonCpp_INCLUDE_DIR JsonCpp_INCLUDE_DIRS JsonCpp_LIBRARIES)
+ 
+ include(FindPackageHandleStandardArgs)
+@@ -36,10 +43,11 @@ find_package_handle_standard_args(JsonCpp
+ )
+ 
+ if (JsonCpp_FOUND AND NOT TARGET JsonCpp::JsonCpp)
+-    add_library(JsonCpp::JsonCpp UNKNOWN IMPORTED)
++    add_library(JsonCpp::JsonCpp SHARED IMPORTED)
+     set_target_properties(JsonCpp::JsonCpp PROPERTIES
+       IMPORTED_LINK_INTERFACE_LANGUAGES "CXX"
+-      IMPORTED_LOCATION "${JsonCpp_LIBRARIES}"
++      IMPORTED_IMPLIB "${JsonCpp_LIBRARIES}"
++      IMPORTED_LOCATION "${JsonCpp_DLLS}"
+       INTERFACE_INCLUDE_DIRECTORIES "${JsonCpp_INCLUDE_DIRS}")
+ endif()
+ 
+diff --git a/cmake/FindLog4cplus.cmake b/cmake/FindLog4cplus.cmake
+index bd38b254340a34d38e699b6c7c20a220e51e0706..a30398cc01b43e295bbeca4b1332727d64979985 100644
+--- a/cmake/FindLog4cplus.cmake
++++ b/cmake/FindLog4cplus.cmake
+@@ -20,6 +20,10 @@ find_library(Log4cplus_LIBRARIES
+     NAMES log4cplus log4cplusU
+     HINTS $ENV{LOG4CPLUS_ROOT}/lib $ENV{Log4cplus_ROOT}/lib /usr/local/lib)
+ 
++find_file(Log4cplus_DLLS
++  NAMES log4cplus.dll log4cplusU.dll
++  HINTS $ENV{LOG4CPLUS_ROOT}/lib $ENV{Log4cplus_ROOT}/lib $ENV{LOG4CPLUS_ROOT}/bin $ENV{Log4cplus_ROOT}/bin)
++
+ mark_as_advanced(Log4cplus_INCLUDE_DIR Log4cplus_INCLUDE_DIRS Log4cplus_LIBRARIES)
+ 
+ include(FindPackageHandleStandardArgs)
+@@ -28,10 +32,11 @@ find_package_handle_standard_args(Log4cplus
+ )
+ 
+ if (Log4cplus_FOUND AND NOT TARGET Log4cplus::Log4cplus)
+-    add_library(Log4cplus::Log4cplus UNKNOWN IMPORTED)
++    add_library(Log4cplus::Log4cplus SHARED IMPORTED)
+     set_target_properties(Log4cplus::Log4cplus PROPERTIES
+         IMPORTED_LINK_INTERFACE_LANGUAGES "CXX"
+-        IMPORTED_LOCATION "${Log4cplus_LIBRARIES}"
++        IMPORTED_IMPLIB "${Log4cplus_LIBRARIES}"
++        IMPORTED_LOCATION "${Log4cplus_DLLS}"
+         INTERFACE_INCLUDE_DIRECTORIES "${Log4cplus_INCLUDE_DIRS}")
+ endif()
+ 
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Tue, 8 Jul 2025 13:56:01 -0600
+Subject: [PATCH 08/37] RDL2_DSO_EXPORT for AttributeKey (might not be needed
+ with EXPORT_ALL_SYMBOLS) and extern "C" for ISPC attribute structs so ISPC
+ can find those
+
+(cherry picked from commit 9cfe13bbc96a6e9bc4924c54238760baa1319300)
+---
+ build_scripts/ispc_dso_generate | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/build_scripts/ispc_dso_generate b/build_scripts/ispc_dso_generate
+index 17008e69349c55e2bdb902563fc8c3d30acd2903..401331fddc3e797df64c0be677489db58133dfe3 100755
+--- a/build_scripts/ispc_dso_generate
++++ b/build_scripts/ispc_dso_generate
+@@ -213,6 +213,7 @@ def gen_attributes_cc(shader,ns):
+     text += 'using namespace scene_rdl2::rdl2;\n'
+     text += 'RDL2_DSO_ATTR_DECLARE_NS(' + ns + ')\n'
+     for attr, data in shader['attributes'].items():
++        text += 'RDL2_DSO_EXPORT '
+         if 'multi' in data:
+             for i in range(int(data['multi'])):
+                 multiAttr = attr + str(i)
+@@ -270,7 +271,7 @@ def declareISPCAttributeKey(data, attr, ns):
+     if keyType != 'UNKNOWN_ATTR_TYPE':
+         text = ('namespace ' + ns + ' { extern AttributeKey<%s> %s;' %
+                  (data['type'], attr) + ' }\n')
+-        text += ('%s *%s = (%s *) &%s::%s;\n' %
++        text += ('extern "C" %s *%s = (%s *) &%s::%s;\n' %
+                  (keyType, attr, keyType, ns, attr))
+     else:
+         text = ''
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Mon, 28 Jul 2025 14:19:23 -0600
+Subject: [PATCH 09/37] Fixups to DSO generation on windows
+
+(cherry picked from commit 9d8134aac50917c359672e51807f17f619f4a835)
+---
+ cmake/MoonrayDso.cmake | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/cmake/MoonrayDso.cmake b/cmake/MoonrayDso.cmake
+index 7fb2b6ca42e1e17094d3eea070e4269f7ec6a121..b3b4ce8745730064c3bf4600c43f19001318be59 100644
+--- a/cmake/MoonrayDso.cmake
++++ b/cmake/MoonrayDso.cmake
+@@ -544,6 +544,10 @@ function(moonray_ispc_dso name)
+                ${CMAKE_PREFIX_PATH}/bin
+                ${CMAKE_PREFIX_PATH}/lib
+                $ENV{PATH}
++               $ENV{BUILD_DIR}/bin
++               $ENV{BUILD_DIR}/lib
++               $ENV{DEPS_ROOT}/bin
++               $ENV{DEPS_ROOT}/lib
+            )
+            cmake_path(CONVERT "${_env_list}" TO_NATIVE_PATH_LIST _native_env_list)
+            set(jsonExporterCommand
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Sat, 2 Aug 2025 23:40:11 -0600
+Subject: [PATCH 10/37] Install dso into the proper directory rdl2dso on
+ windows
+
+(cherry picked from commit b4b9441eae887035357d166f06cf2130fc0a6db9)
+---
+ cmake/MoonrayDso.cmake | 101 ++++++++++++++++++++++++++++-------------
+ 1 file changed, 70 insertions(+), 31 deletions(-)
+
+diff --git a/cmake/MoonrayDso.cmake b/cmake/MoonrayDso.cmake
+index b3b4ce8745730064c3bf4600c43f19001318be59..e4c5a3182faeacea77e097c85ba0f3129e33a2cc 100644
+--- a/cmake/MoonrayDso.cmake
++++ b/cmake/MoonrayDso.cmake
+@@ -334,22 +334,39 @@ function(moonray_dso_simple targetName)
+            ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json)
+ 
+        # copy resulting DSOs to <build>/rdl2dso dir to be found by tests
+-       add_custom_command(TARGET ${targetName} POST_BUILD
+-           COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/rdl2dso
+-           COMMAND ${CMAKE_COMMAND} -E create_symlink $<TARGET_FILE:${targetName}> ${CMAKE_BINARY_DIR}/rdl2dso/$<TARGET_FILE_NAME:${targetName}>
+-           COMMAND ${CMAKE_COMMAND} -E create_symlink $<TARGET_FILE:${targetName}_proxy> ${CMAKE_BINARY_DIR}/rdl2dso/$<TARGET_FILE_NAME:${targetName}_proxy>
+-       )
++       if (IsWindowsPlatform)
++           add_custom_command(TARGET ${targetName} POST_BUILD
++               COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/rdl2dso
++               COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:${targetName}> ${CMAKE_BINARY_DIR}/rdl2dso/$<TARGET_FILE_NAME:${targetName}>
++               COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:${targetName}_proxy> ${CMAKE_BINARY_DIR}/rdl2dso/$<TARGET_FILE_NAME:${targetName}_proxy>
++           )
++       else()
++           add_custom_command(TARGET ${targetName} POST_BUILD
++               COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/rdl2dso
++               COMMAND ${CMAKE_COMMAND} -E create_symlink $<TARGET_FILE:${targetName}> ${CMAKE_BINARY_DIR}/rdl2dso/$<TARGET_FILE_NAME:${targetName}>
++               COMMAND ${CMAKE_COMMAND} -E create_symlink $<TARGET_FILE:${targetName}_proxy> ${CMAKE_BINARY_DIR}/rdl2dso/$<TARGET_FILE_NAME:${targetName}_proxy>
++           )
++       endif()
+    endif()
+ 
+     if (NOT ARG_SKIP_INSTALL)
+-        install(TARGETS ${targetName} COMPONENT ${targetName}
+-            LIBRARY DESTINATION ${RDL2DSO_INSTALL_DIR}
+-            NAMELINK_SKIP
+-            )
+-        install(TARGETS ${targetName}_proxy COMPONENT ${targetName}
+-            LIBRARY DESTINATION ${RDL2DSO_INSTALL_DIR}
+-            NAMELINK_SKIP
+-            )
++        if (IsWindowsPlatform)
++            install(TARGETS ${targetName} COMPONENT ${targetName}
++                RUNTIME DESTINATION ${RDL2DSO_INSTALL_DIR}
++                )
++            install(TARGETS ${targetName}_proxy COMPONENT ${targetName}
++                RUNTIME DESTINATION ${RDL2DSO_INSTALL_DIR}
++                )
++        else()
++            install(TARGETS ${targetName} COMPONENT ${targetName}
++                LIBRARY DESTINATION ${RDL2DSO_INSTALL_DIR}
++                NAMELINK_SKIP
++                )
++            install(TARGETS ${targetName}_proxy COMPONENT ${targetName}
++                LIBRARY DESTINATION ${RDL2DSO_INSTALL_DIR}
++                NAMELINK_SKIP
++                )
++        endif()
+         if (NOT ARG_TEST_DSO)
+             install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+                 COMPONENT ${targetName} DESTINATION coredata
+@@ -557,26 +574,48 @@ function(moonray_ispc_dso name)
+            set(jsonExporterCommand rdl2_json_exporter)
+        endif()
+ 
+-       add_custom_command(TARGET ${name} POST_BUILD
+-           COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/rdl2dso
+-           COMMAND ${CMAKE_COMMAND} -E create_symlink $<TARGET_FILE:${name}> ${CMAKE_BINARY_DIR}/rdl2dso/$<TARGET_FILE_NAME:${name}>
+-           COMMAND ${CMAKE_COMMAND} -E create_symlink $<TARGET_FILE:${name}_proxy> ${CMAKE_BINARY_DIR}/rdl2dso/$<TARGET_FILE_NAME:${name}_proxy>
+-           COMMAND ${jsonExporterCommand} --dso_path ${CMAKE_CURRENT_BINARY_DIR}/${configDir}
+-               --in ${proxyDsoPath}
+-               --out ${CMAKE_CURRENT_BINARY_DIR}/${name}.json
+-           COMMENT "Creating symlinks and generating JSON metadata for ${name}"
+-           VERBATIM
+-       )
++      if (IsWindowsPlatform)
++          add_custom_command(TARGET ${name} POST_BUILD
++              COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/rdl2dso
++              COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:${name}> ${CMAKE_BINARY_DIR}/rdl2dso/$<TARGET_FILE_NAME:${name}>
++              COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:${name}_proxy> ${CMAKE_BINARY_DIR}/rdl2dso/$<TARGET_FILE_NAME:${name}_proxy>
++              COMMAND ${jsonExporterCommand} --dso_path ${CMAKE_BINARY_DIR}/rdl2dso
++                  --in ${CMAKE_BINARY_DIR}/rdl2dso/$<TARGET_FILE_NAME:${name}_proxy>
++                  --out ${CMAKE_CURRENT_BINARY_DIR}/${name}.json
++              COMMENT "Copying DSOs and generating JSON metadata for ${name}"
++              VERBATIM
++          )
++      else()
++          add_custom_command(TARGET ${name} POST_BUILD
++              COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/rdl2dso
++              COMMAND ${CMAKE_COMMAND} -E create_symlink $<TARGET_FILE:${name}> ${CMAKE_BINARY_DIR}/rdl2dso/$<TARGET_FILE_NAME:${name}>
++              COMMAND ${CMAKE_COMMAND} -E create_symlink $<TARGET_FILE:${name}_proxy> ${CMAKE_BINARY_DIR}/rdl2dso/$<TARGET_FILE_NAME:${name}_proxy>
++              COMMAND ${jsonExporterCommand} --dso_path ${CMAKE_CURRENT_BINARY_DIR}/${configDir}
++                  --in ${proxyDsoPath}
++                  --out ${CMAKE_CURRENT_BINARY_DIR}/${name}.json
++              COMMENT "Creating symlinks and generating JSON metadata for ${name}"
++              VERBATIM
++          )
++      endif()
+    endif()
+     if (NOT ARG_SKIP_INSTALL)
+-        install(TARGETS ${name} COMPONENT ${name}
+-            LIBRARY DESTINATION ${RDL2DSO_INSTALL_DIR}
+-            NAMELINK_SKIP
+-        )
+-        install(TARGETS ${name}_proxy COMPONENT ${name}
+-            LIBRARY DESTINATION ${RDL2DSO_INSTALL_DIR}
+-            NAMELINK_SKIP
+-        )
++        if (IsWindowsPlatform)
++            install(TARGETS ${name} COMPONENT ${name}
++                RUNTIME DESTINATION ${RDL2DSO_INSTALL_DIR}
++            )
++            install(TARGETS ${name}_proxy COMPONENT ${name}
++                RUNTIME DESTINATION ${RDL2DSO_INSTALL_DIR}
++            )
++        else()
++            install(TARGETS ${name} COMPONENT ${name}
++                LIBRARY DESTINATION ${RDL2DSO_INSTALL_DIR}
++                NAMELINK_SKIP
++            )
++            install(TARGETS ${name}_proxy COMPONENT ${name}
++                LIBRARY DESTINATION ${RDL2DSO_INSTALL_DIR}
++                NAMELINK_SKIP
++            )
++        endif()
+         if (NOT ARG_TEST_DSO)
+             install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${name}.json
+                 COMPONENT ${name} DESTINATION coredata
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Fri, 17 Oct 2025 11:33:34 +1100
+Subject: [PATCH 11/37] Get the Ninja generator to work by ensuring filenames
+ are unique and not overlapping in targets
+
+(cherry picked from commit 64dc2aeb18d6251ea94838947d5c0907ccd777a1)
+---
+ cmake/MoonrayDso.cmake   | 69 +++++++++++++++++++++++++++-------------
+ cmake/OMR_Platform.cmake |  5 ++-
+ 2 files changed, 49 insertions(+), 25 deletions(-)
+
+diff --git a/cmake/MoonrayDso.cmake b/cmake/MoonrayDso.cmake
+index e4c5a3182faeacea77e097c85ba0f3129e33a2cc..7d9d1df38a7a1c4357819bb8835789f7bbc7b6a2 100644
+--- a/cmake/MoonrayDso.cmake
++++ b/cmake/MoonrayDso.cmake
+@@ -53,7 +53,7 @@ function(Moonray_dso_cxx_compile_options target)
+                 -march=core-avx2                # Specify the name of the target architecture
+                 -mavx                           # x86 options
+         )
+-    elseif (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
++    elseif (MSVC)
+         target_compile_options(${target}
+             # TODO: Some if not all of these should probably be PUBLIC
+             PRIVATE
+@@ -303,7 +303,7 @@ function(moonray_dso_simple targetName)
+     set_target_properties(${targetName}_proxy PROPERTIES
+         PREFIX "" OUTPUT_NAME ${dsoName} SUFFIX ".so.proxy")
+     if(IsWindowsPlatform)
+-        set_target_properties(${targetName}_proxy PROPERTIES ARCHIVE_NAME ${targetName}_proxy)
++        set_target_properties(${targetName}_proxy PROPERTIES ARCHIVE_OUTPUT_NAME ${targetName}_proxy)
+         set_target_properties(${targetName}_proxy PROPERTIES PDB_NAME ${targetName}_proxy)
+     endif()
+     target_sources(${targetName}_proxy PRIVATE ${attrs})
+@@ -321,15 +321,40 @@ function(moonray_dso_simple targetName)
+        endif()
+        # Defines a custom command that when run generates the json files
+        # needed for third party apps
+-       add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+-           POST_BUILD
+-           COMMAND rdl2_json_exporter --dso_path ${CMAKE_CURRENT_BINARY_DIR}/${configDir}
+-           --in $<TARGET_FILE:${targetName}_proxy>
+-           --out ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+-           DEPENDS ${targetName}_proxy
+-           BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+-           VERBATIM
+-           )
++      if(IsWindowsPlatform)
++          # To run rdl2_json_exporter at build-time, ensure required runtime
++          # libraries are available to dynamically link with.
++          list(APPEND _env_list
++              ${CMAKE_PREFIX_PATH}/bin
++              ${CMAKE_PREFIX_PATH}/lib
++              $ENV{PATH}
++              $ENV{BUILD_DIR}/bin
++              $ENV{BUILD_DIR}/lib
++              $ENV{DEPS_ROOT}/bin
++              $ENV{DEPS_ROOT}/lib
++          )
++          cmake_path(CONVERT "${_env_list}" TO_NATIVE_PATH_LIST _native_env_list)
++          add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
++              POST_BUILD
++              COMMAND ${CMAKE_COMMAND} -E env "PATH=${_native_env_list}" rdl2_json_exporter
++              --dso_path "$<TARGET_FILE_DIR:${targetName}_proxy>"
++              --in $<TARGET_FILE:${targetName}_proxy>
++              --out ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
++              DEPENDS ${targetName}_proxy
++              BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
++              VERBATIM
++              )
++      else()
++          add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
++              POST_BUILD
++              COMMAND rdl2_json_exporter --dso_path ${CMAKE_CURRENT_BINARY_DIR}/${configDir}
++              --in $<TARGET_FILE:${targetName}_proxy>
++              --out ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
++              DEPENDS ${targetName}_proxy
++              BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
++              VERBATIM
++              )
++      endif()
+        add_custom_target(coredata_${targetName} ALL DEPENDS
+            ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json)
+ 
+@@ -528,7 +553,7 @@ function(moonray_ispc_dso name)
+     set_target_properties(${name}_proxy PROPERTIES
+         PREFIX "" OUTPUT_NAME ${name} SUFFIX ".so.proxy")
+     if(IsWindowsPlatform)
+-        set_target_properties(${name}_proxy PROPERTIES ARCHIVE_NAME ${name}_proxy)
++        set_target_properties(${name}_proxy PROPERTIES ARCHIVE_OUTPUT_NAME ${name}_proxy)
+         set_target_properties(${name}_proxy PROPERTIES PDB_NAME ${name}_proxy)
+     endif()
+     target_compile_features(${name}_proxy
+@@ -560,16 +585,16 @@ function(moonray_ispc_dso name)
+            list(APPEND _env_list
+                ${CMAKE_PREFIX_PATH}/bin
+                ${CMAKE_PREFIX_PATH}/lib
+-               $ENV{PATH}
+-               $ENV{BUILD_DIR}/bin
+-               $ENV{BUILD_DIR}/lib
+-               $ENV{DEPS_ROOT}/bin
+-               $ENV{DEPS_ROOT}/lib
+-           )
+-           cmake_path(CONVERT "${_env_list}" TO_NATIVE_PATH_LIST _native_env_list)
+-           set(jsonExporterCommand
+-               ${CMAKE_COMMAND} -E env "PATH=${_native_env_list}"
+-               rdl2_json_exporter)
++              $ENV{PATH}
++              $ENV{BUILD_DIR}/bin
++              $ENV{BUILD_DIR}/lib
++              $ENV{DEPS_ROOT}/bin
++              $ENV{DEPS_ROOT}/lib
++          )
++          cmake_path(CONVERT "${_env_list}" TO_NATIVE_PATH_LIST _native_env_list)
++          set(jsonExporterCommand
++              ${CMAKE_COMMAND} -E env "PATH=${_native_env_list}"
++              rdl2_json_exporter)
+        else()
+            set(jsonExporterCommand rdl2_json_exporter)
+        endif()
+diff --git a/cmake/OMR_Platform.cmake b/cmake/OMR_Platform.cmake
+index 5a64ea6e306f2fc58091a12713e1ac3c27a065b8..aeb4bf3c5e837b985dd1403f9659a259466b1599 100644
+--- a/cmake/OMR_Platform.cmake
++++ b/cmake/OMR_Platform.cmake
+@@ -78,6 +78,7 @@ elseif(IsLinuxPlatform)
+     set(GLOBAL_ISPC_FLAGS --pic)
+     set(GLOBAL_ISPC_INSTRUCTION_SETS avx2-i32x8)
+ elseif(IsWindowsPlatform)
++    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
+     set(GLOBAL_CPP_FLAGS __AVX__)
+     set(GLOBAL_INSTALL_RPATH "$ORIGIN" "$ORIGIN/../lib64" "${COMPILER_LIBRARY_DIR}")
+     set(GLOBAL_ISPC_FLAGS -D__x86_64__ -D__WIN32__ -D__AVX__ -D__AVX2__ --dllexport)
+@@ -86,9 +87,7 @@ elseif(IsWindowsPlatform)
+     set(GLOBAL_ISPC_ARCH x86-64)
+     set(GLOBAL_ISPC_TARGET_OS windows)
+     set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS 1) # Windows needs to be explicit with exporting symbols
+-    if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+-        set(CMAKE_CXX_STANDARD 17)
+-    endif()
++    set(CMAKE_CXX_STANDARD 17)
+ endif()
+ 
+ # ================================================
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Fri, 17 Oct 2025 11:34:22 +1100
+Subject: [PATCH 12/37] Allow builds of jsoncpp and log4cplus to be static
+ (needs testing)
+
+(cherry picked from commit 21ee60d41dc119433bcc0f1528dab1dd01ca7082)
+---
+ cmake/FindJsonCpp.cmake   | 30 ++++++++++++++++++++++++------
+ cmake/FindLog4cplus.cmake | 38 ++++++++++++++++++++++++++------------
+ 2 files changed, 50 insertions(+), 18 deletions(-)
+
+diff --git a/cmake/FindJsonCpp.cmake b/cmake/FindJsonCpp.cmake
+index 4fe7a4d293fa72da466f575edfef4aea3910ac3b..368596dad724b1b81c073261593930298440b3d2 100644
+--- a/cmake/FindJsonCpp.cmake
++++ b/cmake/FindJsonCpp.cmake
+@@ -28,13 +28,23 @@ find_path(JsonCpp_INCLUDE_DIR
+ # need to find <json/json.h>
+ set(JsonCpp_INCLUDE_DIRS ${JsonCpp_INCLUDE_DIR}/..)
+ 
+-find_library(JsonCpp_LIBRARIES
+-  NAMES json jsoncpp
+-  HINTS $ENV{JSONCPP_ROOT}/lib $ENV{JsonCpp_ROOT}/lib /usr/local/lib)
++if(JSONCPP_USE_STATIC_LIBS)
++  set(_jsoncpp_ORIG_CMAKE_FIND_LIBRARY_SUFFIXES ${CMAKE_FIND_LIBRARY_SUFFIXES})
++  set(CMAKE_FIND_LIBRARY_SUFFIXES .a .lib)
++  find_library(JsonCpp_LIBRARIES
++    NAMES json jsoncpp jsoncpp_static
++    HINTS $ENV{JSONCPP_ROOT}/lib $ENV{JsonCpp_ROOT}/lib /usr/local/lib)
++  set(CMAKE_FIND_LIBRARY_SUFFIXES ${_jsoncpp_ORIG_CMAKE_FIND_LIBRARY_SUFFIXES})
++
++  find_file(JsonCpp_DLLS
++    NAMES json.dll jsoncpp.dll
++    HINTS $ENV{JSONCPP_ROOT}/lib $ENV{JsonCpp_ROOT}/lib $ENV{JSONCPP_ROOT}/bin $ENV{JsonCpp_ROOT}/bin)
++else()
++  find_library(JsonCpp_LIBRARIES
++    NAMES json jsoncpp_static
++    HINTS $ENV{JSONCPP_ROOT}/lib $ENV{JsonCpp_ROOT}/lib /usr/local/lib)
++endif()
+ 
+-find_file(JsonCpp_DLLS
+-  NAMES json.dll jsoncpp.dll
+-  HINTS $ENV{JSONCPP_ROOT}/lib $ENV{JsonCpp_ROOT}/lib $ENV{JSONCPP_ROOT}/bin $ENV{JsonCpp_ROOT}/bin)
+ mark_as_advanced(JsonCpp_INCLUDE_DIR JsonCpp_INCLUDE_DIRS JsonCpp_LIBRARIES)
+ 
+ include(FindPackageHandleStandardArgs)
+@@ -43,12 +53,20 @@ find_package_handle_standard_args(JsonCpp
+ )
+ 
+ if (JsonCpp_FOUND AND NOT TARGET JsonCpp::JsonCpp)
++  if(JSONCPP_USE_STATIC_LIBS)
++    add_library(JsonCpp::JsonCpp STATIC IMPORTED)
++    set_target_properties(JsonCpp::JsonCpp PROPERTIES
++      IMPORTED_LINK_INTERFACE_LANGUAGES "CXX"
++      IMPORTED_IMPLIB "${JsonCpp_LIBRARIES}"
++      INTERFACE_INCLUDE_DIRECTORIES "${JsonCpp_INCLUDE_DIRS}")
++  else()
+     add_library(JsonCpp::JsonCpp SHARED IMPORTED)
+     set_target_properties(JsonCpp::JsonCpp PROPERTIES
+       IMPORTED_LINK_INTERFACE_LANGUAGES "CXX"
+       IMPORTED_IMPLIB "${JsonCpp_LIBRARIES}"
+       IMPORTED_LOCATION "${JsonCpp_DLLS}"
+       INTERFACE_INCLUDE_DIRECTORIES "${JsonCpp_INCLUDE_DIRS}")
++  endif()
+ endif()
+ 
+ 
+diff --git a/cmake/FindLog4cplus.cmake b/cmake/FindLog4cplus.cmake
+index a30398cc01b43e295bbeca4b1332727d64979985..6d7541641cfbf06b250d1ab4d8cda791f600b4fa 100644
+--- a/cmake/FindLog4cplus.cmake
++++ b/cmake/FindLog4cplus.cmake
+@@ -16,13 +16,19 @@ else()
+     set(Log4cplus_INCLUDE_DIRS ${Log4cplus_INCLUDE_DIR}/..)
+ endif()
+ 
+-find_library(Log4cplus_LIBRARIES
+-    NAMES log4cplus log4cplusU
+-    HINTS $ENV{LOG4CPLUS_ROOT}/lib $ENV{Log4cplus_ROOT}/lib /usr/local/lib)
++if(JSONCPP_USE_STATIC_LIBS)
++    find_library(Log4cplus_LIBRARIES
++        NAMES log4cplus log4cplusU
++        HINTS $ENV{LOG4CPLUS_ROOT}/lib $ENV{Log4cplus_ROOT}/lib /usr/local/lib)
++else()
++    find_library(Log4cplus_LIBRARIES
++        NAMES log4cplus log4cplusS log4cplusSU
++        HINTS $ENV{LOG4CPLUS_ROOT}/lib $ENV{Log4cplus_ROOT}/lib /usr/local/lib)
+ 
+-find_file(Log4cplus_DLLS
+-  NAMES log4cplus.dll log4cplusU.dll
+-  HINTS $ENV{LOG4CPLUS_ROOT}/lib $ENV{Log4cplus_ROOT}/lib $ENV{LOG4CPLUS_ROOT}/bin $ENV{Log4cplus_ROOT}/bin)
++    find_file(Log4cplus_DLLS
++        NAMES log4cplus.dll log4cplusU.dll
++        HINTS $ENV{LOG4CPLUS_ROOT}/lib $ENV{Log4cplus_ROOT}/lib $ENV{LOG4CPLUS_ROOT}/bin $ENV{Log4cplus_ROOT}/bin)
++endif()
+ 
+ mark_as_advanced(Log4cplus_INCLUDE_DIR Log4cplus_INCLUDE_DIRS Log4cplus_LIBRARIES)
+ 
+@@ -32,11 +38,19 @@ find_package_handle_standard_args(Log4cplus
+ )
+ 
+ if (Log4cplus_FOUND AND NOT TARGET Log4cplus::Log4cplus)
+-    add_library(Log4cplus::Log4cplus SHARED IMPORTED)
+-    set_target_properties(Log4cplus::Log4cplus PROPERTIES
+-        IMPORTED_LINK_INTERFACE_LANGUAGES "CXX"
+-        IMPORTED_IMPLIB "${Log4cplus_LIBRARIES}"
+-        IMPORTED_LOCATION "${Log4cplus_DLLS}"
+-        INTERFACE_INCLUDE_DIRECTORIES "${Log4cplus_INCLUDE_DIRS}")
++    if(JSONCPP_USE_STATIC_LIBS)
++        add_library(Log4cplus::Log4cplus STATIC IMPORTED)
++        set_target_properties(Log4cplus::Log4cplus PROPERTIES
++            IMPORTED_LINK_INTERFACE_LANGUAGES "CXX"
++            IMPORTED_IMPLIB "${Log4cplus_LIBRARIES}"
++            INTERFACE_INCLUDE_DIRECTORIES "${Log4cplus_INCLUDE_DIRS}")
++    else()
++        add_library(Log4cplus::Log4cplus SHARED IMPORTED)
++        set_target_properties(Log4cplus::Log4cplus PROPERTIES
++            IMPORTED_LINK_INTERFACE_LANGUAGES "CXX"
++            IMPORTED_IMPLIB "${Log4cplus_LIBRARIES}"
++            IMPORTED_LOCATION "${Log4cplus_DLLS}"
++            INTERFACE_INCLUDE_DIRECTORIES "${Log4cplus_INCLUDE_DIRS}")
++    endif()
+ endif()
+ 
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Fri, 17 Oct 2025 22:40:17 +1100
+Subject: [PATCH 13/37] Ninja compile fix
+
+(cherry picked from commit e48458d2a3b5b030ebc57d1d15cf85ff1b440733)
+---
+ cmake/OMR_Platform.cmake | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/cmake/OMR_Platform.cmake b/cmake/OMR_Platform.cmake
+index aeb4bf3c5e837b985dd1403f9659a259466b1599..1191f6443ca0dd6360fdfdeae62880d859255346 100644
+--- a/cmake/OMR_Platform.cmake
++++ b/cmake/OMR_Platform.cmake
+@@ -79,6 +79,7 @@ elseif(IsLinuxPlatform)
+     set(GLOBAL_ISPC_INSTRUCTION_SETS avx2-i32x8)
+ elseif(IsWindowsPlatform)
+     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
++    set(GLOBAL_LINK_FLAGS /NODEFAULTLIB:libcmt.lib) # Ninja generator needs this
+     set(GLOBAL_CPP_FLAGS __AVX__)
+     set(GLOBAL_INSTALL_RPATH "$ORIGIN" "$ORIGIN/../lib64" "${COMPILER_LIBRARY_DIR}")
+     set(GLOBAL_ISPC_FLAGS -D__x86_64__ -D__WIN32__ -D__AVX__ -D__AVX2__ --dllexport)
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Sun, 16 Nov 2025 09:10:50 +1100
+Subject: [PATCH 14/37] FindTBB.cmake seems to not be re-entrant and fails to
+ find tbb in multiple invocations, so there is a simple skip if TBB_FOUND is
+ true
+
+(cherry picked from commit 9b346abc957ed9b3d953f6643fbba2814f0912f9)
+---
+ cmake/FindTBB.cmake | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/cmake/FindTBB.cmake b/cmake/FindTBB.cmake
+index 292203fdbfb97c57a20145ddb5cded3fefea4e83..2762b2c0bd8b1cc2ef24a879bed02b1ae521ed4d 100644
+--- a/cmake/FindTBB.cmake
++++ b/cmake/FindTBB.cmake
+@@ -460,6 +460,9 @@ endfunction()
+ 
+ # Note: The order of these is important.
+ #       Some of these macros create variables that are used in later calls.
++
++if (NOT TBB_FOUND)
++
+ rk_tbb_list_components()
+ rk_tbb_reuse_existing_target_components()
+ 
+@@ -491,3 +494,5 @@ endif()
+ 
+ set(TBB_FOUND TRUE)
+ set(TBB_INCLUDE_DIRS "${TBB_INCLUDE_DIR}")
++
++endif() # if (NOT TBB_FOUND)
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Sun, 16 Nov 2025 09:20:06 +1100
+Subject: [PATCH 15/37] Remove CMAKE_CXX_STANDARD from OMR_Platform, we want to
+ eventually use C++20 in vfxplatform-2026 builds
+
+(cherry picked from commit 636b215aab970bedf6bdc2ff251da7ac029e2b30)
+---
+ cmake/OMR_Platform.cmake | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/cmake/OMR_Platform.cmake b/cmake/OMR_Platform.cmake
+index 1191f6443ca0dd6360fdfdeae62880d859255346..a90981162c623de7705f454930f86e28847b1ca7 100644
+--- a/cmake/OMR_Platform.cmake
++++ b/cmake/OMR_Platform.cmake
+@@ -88,7 +88,6 @@ elseif(IsWindowsPlatform)
+     set(GLOBAL_ISPC_ARCH x86-64)
+     set(GLOBAL_ISPC_TARGET_OS windows)
+     set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS 1) # Windows needs to be explicit with exporting symbols
+-    set(CMAKE_CXX_STANDARD 17)
+ endif()
+ 
+ # ================================================
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Sat, 27 Dec 2025 23:00:56 -0700
+Subject: [PATCH 16/37] Find OpenVDB with a version suffix as well
+
+(cherry picked from commit dfe5ae147aa683409bc017dcb0d4d2888722bd62)
+---
+ cmake/FindOpenVDB.cmake | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/cmake/FindOpenVDB.cmake b/cmake/FindOpenVDB.cmake
+index f7f1b4f4578de17e37fa569e730923f0c79a39ed..36fdaa6eda70752bed032f601123b749cfb75c8a 100644
+--- a/cmake/FindOpenVDB.cmake
++++ b/cmake/FindOpenVDB.cmake
+@@ -25,8 +25,18 @@ find_path(OpenVDB_INCLUDE_DIR
+ # need to find <openvdb/openvdb.h>
+ set(OpenVDB_INCLUDE_DIRS ${OpenVDB_INCLUDE_DIR}/..)
+ 
++if( OPENVDB_INCLUDE_DIR )
++    file( STRINGS "${OPENVDB_INCLUDE_DIR}/openvdb/version.h" TMP REGEX "^#define OPENVDB_LIBRARY_MAJOR_VERSION_NUMBER .*$" )
++    string( REGEX MATCHALL "[0-9]+" OPENVDB_VERSION_MAJOR ${TMP} )
++    file( STRINGS "${OPENVDB_INCLUDE_DIR}/openvdb/version.h" TMP REGEX "^#define OPENVDB_LIBRARY_MINOR_VERSION_NUMBER .*$" )
++    string( REGEX MATCHALL "[0-9]+" OPENVDB_VERSION_MINOR ${TMP} )
++    file( STRINGS "${OPENVDB_INCLUDE_DIR}/openvdb/version.h" TMP REGEX "^#define OPENVDB_LIBRARY_PATCH_VERSION_NUMBER .*$" )
++    string( REGEX MATCHALL "[0-9]+" OPENVDB_VERSION_PATCH ${TMP} )
++    set( OPENVDB_VERSION "${OPENVDB_VERSION_MAJOR}.${OPENVDB_VERSION_MINOR}.${OPENVDB_VERSION_PATCH}" )
++endif()
++
+ find_library(OpenVDB_LIBRARIES
+-  NAMES openvdb
++  NAMES openvdb openvdb-${OPENVDB_VERSION_MAJOR} openvdb-${OPENVDB_VERSION_MAJOR}_${OPENVDB_VERSION_MINOR}
+   HINTS $ENV{OPENVDB_ROOT}/lib $ENV{OpenVDB_ROOT}/lib /usr/local/lib)
+ mark_as_advanced(OpenVDB_INCLUDE_DIR OpenVDB_INCLUDE_DIRS OpenVDB_LIBRARIES)
+ 
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Sat, 27 Dec 2025 23:10:58 -0700
+Subject: [PATCH 17/37] Remove generator expression for finding
+ rdl2_json_exporter, this can be used outside of building rdl2_json_exporter
+
+(cherry picked from commit 29d4a1ea3061d041d5d3efa13089374c52521cec)
+---
+ cmake/MoonrayDso.cmake | 88 +++++++++++++++++++++---------------------
+ 1 file changed, 44 insertions(+), 44 deletions(-)
+
+diff --git a/cmake/MoonrayDso.cmake b/cmake/MoonrayDso.cmake
+index 7d9d1df38a7a1c4357819bb8835789f7bbc7b6a2..c332f9aaafec9c176988bee4689fbff1ac28c46e 100644
+--- a/cmake/MoonrayDso.cmake
++++ b/cmake/MoonrayDso.cmake
+@@ -321,40 +321,40 @@ function(moonray_dso_simple targetName)
+        endif()
+        # Defines a custom command that when run generates the json files
+        # needed for third party apps
+-      if(IsWindowsPlatform)
+-          # To run rdl2_json_exporter at build-time, ensure required runtime
+-          # libraries are available to dynamically link with.
+-          list(APPEND _env_list
+-              ${CMAKE_PREFIX_PATH}/bin
+-              ${CMAKE_PREFIX_PATH}/lib
+-              $ENV{PATH}
+-              $ENV{BUILD_DIR}/bin
+-              $ENV{BUILD_DIR}/lib
+-              $ENV{DEPS_ROOT}/bin
+-              $ENV{DEPS_ROOT}/lib
+-          )
+-          cmake_path(CONVERT "${_env_list}" TO_NATIVE_PATH_LIST _native_env_list)
+-          add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+-              POST_BUILD
+-              COMMAND ${CMAKE_COMMAND} -E env "PATH=${_native_env_list}" rdl2_json_exporter
+-              --dso_path "$<TARGET_FILE_DIR:${targetName}_proxy>"
+-              --in $<TARGET_FILE:${targetName}_proxy>
+-              --out ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+-              DEPENDS ${targetName}_proxy
+-              BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+-              VERBATIM
+-              )
+-      else()
+-          add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+-              POST_BUILD
+-              COMMAND rdl2_json_exporter --dso_path ${CMAKE_CURRENT_BINARY_DIR}/${configDir}
+-              --in $<TARGET_FILE:${targetName}_proxy>
+-              --out ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+-              DEPENDS ${targetName}_proxy
+-              BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+-              VERBATIM
+-              )
+-      endif()
++     if(IsWindowsPlatform)
++         # To run rdl2_json_exporter at build-time, ensure required runtime
++         # libraries are available to dynamically link with.
++         list(APPEND _env_list
++             ${CMAKE_PREFIX_PATH}/bin
++             ${CMAKE_PREFIX_PATH}/lib
++             $ENV{PATH}
++             $ENV{BUILD_DIR}/bin
++             $ENV{BUILD_DIR}/lib
++             $ENV{DEPS_ROOT}/bin
++             $ENV{DEPS_ROOT}/lib
++         )
++         cmake_path(CONVERT "${_env_list}" TO_NATIVE_PATH_LIST _native_env_list)
++         add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
++             POST_BUILD
++             COMMAND ${CMAKE_COMMAND} -E env "PATH=${_native_env_list}" rdl2_json_exporter
++             --dso_path "$<TARGET_FILE_DIR:${targetName}_proxy>"
++             --in $<TARGET_FILE:${targetName}_proxy>
++             --out ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
++             DEPENDS ${targetName}_proxy
++             BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
++             VERBATIM
++             )
++     else()
++         add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
++             POST_BUILD
++             COMMAND rdl2_json_exporter --dso_path ${CMAKE_CURRENT_BINARY_DIR}/${configDir}
++             --in $<TARGET_FILE:${targetName}_proxy>
++             --out ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
++             DEPENDS ${targetName}_proxy
++             BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
++             VERBATIM
++             )
++     endif()
+        add_custom_target(coredata_${targetName} ALL DEPENDS
+            ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json)
+ 
+@@ -585,16 +585,16 @@ function(moonray_ispc_dso name)
+            list(APPEND _env_list
+                ${CMAKE_PREFIX_PATH}/bin
+                ${CMAKE_PREFIX_PATH}/lib
+-              $ENV{PATH}
+-              $ENV{BUILD_DIR}/bin
+-              $ENV{BUILD_DIR}/lib
+-              $ENV{DEPS_ROOT}/bin
+-              $ENV{DEPS_ROOT}/lib
+-          )
+-          cmake_path(CONVERT "${_env_list}" TO_NATIVE_PATH_LIST _native_env_list)
+-          set(jsonExporterCommand
+-              ${CMAKE_COMMAND} -E env "PATH=${_native_env_list}"
+-              rdl2_json_exporter)
++             $ENV{PATH}
++             $ENV{BUILD_DIR}/bin
++             $ENV{BUILD_DIR}/lib
++             $ENV{DEPS_ROOT}/bin
++             $ENV{DEPS_ROOT}/lib
++         )
++         cmake_path(CONVERT "${_env_list}" TO_NATIVE_PATH_LIST _native_env_list)
++         set(jsonExporterCommand
++             ${CMAKE_COMMAND} -E env "PATH=${_native_env_list}"
++             rdl2_json_exporter)
+        else()
+            set(jsonExporterCommand rdl2_json_exporter)
+        endif()
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Fri, 2 Jan 2026 22:52:20 -0700
+Subject: [PATCH 18/37] Fixup to finding jsoncpp and log4cplus on linux
+
+(cherry picked from commit c9891e49fd8ecf11126deb713c95bc8dbfd36dc3)
+---
+ cmake/FindJsonCpp.cmake   | 13 ++++++++-----
+ cmake/FindLog4cplus.cmake |  8 ++++++--
+ 2 files changed, 14 insertions(+), 7 deletions(-)
+
+diff --git a/cmake/FindJsonCpp.cmake b/cmake/FindJsonCpp.cmake
+index 368596dad724b1b81c073261593930298440b3d2..45ff66363c2f16e4981ebcd4ce9101e23cf7e620 100644
+--- a/cmake/FindJsonCpp.cmake
++++ b/cmake/FindJsonCpp.cmake
+@@ -35,14 +35,16 @@ if(JSONCPP_USE_STATIC_LIBS)
+     NAMES json jsoncpp jsoncpp_static
+     HINTS $ENV{JSONCPP_ROOT}/lib $ENV{JsonCpp_ROOT}/lib /usr/local/lib)
+   set(CMAKE_FIND_LIBRARY_SUFFIXES ${_jsoncpp_ORIG_CMAKE_FIND_LIBRARY_SUFFIXES})
+-
+-  find_file(JsonCpp_DLLS
+-    NAMES json.dll jsoncpp.dll
+-    HINTS $ENV{JSONCPP_ROOT}/lib $ENV{JsonCpp_ROOT}/lib $ENV{JSONCPP_ROOT}/bin $ENV{JsonCpp_ROOT}/bin)
+ else()
+   find_library(JsonCpp_LIBRARIES
+-    NAMES json jsoncpp_static
++    NAMES json jsoncpp jsoncpp_static
+     HINTS $ENV{JSONCPP_ROOT}/lib $ENV{JsonCpp_ROOT}/lib /usr/local/lib)
++  find_file(JsonCpp_DLLS
++    NAMES json.dll jsoncpp.dll
++    HINTS $ENV{JSONCPP_ROOT}/lib $ENV{JsonCpp_ROOT}/lib $ENV{JSONCPP_ROOT}/bin $ENV{JsonCpp_ROOT}/bin)
++  if(NOT IsWindowsPlatform)
++    set(JsonCpp_DLLS ${JsonCpp_LIBRARIES})
++  endif()
+ endif()
+ 
+ mark_as_advanced(JsonCpp_INCLUDE_DIR JsonCpp_INCLUDE_DIRS JsonCpp_LIBRARIES)
+@@ -58,6 +60,7 @@ if (JsonCpp_FOUND AND NOT TARGET JsonCpp::JsonCpp)
+     set_target_properties(JsonCpp::JsonCpp PROPERTIES
+       IMPORTED_LINK_INTERFACE_LANGUAGES "CXX"
+       IMPORTED_IMPLIB "${JsonCpp_LIBRARIES}"
++      IMPORTED_LOCATION "${JsonCpp_LIBRARIES}"
+       INTERFACE_INCLUDE_DIRECTORIES "${JsonCpp_INCLUDE_DIRS}")
+   else()
+     add_library(JsonCpp::JsonCpp SHARED IMPORTED)
+diff --git a/cmake/FindLog4cplus.cmake b/cmake/FindLog4cplus.cmake
+index 6d7541641cfbf06b250d1ab4d8cda791f600b4fa..7712f3322368a64047a6f5878c35405b9b2cc3a6 100644
+--- a/cmake/FindLog4cplus.cmake
++++ b/cmake/FindLog4cplus.cmake
+@@ -16,7 +16,7 @@ else()
+     set(Log4cplus_INCLUDE_DIRS ${Log4cplus_INCLUDE_DIR}/..)
+ endif()
+ 
+-if(JSONCPP_USE_STATIC_LIBS)
++if(LOG4CPLUS_USE_STATIC_LIBS)
+     find_library(Log4cplus_LIBRARIES
+         NAMES log4cplus log4cplusU
+         HINTS $ENV{LOG4CPLUS_ROOT}/lib $ENV{Log4cplus_ROOT}/lib /usr/local/lib)
+@@ -28,6 +28,9 @@ else()
+     find_file(Log4cplus_DLLS
+         NAMES log4cplus.dll log4cplusU.dll
+         HINTS $ENV{LOG4CPLUS_ROOT}/lib $ENV{Log4cplus_ROOT}/lib $ENV{LOG4CPLUS_ROOT}/bin $ENV{Log4cplus_ROOT}/bin)
++  if(NOT IsWindowsPlatform)
++    set(Log4cplus_DLLS ${Log4cplus_LIBRARIES})
++  endif()
+ endif()
+ 
+ mark_as_advanced(Log4cplus_INCLUDE_DIR Log4cplus_INCLUDE_DIRS Log4cplus_LIBRARIES)
+@@ -38,11 +41,12 @@ find_package_handle_standard_args(Log4cplus
+ )
+ 
+ if (Log4cplus_FOUND AND NOT TARGET Log4cplus::Log4cplus)
+-    if(JSONCPP_USE_STATIC_LIBS)
++    if(LOG4CPLUS_USE_STATIC_LIBS)
+         add_library(Log4cplus::Log4cplus STATIC IMPORTED)
+         set_target_properties(Log4cplus::Log4cplus PROPERTIES
+             IMPORTED_LINK_INTERFACE_LANGUAGES "CXX"
+             IMPORTED_IMPLIB "${Log4cplus_LIBRARIES}"
++            IMPORTED_LOCATION "${Log4cplus_LIBRARIES}"
+             INTERFACE_INCLUDE_DIRECTORIES "${Log4cplus_INCLUDE_DIRS}")
+     else()
+         add_library(Log4cplus::Log4cplus SHARED IMPORTED)
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Sun, 4 Jan 2026 12:35:54 -0700
+Subject: [PATCH 19/37] Fixups to jsoncpp_static priority
+
+(cherry picked from commit c940ec1fcf5521a12e6d0d07245ea33fbdbb9777)
+---
+ cmake/FindJsonCpp.cmake | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/cmake/FindJsonCpp.cmake b/cmake/FindJsonCpp.cmake
+index 45ff66363c2f16e4981ebcd4ce9101e23cf7e620..10ea2bdfd13eb95234706e95ae78629aa3215f6b 100644
+--- a/cmake/FindJsonCpp.cmake
++++ b/cmake/FindJsonCpp.cmake
+@@ -31,13 +31,18 @@ set(JsonCpp_INCLUDE_DIRS ${JsonCpp_INCLUDE_DIR}/..)
+ if(JSONCPP_USE_STATIC_LIBS)
+   set(_jsoncpp_ORIG_CMAKE_FIND_LIBRARY_SUFFIXES ${CMAKE_FIND_LIBRARY_SUFFIXES})
+   set(CMAKE_FIND_LIBRARY_SUFFIXES .a .lib)
++  if(NOT IsWindowsPlatform)
++    set(_JSONCPP_STATIC_NAMES json jsoncpp)
++  else()
++    set(_JSONCPP_STATIC_NAMES jsoncpp_static)
++  endif()
+   find_library(JsonCpp_LIBRARIES
+-    NAMES json jsoncpp jsoncpp_static
++    NAMES ${_JSONCPP_STATIC_NAMES}
+     HINTS $ENV{JSONCPP_ROOT}/lib $ENV{JsonCpp_ROOT}/lib /usr/local/lib)
+   set(CMAKE_FIND_LIBRARY_SUFFIXES ${_jsoncpp_ORIG_CMAKE_FIND_LIBRARY_SUFFIXES})
+ else()
+   find_library(JsonCpp_LIBRARIES
+-    NAMES json jsoncpp jsoncpp_static
++    NAMES json jsoncpp
+     HINTS $ENV{JSONCPP_ROOT}/lib $ENV{JsonCpp_ROOT}/lib /usr/local/lib)
+   find_file(JsonCpp_DLLS
+     NAMES json.dll jsoncpp.dll
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Santo <jackloom@gmail.com>
+Date: Thu, 4 Jun 2026 16:24:07 +0200
+Subject: [PATCH 20/37] WIP: preserve local Windows changes before upstream
+ sync (20260604_162407)
+
+(cherry picked from commit cba65f562d23413bc7633369ea8d99a584eba9e3)
+---
+ build_scripts/ispc_dso_generate |   3 +-
+ cmake/DebugISPC.cmake           |  67 +++++++++++++
+ cmake/FindTBB.cmake             |  98 +++++++++----------
+ cmake/MoonrayDso.cmake          | 165 +++++++++++++++++++-------------
+ cmake/OMR_Platform.cmake        |  29 +++++-
+ 5 files changed, 243 insertions(+), 119 deletions(-)
+ create mode 100644 cmake/DebugISPC.cmake
+
+diff --git a/build_scripts/ispc_dso_generate b/build_scripts/ispc_dso_generate
+index 401331fddc3e797df64c0be677489db58133dfe3..17008e69349c55e2bdb902563fc8c3d30acd2903 100755
+--- a/build_scripts/ispc_dso_generate
++++ b/build_scripts/ispc_dso_generate
+@@ -213,7 +213,6 @@ def gen_attributes_cc(shader,ns):
+     text += 'using namespace scene_rdl2::rdl2;\n'
+     text += 'RDL2_DSO_ATTR_DECLARE_NS(' + ns + ')\n'
+     for attr, data in shader['attributes'].items():
+-        text += 'RDL2_DSO_EXPORT '
+         if 'multi' in data:
+             for i in range(int(data['multi'])):
+                 multiAttr = attr + str(i)
+@@ -271,7 +270,7 @@ def declareISPCAttributeKey(data, attr, ns):
+     if keyType != 'UNKNOWN_ATTR_TYPE':
+         text = ('namespace ' + ns + ' { extern AttributeKey<%s> %s;' %
+                  (data['type'], attr) + ' }\n')
+-        text += ('extern "C" %s *%s = (%s *) &%s::%s;\n' %
++        text += ('%s *%s = (%s *) &%s::%s;\n' %
+                  (keyType, attr, keyType, ns, attr))
+     else:
+         text = ''
+diff --git a/cmake/DebugISPC.cmake b/cmake/DebugISPC.cmake
+new file mode 100644
+index 0000000000000000000000000000000000000000..2f50093d273d629edaa43e23d19e9588c0bdc118
+--- /dev/null
++++ b/cmake/DebugISPC.cmake
+@@ -0,0 +1,67 @@
++# DebugISPC.cmake
++
++function(dump_ispc_env)
++  message(STATUS "=== dump_ispc_env ===")
++  foreach(v
++    CMAKE_GENERATOR
++    CMAKE_BUILD_TYPE
++    CMAKE_CONFIGURATION_TYPES
++    CMAKE_ISPC_COMPILER
++    CMAKE_ISPC_COMPILER_ID
++    CMAKE_ISPC_COMPILER_VERSION
++    CMAKE_ISPC_COMPILE_OBJECT
++    CMAKE_ISPC_CREATE_STATIC_LIBRARY
++    CMAKE_ISPC_CREATE_SHARED_LIBRARY
++    CMAKE_ISPC_OUTPUT_EXTENSION
++  )
++    if(DEFINED ${v})
++      message(STATUS "  ${v} = ${${v}}")
++    else()
++      message(STATUS "  ${v} = <UNDEFINED>")
++    endif()
++  endforeach()
++  message(STATUS "=== end dump_ispc_env ===")
++endfunction()
++
++function(dump_target t)
++  if(NOT TARGET "${t}")
++    message(STATUS "[dump_target] '${t}' is not a target")
++    return()
++  endif()
++
++  message(STATUS "=== dump_target: ${t} ===")
++  foreach(p
++    TYPE
++    SOURCES
++    INCLUDE_DIRECTORIES
++    INTERFACE_INCLUDE_DIRECTORIES
++    COMPILE_DEFINITIONS
++    INTERFACE_COMPILE_DEFINITIONS
++    COMPILE_OPTIONS
++    INTERFACE_COMPILE_OPTIONS
++    LINK_LIBRARIES
++    INTERFACE_LINK_LIBRARIES
++    ISPC_HEADER_SUFFIX
++    ISPC_HEADER_DIRECTORY
++    ISPC_INSTRUCTION_SETS
++    ISPC_ARCH
++    ISPC_TARGET_OS
++    LINKER_LANGUAGE
++  )
++    get_target_property(v "${t}" "${p}")
++    if(v STREQUAL "v-NOTFOUND")
++      set(v "<NOTFOUND>")
++    endif()
++    message(STATUS "  ${p} = ${v}")
++  endforeach()
++  message(STATUS "=== end dump_target: ${t} ===")
++endfunction()
++
++# Only dump when -DDEBUG_ISPC=ON is passed
++set(DEBUG_ISPC OFF CACHE BOOL "Enable ISPC debug logging")
++
++function(dump_if_debug t)
++  if(DEBUG_ISPC)
++    dump_target("${t}")
++  endif()
++endfunction()
+diff --git a/cmake/FindTBB.cmake b/cmake/FindTBB.cmake
+index 2762b2c0bd8b1cc2ef24a879bed02b1ae521ed4d..d1735c0477a2d3a54aad0e31b6664fd154a22f79 100644
+--- a/cmake/FindTBB.cmake
++++ b/cmake/FindTBB.cmake
+@@ -95,9 +95,9 @@ macro(rk_tbb_list_components)
+   if (TBB_FIND_COMPONENTS STREQUAL "")
+     set(_REQUIRED_COMPONENTS "tbb")
+     set(_OPTIONAL_COMPONENTS "tbbmalloc"
+-                             "tbbmalloc_proxy"
+-                             "tbbbind"
+-                             "tbbpreview")
++                             "tbbmalloc_proxy")
++                            #  "tbbbind"
++                            #  "tbbpreview")
+   else()
+     set(_REQUIRED_COMPONENTS "")
+     set(_OPTIONAL_COMPONENTS "")
+@@ -222,7 +222,9 @@ macro(rk_tbb_reuse_existing_target_components)
+     set(TBB_INCLUDE_DIRS "${TBB_INCLUDE_DIR}")
+     return()
+   elseif ((TARGET TBB) OR (NOT _TBB_AVAILABLE_COMPONENTS STREQUAL ""))
+-    rk_tbb_error("Ignoring existing TBB targets because required components are missing: ${_TBB_MISSING_COMPONENTS}")
++  rk_tbb_status("Existing TBB targets found but incomplete (missing: ${_TBB_MISSING_COMPONENTS}). "
++  "Will search for TBB and create missing component targets.")
++  # Do NOT return() or error here: fall through to the normal search path below.
+   endif()
+ endmacro()
+ 
+@@ -401,61 +403,59 @@ function(rk_tbb_find_and_link_component COMPONENT_NAME)
+   rk_tbb_find_library("${COMPONENT_NAME}" DEBUG)
+ 
+   if (${COMPONENT_NAME}_LIBRARY_RELEASE OR ${COMPONENT_NAME}_LIBRARY_DEBUG)
+- 
+-    # Note: We *must* use SHARED here rather than UNKNOWN as our
+-    #       IMPORTED_NO_SONAME trick a few lines down does not work with
+-    #       UNKNOWN.
+-    # - made GLOBAL to make sure component target can be used whenever
+-    # top level TBB target is defined
+-    add_library(${COMPONENT_TARGET} SHARED IMPORTED GLOBAL)
+-
+-    if (${COMPONENT_NAME}_LIBRARY_RELEASE)
+-      set_property(TARGET ${COMPONENT_TARGET} APPEND PROPERTY
+-        IMPORTED_CONFIGURATIONS RELEASE)
+-      if(WIN32)
+-        set_target_properties(${COMPONENT_TARGET} PROPERTIES
+-          IMPORTED_LOCATION_RELEASE "${${COMPONENT_NAME}_DLL_RELEASE}")
+-        set_target_properties(${COMPONENT_TARGET} PROPERTIES
+-          IMPORTED_IMPLIB_RELEASE "${${COMPONENT_NAME}_LIBRARY_RELEASE}")
+-      else()
+-        set_target_properties(${COMPONENT_TARGET} PROPERTIES
+-          IMPORTED_LOCATION_RELEASE "${${COMPONENT_NAME}_LIBRARY_RELEASE}")
+-      endif()
+-    endif()
+ 
+-    if (${COMPONENT_NAME}_LIBRARY_DEBUG)
+-      set_property(TARGET ${COMPONENT_TARGET} APPEND PROPERTY
+-        IMPORTED_CONFIGURATIONS DEBUG)
+-      if(WIN32)
+-        set_target_properties(${COMPONENT_TARGET} PROPERTIES
+-          IMPORTED_LOCATION_DEBUG "${${COMPONENT_NAME}_DLL_DEBUG}")
+-        set_target_properties(${COMPONENT_TARGET} PROPERTIES
+-          IMPORTED_IMPLIB_DEBUG "${${COMPONENT_NAME}_LIBRARY_DEBUG}")
+-      else()
+-        set_target_properties(${COMPONENT_TARGET} PROPERTIES
+-          IMPORTED_LOCATION_DEBUG "${${COMPONENT_NAME}_LIBRARY_DEBUG}")
++    if (NOT TARGET ${COMPONENT_TARGET})
++      add_library(${COMPONENT_TARGET} SHARED IMPORTED GLOBAL)
++
++      if (${COMPONENT_NAME}_LIBRARY_RELEASE)
++        set_property(TARGET ${COMPONENT_TARGET} APPEND PROPERTY
++          IMPORTED_CONFIGURATIONS RELEASE)
++        if(WIN32)
++          set_target_properties(${COMPONENT_TARGET} PROPERTIES
++            IMPORTED_LOCATION_RELEASE "${${COMPONENT_NAME}_DLL_RELEASE}"
++            IMPORTED_IMPLIB_RELEASE  "${${COMPONENT_NAME}_LIBRARY_RELEASE}")
++        else()
++          set_target_properties(${COMPONENT_TARGET} PROPERTIES
++            IMPORTED_LOCATION_RELEASE "${${COMPONENT_NAME}_LIBRARY_RELEASE}")
++        endif()
+       endif()
+-    endif()
+-
+-    set_target_properties(${COMPONENT_TARGET} PROPERTIES
+-      INTERFACE_INCLUDE_DIRECTORIES "${TBB_INCLUDE_DIR}"
+-      INTERFACE_COMPILE_DEFINITIONS "__TBB_NO_IMPLICIT_LINKAGE=1"
+-    )
+ 
++      if (${COMPONENT_NAME}_LIBRARY_DEBUG)
++        set_property(TARGET ${COMPONENT_TARGET} APPEND PROPERTY
++          IMPORTED_CONFIGURATIONS DEBUG)
++        if(WIN32)
++          set_target_properties(${COMPONENT_TARGET} PROPERTIES
++            IMPORTED_LOCATION_DEBUG "${${COMPONENT_NAME}_DLL_DEBUG}"
++            IMPORTED_IMPLIB_DEBUG  "${${COMPONENT_NAME}_LIBRARY_DEBUG}")
++        else()
++          set_target_properties(${COMPONENT_TARGET} PROPERTIES
++            IMPORTED_LOCATION_DEBUG "${${COMPONENT_NAME}_LIBRARY_DEBUG}")
++        endif()
++      endif()
+ 
+-    if(NOT WIN32)
+-      # Note: IMPORTED_NO_SONAME must be set or cmake will attempt
+-      #       to link to the full path of libtbb.so. Instead, we
+-      #       rely on the linker to find libtbb.so.2.
+       set_target_properties(${COMPONENT_TARGET} PROPERTIES
+-        IMPORTED_NO_SONAME TRUE
++        INTERFACE_INCLUDE_DIRECTORIES "${TBB_INCLUDE_DIR}"
++        INTERFACE_COMPILE_DEFINITIONS "__TBB_NO_IMPLICIT_LINKAGE=1"
+       )
++
++      if(NOT WIN32)
++        set_target_properties(${COMPONENT_TARGET} PROPERTIES
++          IMPORTED_NO_SONAME TRUE
++        )
++      endif()
++    endif()
++
++    # Ensure the umbrella interface target exists before linking
++    if (NOT TARGET TBB)
++      add_library(TBB INTERFACE)
+     endif()
+ 
+     target_link_libraries(TBB INTERFACE ${COMPONENT_TARGET})
+   endif()
+ endfunction()
+ 
++
++
+ #===============================================================================
+ 
+ # Note: The order of these is important.
+@@ -480,7 +480,9 @@ mark_as_advanced(TBB_INCLUDE_DIR) # Hide, we found something.
+ 
+ rk_tbb_check_version()
+ 
+-add_library(TBB INTERFACE)
++if (NOT TARGET TBB)
++  add_library(TBB INTERFACE)
++endif()
+ 
+ foreach(C IN LISTS _REQUIRED_COMPONENTS _OPTIONAL_COMPONENTS)
+   rk_tbb_find_and_link_component(${C})
+diff --git a/cmake/MoonrayDso.cmake b/cmake/MoonrayDso.cmake
+index c332f9aaafec9c176988bee4689fbff1ac28c46e..282c307ff694f04047f063d71a1806a8b9760319 100644
+--- a/cmake/MoonrayDso.cmake
++++ b/cmake/MoonrayDso.cmake
+@@ -149,23 +149,42 @@ function(Moonray_dso_ispc_compile_options target)
+                 PROPERTY
+                     TARGET_OBJECTS ${ISPC_TARGET_OBJECTS})
+     else ()
+-        target_compile_options(${target}
+-            PRIVATE
+-                ${commonOptions}
+-                $<$<CONFIG:DEBUG>:
+-                    --dwarf-version=2               # use DWARF version 2 for debug symbols
+-                >
+-
+-                $<$<CONFIG:RELWITHDEBINFO>:
+-                    -O3                             # the default is -O2 for RELWITHDEBINFO
+-                    --dwarf-version=2               # use DWARF version 2 for debug symbols
+-                    --opt=disable-assertions        # disable all of the assertions
+-                >
+-
+-                $<$<CONFIG:RELEASE>:
+-                    --opt=disable-assertions        # disable all of the assertions
+-                >
+-        )
++        # Native ISPC language path (CMAKE_ISPC_COMPILER is set).
++        # On Windows, ISPC can crash when emitting DWARF debug info.
++        if (IsWindowsPlatform)
++            target_compile_options(${target}
++                PRIVATE
++                    ${commonOptions}
++                    $<$<CONFIG:DEBUG>:
++                        -O0
++                    >
++                    $<$<CONFIG:RELWITHDEBINFO>:
++                        -O3
++                        --opt=disable-assertions
++                    >
++                    $<$<CONFIG:RELEASE>:
++                        --opt=disable-assertions
++                    >
++            )
++        else()
++            target_compile_options(${target}
++                PRIVATE
++                    ${commonOptions}
++                    $<$<CONFIG:DEBUG>:
++                        --dwarf-version=2               # use DWARF version 2 for debug symbols
++                    >
++
++                    $<$<CONFIG:RELWITHDEBINFO>:
++                        -O3                             # the default is -O2 for RELWITHDEBINFO
++                        --dwarf-version=2               # use DWARF version 2 for debug symbols
++                        --opt=disable-assertions        # disable all of the assertions
++                    >
++
++                    $<$<CONFIG:RELEASE>:
++                        --opt=disable-assertions        # disable all of the assertions
++                    >
++            )
++        endif()
+     endif()
+ endfunction()
+ 
+@@ -321,40 +340,45 @@ function(moonray_dso_simple targetName)
+        endif()
+        # Defines a custom command that when run generates the json files
+        # needed for third party apps
+-     if(IsWindowsPlatform)
+-         # To run rdl2_json_exporter at build-time, ensure required runtime
+-         # libraries are available to dynamically link with.
+-         list(APPEND _env_list
+-             ${CMAKE_PREFIX_PATH}/bin
+-             ${CMAKE_PREFIX_PATH}/lib
+-             $ENV{PATH}
+-             $ENV{BUILD_DIR}/bin
+-             $ENV{BUILD_DIR}/lib
+-             $ENV{DEPS_ROOT}/bin
+-             $ENV{DEPS_ROOT}/lib
+-         )
+-         cmake_path(CONVERT "${_env_list}" TO_NATIVE_PATH_LIST _native_env_list)
+-         add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+-             POST_BUILD
+-             COMMAND ${CMAKE_COMMAND} -E env "PATH=${_native_env_list}" rdl2_json_exporter
+-             --dso_path "$<TARGET_FILE_DIR:${targetName}_proxy>"
+-             --in $<TARGET_FILE:${targetName}_proxy>
+-             --out ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+-             DEPENDS ${targetName}_proxy
+-             BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+-             VERBATIM
+-             )
+-     else()
+-         add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+-             POST_BUILD
+-             COMMAND rdl2_json_exporter --dso_path ${CMAKE_CURRENT_BINARY_DIR}/${configDir}
+-             --in $<TARGET_FILE:${targetName}_proxy>
+-             --out ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+-             DEPENDS ${targetName}_proxy
+-             BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+-             VERBATIM
+-             )
+-     endif()
++    if(IsWindowsPlatform)
++        # To run rdl2_json_exporter at build-time, ensure required runtime
++        # libraries are available to dynamically link with.
++        set(_env_list)
++        list(APPEND _env_list "$ENV{PATH}")
++        list(APPEND _env_list "${CMAKE_PREFIX_PATH}/bin")
++        list(APPEND _env_list "${CMAKE_PREFIX_PATH}/lib")
++
++        if(DEFINED ENV{BUILD_DIR})
++            list(APPEND _env_list "$ENV{BUILD_DIR}/bin")
++            list(APPEND _env_list "$ENV{BUILD_DIR}/lib")
++        endif()
++        if(DEFINED ENV{DEPS_ROOT})
++            list(APPEND _env_list "$ENV{DEPS_ROOT}/bin")
++            list(APPEND _env_list "$ENV{DEPS_ROOT}/lib")
++        endif()
++
++        cmake_path(CONVERT "${_env_list}" TO_NATIVE_PATH_LIST _native_env_list)
++        add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
++            POST_BUILD
++            COMMAND ${CMAKE_COMMAND} -E env "PATH=${_native_env_list}" rdl2_json_exporter
++            --dso_path "$<TARGET_FILE_DIR:${targetName}_proxy>"
++            --in $<TARGET_FILE:${targetName}_proxy>
++            --out ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
++            DEPENDS ${targetName}_proxy
++            BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
++            VERBATIM
++            )
++    else()
++        add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
++            POST_BUILD
++            COMMAND rdl2_json_exporter --dso_path ${CMAKE_CURRENT_BINARY_DIR}/${configDir}
++            --in $<TARGET_FILE:${targetName}_proxy>
++            --out ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
++            DEPENDS ${targetName}_proxy
++            BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
++            VERBATIM
++            )
++    endif()
+        add_custom_target(coredata_${targetName} ALL DEPENDS
+            ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json)
+ 
+@@ -501,12 +525,14 @@ function(moonray_ispc_dso name)
+     file(RELATIVE_PATH relBinDir ${CMAKE_BINARY_DIR} ${genDir})
+     set_target_properties(${objLib} PROPERTIES
+         ISPC_HEADER_SUFFIX _ispc_stubs.h
+-        ISPC_HEADER_DIRECTORY /${relBinDir}
++        ISPC_HEADER_DIRECTORY ${genDir}
+         ISPC_INSTRUCTION_SETS ${GLOBAL_ISPC_INSTRUCTION_SETS}
+         ISPC_ARCH ${GLOBAL_ISPC_ARCH}
+         ISPC_TARGET_OS ${GLOBAL_ISPC_TARGET_OS}
+         LINKER_LANGUAGE CXX
+     )
++    #message(STATUS "[ISPC_DSO] ${name} headers -> ${genDir}")
++
+     target_link_libraries(${objLib} PRIVATE ${ARG_DEPENDENCIES})
+     Moonray_dso_ispc_compile_options(${objLib})
+ 
+@@ -580,21 +606,26 @@ function(moonray_ispc_dso name)
+        set(proxyDsoPath "${CMAKE_CURRENT_BINARY_DIR}/${configDir}/${name}.so.proxy")
+ 
+        if(IsWindowsPlatform)
+-           # To run rdl2_json_exporter at build-time, ensure required runtime
+-           # libraries are available to dynamically link with.
+-           list(APPEND _env_list
+-               ${CMAKE_PREFIX_PATH}/bin
+-               ${CMAKE_PREFIX_PATH}/lib
+-             $ENV{PATH}
+-             $ENV{BUILD_DIR}/bin
+-             $ENV{BUILD_DIR}/lib
+-             $ENV{DEPS_ROOT}/bin
+-             $ENV{DEPS_ROOT}/lib
+-         )
+-         cmake_path(CONVERT "${_env_list}" TO_NATIVE_PATH_LIST _native_env_list)
+-         set(jsonExporterCommand
+-             ${CMAKE_COMMAND} -E env "PATH=${_native_env_list}"
+-             rdl2_json_exporter)
++          # To run rdl2_json_exporter at build-time, ensure required runtime
++          # libraries are available to dynamically link with.
++          set(_env_list)
++          list(APPEND _env_list "$ENV{PATH}")
++          list(APPEND _env_list "${CMAKE_PREFIX_PATH}/bin")
++          list(APPEND _env_list "${CMAKE_PREFIX_PATH}/lib")
++
++          if(DEFINED ENV{BUILD_DIR})
++              list(APPEND _env_list "$ENV{BUILD_DIR}/bin")
++              list(APPEND _env_list "$ENV{BUILD_DIR}/lib")
++          endif()
++          if(DEFINED ENV{DEPS_ROOT})
++              list(APPEND _env_list "$ENV{DEPS_ROOT}/bin")
++              list(APPEND _env_list "$ENV{DEPS_ROOT}/lib")
++          endif()
++
++          cmake_path(CONVERT "${_env_list}" TO_NATIVE_PATH_LIST _native_env_list)
++          set(jsonExporterCommand
++              ${CMAKE_COMMAND} -E env "PATH=${_native_env_list}"
++              rdl2_json_exporter)
+        else()
+            set(jsonExporterCommand rdl2_json_exporter)
+        endif()
+diff --git a/cmake/OMR_Platform.cmake b/cmake/OMR_Platform.cmake
+index a90981162c623de7705f454930f86e28847b1ca7..37dbcb4c11b26b5ed881be005affe12903ca6506 100644
+--- a/cmake/OMR_Platform.cmake
++++ b/cmake/OMR_Platform.cmake
+@@ -82,12 +82,37 @@ elseif(IsWindowsPlatform)
+     set(GLOBAL_LINK_FLAGS /NODEFAULTLIB:libcmt.lib) # Ninja generator needs this
+     set(GLOBAL_CPP_FLAGS __AVX__)
+     set(GLOBAL_INSTALL_RPATH "$ORIGIN" "$ORIGIN/../lib64" "${COMPILER_LIBRARY_DIR}")
++
+     set(GLOBAL_ISPC_FLAGS -D__x86_64__ -D__WIN32__ -D__AVX__ -D__AVX2__ --dllexport)
+     set(GLOBAL_ISPC_INSTRUCTION_SETS avx2-i32x8)
+-    set(ISPC_COMPILER $ENV{ISPC} CACHE STRING "Path to ISPC compiler")
+     set(GLOBAL_ISPC_ARCH x86-64)
+     set(GLOBAL_ISPC_TARGET_OS windows)
+-    set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS 1) # Windows needs to be explicit with exporting symbols
++
++    set(ISPC_COMPILER "$ENV{REZ_ISPC_ROOT}/bin/ispc.exe" CACHE STRING "Path to ISPC compiler")
++
++    foreach(_v
++        CMAKE_ISPC_FLAGS
++        CMAKE_ISPC_FLAGS_DEBUG
++        CMAKE_ISPC_FLAGS_RELWITHDEBINFO
++        CMAKE_ISPC_FLAGS_RELEASE
++        CMAKE_ISPC_FLAGS_MINSIZEREL
++    )
++        if(DEFINED ${_v})
++            string(REGEX REPLACE "(^|[ \t])/[Ee][Hh][^ \t]*" "" _tmp "${${_v}}")
++            string(STRIP "${_tmp}" _tmp)
++            set(${_v} "${_tmp}" CACHE STRING "ISPC flags (sanitized)" FORCE)
++        endif()
++    endforeach()
++
++    # Patch the ISPC compile rule itself (this is what actually generates the ispc.exe line)
++    if (DEFINED CMAKE_ISPC_COMPILE_OBJECT)
++        string(REPLACE "/EHsc" "" CMAKE_ISPC_COMPILE_OBJECT "${CMAKE_ISPC_COMPILE_OBJECT}")
++        string(REPLACE "/EHs"  "" CMAKE_ISPC_COMPILE_OBJECT "${CMAKE_ISPC_COMPILE_OBJECT}")
++        string(REPLACE "/EHc"  "" CMAKE_ISPC_COMPILE_OBJECT "${CMAKE_ISPC_COMPILE_OBJECT}")
++        set(CMAKE_ISPC_COMPILE_OBJECT "${CMAKE_ISPC_COMPILE_OBJECT}" CACHE STRING "ISPC compile rule (sanitized)" FORCE)
++    endif()
++
++    set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS 1)
+ endif()
+ 
+ # ================================================
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Mon, 26 Jan 2026 17:36:14 -0700
+Subject: [PATCH 21/37] Minor fixes to uuid, linux ispc in alternative build
+ systems (ninja)
+
+(cherry picked from commit 09eb772965d711db6a2a119eeaf4c90d0ee6707a)
+---
+ cmake/FindLibcurl.cmake  | 2 +-
+ cmake/FindLibuuid.cmake  | 2 +-
+ cmake/OMR_Platform.cmake | 3 +++
+ 3 files changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/cmake/FindLibcurl.cmake b/cmake/FindLibcurl.cmake
+index 32a58f8f1ecf99fb97a79c50f4116223c9f8b523..e858bebe9e9c8ace64cbdfdc456dfa6f12172204 100644
+--- a/cmake/FindLibcurl.cmake
++++ b/cmake/FindLibcurl.cmake
+@@ -10,7 +10,7 @@ find_path(Libcurl_INCLUDE_DIR
+ set(Libcurl_INCLUDE_DIRS ${Libcurl_INCLUDE_DIR}/..)
+ 
+ find_library(Libcurl_LIBRARY
+-  NAMES libcurl.so.4
++  NAMES libcurl.so.4 libcurl.4.dylib
+   HINTS $ENV{LIBCURL_ROOT}/lib $ENV{Libcurl_ROOT}/lib /lib64)
+ 
+ mark_as_advanced(Libcurl_INCLUDE_DIRS Libcurl_LIBRARY)
+diff --git a/cmake/FindLibuuid.cmake b/cmake/FindLibuuid.cmake
+index ef1505fe66ab98f097c5e72110197cb049090ed4..a0bd4fb2b745e2bfa9a87ae8ce54197d95ee6ad8 100644
+--- a/cmake/FindLibuuid.cmake
++++ b/cmake/FindLibuuid.cmake
+@@ -3,7 +3,7 @@
+ 
+ find_path(Libuuid_INCLUDE_DIRS
+   NAMES uuid.h
+-  HINTS $ENV{LIBUUID_ROOT}/include /usr/include/uuid)
++  HINTS $ENV{LIBUUID_ROOT}/include $ENV{LIBUUID_ROOT}/include/uuid /usr/include/uuid)
+ find_library(Libuuid_LIBRARY
+   NAMES uuid
+   HINTS $ENV{LIBUUID_ROOT}/lib /lib64)
+diff --git a/cmake/OMR_Platform.cmake b/cmake/OMR_Platform.cmake
+index 37dbcb4c11b26b5ed881be005affe12903ca6506..ff2dd0d84c9f5147803b6b1b525abc00062c6b3d 100644
+--- a/cmake/OMR_Platform.cmake
++++ b/cmake/OMR_Platform.cmake
+@@ -72,11 +72,14 @@ if(IsDarwinPlatform)
+     set(GLOBAL_ISPC_ARCH aarch64)
+     set(GLOBAL_ISPC_TARGET_OS macos)
+ elseif(IsLinuxPlatform)
++    set(ISPC_COMPILER $ENV{ISPC} CACHE STRING "Path to ISPC compiler")
+     set(GLOBAL_CPP_FLAGS __AVX__)
+     set(GLOBAL_LINK_FLAGS "-Wl,--enable-new-dtags")
+     set(GLOBAL_INSTALL_RPATH "$ORIGIN" "$ORIGIN/../lib64" "${COMPILER_LIBRARY_DIR}")
+     set(GLOBAL_ISPC_FLAGS --pic)
+     set(GLOBAL_ISPC_INSTRUCTION_SETS avx2-i32x8)
++    set(GLOBAL_ISPC_ARCH x86-64)
++    set(GLOBAL_ISPC_TARGET_OS linux)
+ elseif(IsWindowsPlatform)
+     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
+     set(GLOBAL_LINK_FLAGS /NODEFAULTLIB:libcmt.lib) # Ninja generator needs this
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Tue, 27 Jan 2026 16:56:50 -0700
+Subject: [PATCH 22/37] Added _DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR workaround
+ to address breaking change in MSVC that isn't compatible with
+ vfxplatform-matching software.
+
+(cherry picked from commit 43025f8b568b3f1690dbfc6b3f81ee31fd6ebee1)
+---
+ cmake/OMR_Platform.cmake | 10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+
+diff --git a/cmake/OMR_Platform.cmake b/cmake/OMR_Platform.cmake
+index ff2dd0d84c9f5147803b6b1b525abc00062c6b3d..88fddeac28c0de3dfc08da9ff97fbc8c53a418c8 100644
+--- a/cmake/OMR_Platform.cmake
++++ b/cmake/OMR_Platform.cmake
+@@ -90,7 +90,6 @@ elseif(IsWindowsPlatform)
+     set(GLOBAL_ISPC_INSTRUCTION_SETS avx2-i32x8)
+     set(GLOBAL_ISPC_ARCH x86-64)
+     set(GLOBAL_ISPC_TARGET_OS windows)
+-
+     set(ISPC_COMPILER "$ENV{REZ_ISPC_ROOT}/bin/ispc.exe" CACHE STRING "Path to ISPC compiler")
+ 
+     foreach(_v
+@@ -102,8 +101,7 @@ elseif(IsWindowsPlatform)
+     )
+         if(DEFINED ${_v})
+             string(REGEX REPLACE "(^|[ \t])/[Ee][Hh][^ \t]*" "" _tmp "${${_v}}")
+-            string(STRIP "${_tmp}" _tmp)
+-            set(${_v} "${_tmp}" CACHE STRING "ISPC flags (sanitized)" FORCE)
++            set(${_v} "${_tmp}" CACHE STRING "" FORCE)
+         endif()
+     endforeach()
+ 
+@@ -115,7 +113,11 @@ elseif(IsWindowsPlatform)
+         set(CMAKE_ISPC_COMPILE_OBJECT "${CMAKE_ISPC_COMPILE_OBJECT}" CACHE STRING "ISPC compile rule (sanitized)" FORCE)
+     endif()
+ 
+-    set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS 1)
++    set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS 1) # Windows needs to be explicit with exporting symbols
++
++    # Workaround for Visual Studio 2022 v17.10+ constexpr mutex constructor change,
++    # while remaining compatible with older vfxplatform-matching runtimes.
++    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -D_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR")
+ endif()
+ 
+ # ================================================
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Santo <jackloom@gmail.com>
+Date: Thu, 4 Jun 2026 20:22:40 +0200
+Subject: [PATCH 23/37] Avoid duplicate DSO JSON outputs for Ninja
+
+(cherry picked from commit 7804bc3bc1611350fdd8bf8169f184655c35ccc8)
+---
+ cmake/MoonrayDso.cmake | 2 --
+ 1 file changed, 2 deletions(-)
+
+diff --git a/cmake/MoonrayDso.cmake b/cmake/MoonrayDso.cmake
+index 282c307ff694f04047f063d71a1806a8b9760319..980779729cc082c407afc64f95b0e2fa712a630f 100644
+--- a/cmake/MoonrayDso.cmake
++++ b/cmake/MoonrayDso.cmake
+@@ -365,7 +365,6 @@ function(moonray_dso_simple targetName)
+             --in $<TARGET_FILE:${targetName}_proxy>
+             --out ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+             DEPENDS ${targetName}_proxy
+-            BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+             VERBATIM
+             )
+     else()
+@@ -375,7 +374,6 @@ function(moonray_dso_simple targetName)
+             --in $<TARGET_FILE:${targetName}_proxy>
+             --out ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+             DEPENDS ${targetName}_proxy
+-            BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+             VERBATIM
+             )
+     endif()
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Santo <jackloom@gmail.com>
+Date: Thu, 4 Jun 2026 21:05:35 +0200
+Subject: [PATCH 24/37] Resolve Python interpreter for ISPC DSO generator
+
+(cherry picked from commit b741d8ba52ccc465da2764c1c18b1425e4cb9112)
+---
+ cmake/MoonrayDso.cmake | 17 ++++++++++++-----
+ 1 file changed, 12 insertions(+), 5 deletions(-)
+
+diff --git a/cmake/MoonrayDso.cmake b/cmake/MoonrayDso.cmake
+index 980779729cc082c407afc64f95b0e2fa712a630f..fff61ce903d9481e89aefe84ddb001e07cdac482 100644
+--- a/cmake/MoonrayDso.cmake
++++ b/cmake/MoonrayDso.cmake
+@@ -265,6 +265,17 @@ function(Moonray_dso_link_options target)
+     endif()
+ endfunction()
+ 
++
++if(DEFINED Python_EXECUTABLE AND NOT "${Python_EXECUTABLE}" STREQUAL "")
++    set(ISPC_DSO_GEN_PYTHON "${Python_EXECUTABLE}")
++elseif(DEFINED Python3_EXECUTABLE AND NOT "${Python3_EXECUTABLE}" STREQUAL "")
++    set(ISPC_DSO_GEN_PYTHON "${Python3_EXECUTABLE}")
++elseif(DEFINED PYTHON_EXECUTABLE AND NOT "${PYTHON_EXECUTABLE}" STREQUAL "")
++    set(ISPC_DSO_GEN_PYTHON "${PYTHON_EXECUTABLE}")
++else()
++    set(ISPC_DSO_GEN_PYTHON python)
++endif()
++
+ # Create a DSO target from .cc, and attribute.cc sources
+ # Parameters:
+ #   targetName          : The name of the target and source filename, eg. ${name}.cc
+@@ -437,9 +448,6 @@ endif()
+ set(ISPC_DSO_GEN_SCRIPT ${ISPC_DSO_GENERATE} CACHE FILEPATH
+     "The ispc_dso_generate script for generating sources and headers for a DSO from the .json file")
+ 
+-if (NOT DEFINED PYTHON_EXECUTABLE)
+-    set(PYTHON_EXECUTABLE python)
+-endif()
+ 
+ # Create a DSO target from .cc, .ispc sources and JSON attribute description
+ # Parameters:
+@@ -490,7 +498,7 @@ function(moonray_ispc_dso name)
+         COMMAND
+             ${CMAKE_COMMAND} -E make_directory ${genDir}
+         COMMAND
+-            ${PYTHON_EXECUTABLE} ${ISPC_DSO_GEN_SCRIPT} ${jsonSrc}
++            ${ISPC_DSO_GEN_PYTHON} ${ISPC_DSO_GEN_SCRIPT} ${jsonSrc}
+             -o ${genDir} -i ${jsonIncludeDir}
+         DEPENDS
+             ${jsonSrc}
+@@ -677,4 +685,3 @@ function(moonray_ispc_dso name)
+         endif()
+     endif()
+ endfunction()
+-
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Santo <jackloom@gmail.com>
+Date: Thu, 4 Jun 2026 21:22:25 +0200
+Subject: [PATCH 25/37] Run ISPC DSO generator through Python on Windows
+
+(cherry picked from commit c2f0333dd221e4aba6c79e5c034f3fad225a504e)
+---
+ cmake/MoonrayDso.cmake | 21 ++++++++++-----------
+ 1 file changed, 10 insertions(+), 11 deletions(-)
+
+diff --git a/cmake/MoonrayDso.cmake b/cmake/MoonrayDso.cmake
+index fff61ce903d9481e89aefe84ddb001e07cdac482..7615fcc6b40141f6a70aa2b50d736ab65649d32b 100644
+--- a/cmake/MoonrayDso.cmake
++++ b/cmake/MoonrayDso.cmake
+@@ -265,17 +265,6 @@ function(Moonray_dso_link_options target)
+     endif()
+ endfunction()
+ 
+-
+-if(DEFINED Python_EXECUTABLE AND NOT "${Python_EXECUTABLE}" STREQUAL "")
+-    set(ISPC_DSO_GEN_PYTHON "${Python_EXECUTABLE}")
+-elseif(DEFINED Python3_EXECUTABLE AND NOT "${Python3_EXECUTABLE}" STREQUAL "")
+-    set(ISPC_DSO_GEN_PYTHON "${Python3_EXECUTABLE}")
+-elseif(DEFINED PYTHON_EXECUTABLE AND NOT "${PYTHON_EXECUTABLE}" STREQUAL "")
+-    set(ISPC_DSO_GEN_PYTHON "${PYTHON_EXECUTABLE}")
+-else()
+-    set(ISPC_DSO_GEN_PYTHON python)
+-endif()
+-
+ # Create a DSO target from .cc, and attribute.cc sources
+ # Parameters:
+ #   targetName          : The name of the target and source filename, eg. ${name}.cc
+@@ -448,6 +437,16 @@ endif()
+ set(ISPC_DSO_GEN_SCRIPT ${ISPC_DSO_GENERATE} CACHE FILEPATH
+     "The ispc_dso_generate script for generating sources and headers for a DSO from the .json file")
+ 
++if(DEFINED Python_EXECUTABLE AND NOT "${Python_EXECUTABLE}" STREQUAL "")
++    set(ISPC_DSO_GEN_PYTHON "${Python_EXECUTABLE}")
++elseif(DEFINED Python3_EXECUTABLE AND NOT "${Python3_EXECUTABLE}" STREQUAL "")
++    set(ISPC_DSO_GEN_PYTHON "${Python3_EXECUTABLE}")
++elseif(DEFINED PYTHON_EXECUTABLE AND NOT "${PYTHON_EXECUTABLE}" STREQUAL "")
++    set(ISPC_DSO_GEN_PYTHON "${PYTHON_EXECUTABLE}")
++else()
++    set(ISPC_DSO_GEN_PYTHON python)
++endif()
++
+ 
+ # Create a DSO target from .cc, .ispc sources and JSON attribute description
+ # Parameters:
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Santo <jackloom@gmail.com>
+Date: Thu, 4 Jun 2026 21:38:40 +0200
+Subject: [PATCH 26/37] Run ISPC DSO generation through Python on Windows
+
+(cherry picked from commit 228e366d10b5dc09649eb5dd113305f0026a84e6)
+---
+ cmake/MoonrayDso.cmake | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/cmake/MoonrayDso.cmake b/cmake/MoonrayDso.cmake
+index 7615fcc6b40141f6a70aa2b50d736ab65649d32b..182985d0195b9b59fb81468693abbff23b02061e 100644
+--- a/cmake/MoonrayDso.cmake
++++ b/cmake/MoonrayDso.cmake
+@@ -684,3 +684,5 @@ function(moonray_ispc_dso name)
+         endif()
+     endif()
+ endfunction()
++
++
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Santo <jackloom@gmail.com>
+Date: Thu, 4 Jun 2026 21:32:25 +0200
+Subject: [PATCH 27/37] Run ISPC DSO generator through Python on Windows
+
+(cherry picked from commit 7742814210b3345c1be1594ba9093da967f0cf8b)
+---
+ cmake/FindLog4cplus.cmake |  2 +-
+ cmake/MoonrayDso.cmake    | 66 ++++++++++++++++++++++++++++++++-------
+ 2 files changed, 56 insertions(+), 12 deletions(-)
+
+diff --git a/cmake/FindLog4cplus.cmake b/cmake/FindLog4cplus.cmake
+index 7712f3322368a64047a6f5878c35405b9b2cc3a6..020319d606eb4526a192baa31af2b70477d57618 100644
+--- a/cmake/FindLog4cplus.cmake
++++ b/cmake/FindLog4cplus.cmake
+@@ -13,7 +13,7 @@ if (DEFINED ENV{LOG4CPLUS_ROOT})
+ elseif (DEFINED ENV{Log4cplus_ROOT})
+     set(Log4cplus_INCLUDE_DIRS $ENV{Log4cplus_ROOT}/include)
+ else()
+-    set(Log4cplus_INCLUDE_DIRS ${Log4cplus_INCLUDE_DIR}/..)
++    set(Log4cplus_INCLUDE_DIRS ${Log4cplus_INCLUDE_DIR})
+ endif()
+ 
+ if(LOG4CPLUS_USE_STATIC_LIBS)
+diff --git a/cmake/MoonrayDso.cmake b/cmake/MoonrayDso.cmake
+index 182985d0195b9b59fb81468693abbff23b02061e..74fd2599ca0ea3d2f5baa6a82902205a9abe4df8 100644
+--- a/cmake/MoonrayDso.cmake
++++ b/cmake/MoonrayDso.cmake
+@@ -277,7 +277,18 @@ endfunction()
+ #   DEPENDENCIES        : list of target libraries to link
+ #
+ # attributes.cc is expected with the source.
++function(moonray_get_rdl2_json_exporter_command outCommand outDependency)
++    if(TARGET rdl2_json_exporter)
++        set(${outCommand} "$<TARGET_FILE:rdl2_json_exporter>" PARENT_SCOPE)
++        set(${outDependency} rdl2_json_exporter PARENT_SCOPE)
++    else()
++        set(${outCommand} rdl2_json_exporter PARENT_SCOPE)
++        set(${outDependency} "" PARENT_SCOPE)
++    endif()
++endfunction()
++
+ function(moonray_dso_simple targetName)
++    moonray_get_rdl2_json_exporter_command(RDL2_JSON_EXPORTER_COMMAND RDL2_JSON_EXPORTER_DEPENDENCY)
+     set(options SKIP_INSTALL TEST_DSO)
+     set(oneValueArgs DSO_NAME SOURCE_DIR)
+     set(multiValueArgs DEPENDENCIES)
+@@ -357,23 +368,35 @@ function(moonray_dso_simple targetName)
+             list(APPEND _env_list "$ENV{DEPS_ROOT}/lib")
+         endif()
+ 
+-        cmake_path(CONVERT "${_env_list}" TO_NATIVE_PATH_LIST _native_env_list)
++        set(_native_env_list "$ENV{PATH}")
++foreach(_prefix IN LISTS CMAKE_PREFIX_PATH)
++    string(APPEND _native_env_list ";${_prefix}/bin;${_prefix}/lib")
++endforeach()
++if(DEFINED ENV{DEPS_ROOT})
++    string(APPEND _native_env_list ";$ENV{DEPS_ROOT}/bin;$ENV{DEPS_ROOT}/lib")
++endif()
++string(REPLACE ";" "\;" _native_env_list "${_native_env_list}")
+         add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+             POST_BUILD
+-            COMMAND ${CMAKE_COMMAND} -E env "PATH=${_native_env_list}" rdl2_json_exporter
++            COMMAND
++            "${CMAKE_BINARY_DIR}/moonray/scene_rdl2/cmd/rdl2_cmd/rdl2_json_exporter/rdl2_json_exporter.exe"
+             --dso_path "$<TARGET_FILE_DIR:${targetName}_proxy>"
+             --in $<TARGET_FILE:${targetName}_proxy>
+             --out ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+-            DEPENDS ${targetName}_proxy
++            DEPENDS
++                ${targetName}_proxy
++                "${CMAKE_BINARY_DIR}/moonray/scene_rdl2/cmd/rdl2_cmd/rdl2_json_exporter/rdl2_json_exporter.exe"
+             VERBATIM
+             )
+     else()
+         add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+             POST_BUILD
+-            COMMAND rdl2_json_exporter --dso_path ${CMAKE_CURRENT_BINARY_DIR}/${configDir}
++            COMMAND ${RDL2_JSON_EXPORTER_COMMAND} --dso_path ${CMAKE_CURRENT_BINARY_DIR}/${configDir}
+             --in $<TARGET_FILE:${targetName}_proxy>
+             --out ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+-            DEPENDS ${targetName}_proxy
++            DEPENDS
++                ${targetName}_proxy
++                "${CMAKE_BINARY_DIR}/moonray/scene_rdl2/cmd/rdl2_cmd/rdl2_json_exporter/rdl2_json_exporter.exe"
+             VERBATIM
+             )
+     endif()
+@@ -381,7 +404,7 @@ function(moonray_dso_simple targetName)
+            ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json)
+ 
+        # copy resulting DSOs to <build>/rdl2dso dir to be found by tests
+-       if (IsWindowsPlatform)
++      if (IsWindowsPlatform)
+            add_custom_command(TARGET ${targetName} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/rdl2dso
+                COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:${targetName}> ${CMAKE_BINARY_DIR}/rdl2dso/$<TARGET_FILE_NAME:${targetName}>
+@@ -462,6 +485,7 @@ endif()
+ # files attributes.cc, attributesISPC.cc attributes.isph labels.h and labels.isph
+ # will be autogenerated in the build tree based on the JSON file.
+ function(moonray_ispc_dso name)
++    moonray_get_rdl2_json_exporter_command(RDL2_JSON_EXPORTER_COMMAND RDL2_JSON_EXPORTER_DEPENDENCY)
+     set(options SKIP_INSTALL TEST_DSO)
+     set(oneValueArgs SOURCE_DIR)
+     set(multiValueArgs DEPENDENCIES JSON_INCLUDE_DIRS)
+@@ -484,6 +508,16 @@ function(moonray_ispc_dso name)
+         list(APPEND jsonIncludeDir ${ARG_JSON_INCLUDE_DIRS})
+     endif()
+ 
++    if(DEFINED Python_EXECUTABLE AND NOT "${Python_EXECUTABLE}" STREQUAL "")
++        set(_ispc_dso_python "${Python_EXECUTABLE}")
++    elseif(DEFINED Python3_EXECUTABLE AND NOT "${Python3_EXECUTABLE}" STREQUAL "")
++        set(_ispc_dso_python "${Python3_EXECUTABLE}")
++    elseif(DEFINED PYTHON_EXECUTABLE AND NOT "${PYTHON_EXECUTABLE}" STREQUAL "")
++        set(_ispc_dso_python "${PYTHON_EXECUTABLE}")
++    else()
++        set(_ispc_dso_python python)
++    endif()
++
+     # Generate C++ and ISPC source files from JSON metadata.
+     # Uses add_custom_command with OUTPUT to track file dependencies and
+     # avoid unnecessary rebuilds when content hasn't changed.
+@@ -497,7 +531,7 @@ function(moonray_ispc_dso name)
+         COMMAND
+             ${CMAKE_COMMAND} -E make_directory ${genDir}
+         COMMAND
+-            ${ISPC_DSO_GEN_PYTHON} ${ISPC_DSO_GEN_SCRIPT} ${jsonSrc}
++            ${_ispc_dso_python} ${ISPC_DSO_GEN_SCRIPT} ${jsonSrc}
+             -o ${genDir} -i ${jsonIncludeDir}
+         DEPENDS
+             ${jsonSrc}
+@@ -627,12 +661,23 @@ function(moonray_ispc_dso name)
+               list(APPEND _env_list "$ENV{DEPS_ROOT}/lib")
+           endif()
+ 
+-          cmake_path(CONVERT "${_env_list}" TO_NATIVE_PATH_LIST _native_env_list)
++          set(_native_env_list "$ENV{PATH}")
++foreach(_prefix IN LISTS CMAKE_PREFIX_PATH)
++    string(APPEND _native_env_list ";${_prefix}/bin;${_prefix}/lib")
++endforeach()
++if(DEFINED ENV{DEPS_ROOT})
++    string(APPEND _native_env_list ";$ENV{DEPS_ROOT}/bin;$ENV{DEPS_ROOT}/lib")
++endif()
++string(REPLACE ";" "\;" _native_env_list "${_native_env_list}")
+           set(jsonExporterCommand
+               ${CMAKE_COMMAND} -E env "PATH=${_native_env_list}"
+-              rdl2_json_exporter)
++              "${CMAKE_BINARY_DIR}/moonray/scene_rdl2/cmd/rdl2_cmd/rdl2_json_exporter/rdl2_json_exporter.exe")
+        else()
+-           set(jsonExporterCommand rdl2_json_exporter)
++           set(jsonExporterCommand ${RDL2_JSON_EXPORTER_COMMAND})
++       endif()
++
++       if(RDL2_JSON_EXPORTER_DEPENDENCY)
++           add_dependencies(${name} ${RDL2_JSON_EXPORTER_DEPENDENCY})
+        endif()
+ 
+       if (IsWindowsPlatform)
+@@ -685,4 +730,3 @@ function(moonray_ispc_dso name)
+     endif()
+ endfunction()
+ 
+-
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Santo <jackloom@gmail.com>
+Date: Sat, 6 Jun 2026 14:25:38 +0200
+Subject: [PATCH 28/37] Fix Windows custom ISPC DSO compilation
+
+(cherry picked from commit 060ae997183527918d76f8e346ac1038d544adab)
+---
+ cmake/MoonrayDso.cmake | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/cmake/MoonrayDso.cmake b/cmake/MoonrayDso.cmake
+index 74fd2599ca0ea3d2f5baa6a82902205a9abe4df8..cd3592e7272e4a9b533fb32406fb215562d72754 100644
+--- a/cmake/MoonrayDso.cmake
++++ b/cmake/MoonrayDso.cmake
+@@ -77,7 +77,7 @@ function(Moonray_dso_ispc_compile_options target)
+     set_property(TARGET ${target}
+                  PROPERTY ISPC_DEP_TARGET "")
+     check_language(ISPC)
+-    if(NOT CMAKE_ISPC_COMPILER)
++    if(NOT CMAKE_ISPC_COMPILER OR IsWindowsPlatform)
+         get_target_property(SOURCES ${target} SOURCES)
+         get_target_property(ISPC_HEADER_SUFFIX ${target} ISPC_HEADER_SUFFIX)
+         get_target_property(ISPC_HEADER_DIRECTORY ${target} ISPC_HEADER_DIRECTORY)
+@@ -115,11 +115,18 @@ function(Moonray_dso_ispc_compile_options target)
+ 
+             set(objOut "${CMAKE_CURRENT_BINARY_DIR}/${srcName}.o")
+             set(depFile "${CMAKE_CURRENT_BINARY_DIR}/${srcName}.dep")
++            set(headerOut "${ISPC_HEADER_DIRECTORY}/${srcName}${ISPC_HEADER_SUFFIX}")
++            if(IS_ABSOLUTE "${headerOut}")
++                set(headerArg "${headerOut}")
++            else()
++                set(headerArg "./${headerOut}")
++            endif()
++
+             add_custom_command(
+                 OUTPUT ${objOut}
+                 COMMAND ${ISPC_COMPILER} ${CMAKE_CURRENT_SOURCE_DIR}/${src}
+                     -o ${objOut}
+-                    -h "./${ISPC_HEADER_DIRECTORY}/${srcName}${ISPC_HEADER_SUFFIX}"
++                    -h ${headerArg}
+                     -M -MF ${depFile}
+                     --arch=${ISPC_ARCH}
+                     --target=${ISPC_INSTRUCTION_SETS}
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Santo <jackloom@gmail.com>
+Date: Sun, 7 Jun 2026 12:12:14 +0200
+Subject: [PATCH 29/37] Fix Windows incremental ISPC builds
+
+(cherry picked from commit 71e146185d45fb26989d5a77b3555c6adaec124c)
+---
+ cmake/MoonrayDso.cmake | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/cmake/MoonrayDso.cmake b/cmake/MoonrayDso.cmake
+index cd3592e7272e4a9b533fb32406fb215562d72754..3049126901410cb6b55a02da9bf16ed554266929 100644
+--- a/cmake/MoonrayDso.cmake
++++ b/cmake/MoonrayDso.cmake
+@@ -115,6 +115,13 @@ function(Moonray_dso_ispc_compile_options target)
+ 
+             set(objOut "${CMAKE_CURRENT_BINARY_DIR}/${srcName}.o")
+             set(depFile "${CMAKE_CURRENT_BINARY_DIR}/${srcName}.dep")
++            if(IsWindowsPlatform)
++                set(depArgs "")
++                set(depFileArg "")
++            else()
++                set(depArgs -M -MF ${depFile})
++                set(depFileArg DEPFILE ${depFile})
++            endif()
+             set(headerOut "${ISPC_HEADER_DIRECTORY}/${srcName}${ISPC_HEADER_SUFFIX}")
+             if(IS_ABSOLUTE "${headerOut}")
+                 set(headerArg "${headerOut}")
+@@ -127,7 +134,7 @@ function(Moonray_dso_ispc_compile_options target)
+                 COMMAND ${ISPC_COMPILER} ${CMAKE_CURRENT_SOURCE_DIR}/${src}
+                     -o ${objOut}
+                     -h ${headerArg}
+-                    -M -MF ${depFile}
++                    ${depArgs}
+                     --arch=${ISPC_ARCH}
+                     --target=${ISPC_INSTRUCTION_SETS}
+                     --target-os=${ISPC_TARGET_OS}
+@@ -137,7 +144,7 @@ function(Moonray_dso_ispc_compile_options target)
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+                 COMMAND_EXPAND_LISTS
+                 VERBATIM
+-                DEPFILE ${depFile}
++                ${depFileArg}
+                 DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/${src})
+             list(APPEND ISPC_TARGET_OBJECTS ${objOut})
+             #set_source_files_properties(${ISPC_HEADER_DIRECTORY}/${srcName}${ISPC_HEADER_SUFFIX} PROPERTIES GENERATED)
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Santo <jackloom@gmail.com>
+Date: Mon, 8 Jun 2026 11:16:25 +0200
+Subject: [PATCH 30/37] Clean up Windows DSO helper logic
+
+(cherry picked from commit 03493a8192c8e7ac22e758877db60f123cd0e0ec)
+---
+ cmake/MoonrayDso.cmake | 102 +++++++++++++++++------------------------
+ 1 file changed, 43 insertions(+), 59 deletions(-)
+
+diff --git a/cmake/MoonrayDso.cmake b/cmake/MoonrayDso.cmake
+index 3049126901410cb6b55a02da9bf16ed554266929..9d6a1691b9fcda384bdd21f2c0932c5e8f657f87 100644
+--- a/cmake/MoonrayDso.cmake
++++ b/cmake/MoonrayDso.cmake
+@@ -218,7 +218,7 @@ function(Moonray_dso_cxx_compile_definitions target)
+             BOOST_FILESYSTEM_VERSION=3          # TODO: add comment
+             DWA_BOOST_VERSION=1073000           # TODO: add comment
+             OPENVDB_USE_BLOSC                   # TODO: Move this to where it is needed?
+-            $<IF:$<NOT:$<BOOL:${IsWindowsPlatform}>>,OPENVDB_USE_LOG4CPLUS,> # TODO: Alex get OpenVDB to work with LOG4CPLUS windows
++            $<IF:$<NOT:$<BOOL:${IsWindowsPlatform}>>,OPENVDB_USE_LOG4CPLUS,> # OpenVDB log4cplus integration is not enabled on Windows yet.
+             DWREAL_IS_DOUBLE=1                  # TODO: add comment
+             dwreal=double                       # TODO: add comment
+             GL_GLEXT_PROTOTYPES=1               # TODO: add comment
+@@ -300,6 +300,26 @@ function(moonray_get_rdl2_json_exporter_command outCommand outDependency)
+         set(${outDependency} "" PARENT_SCOPE)
+     endif()
+ endfunction()
++function(moonray_get_windows_runtime_path outPath)
++    set(_runtime_path "$ENV{PATH}")
++
++    foreach(_prefix IN LISTS CMAKE_PREFIX_PATH)
++        if(NOT "${_prefix}" STREQUAL "")
++            string(APPEND _runtime_path ";${_prefix}/bin;${_prefix}/lib")
++        endif()
++    endforeach()
++
++    if(DEFINED ENV{BUILD_DIR})
++        string(APPEND _runtime_path ";$ENV{BUILD_DIR}/bin;$ENV{BUILD_DIR}/lib")
++    endif()
++
++    if(DEFINED ENV{DEPS_ROOT})
++        string(APPEND _runtime_path ";$ENV{DEPS_ROOT}/bin;$ENV{DEPS_ROOT}/lib")
++    endif()
++
++    string(REPLACE ";" "\;" _runtime_path "${_runtime_path}")
++    set(${outPath} "${_runtime_path}" PARENT_SCOPE)
++endfunction()
+ 
+ function(moonray_dso_simple targetName)
+     moonray_get_rdl2_json_exporter_command(RDL2_JSON_EXPORTER_COMMAND RDL2_JSON_EXPORTER_DEPENDENCY)
+@@ -366,40 +386,23 @@ function(moonray_dso_simple targetName)
+        # Defines a custom command that when run generates the json files
+        # needed for third party apps
+     if(IsWindowsPlatform)
+-        # To run rdl2_json_exporter at build-time, ensure required runtime
+-        # libraries are available to dynamically link with.
+-        set(_env_list)
+-        list(APPEND _env_list "$ENV{PATH}")
+-        list(APPEND _env_list "${CMAKE_PREFIX_PATH}/bin")
+-        list(APPEND _env_list "${CMAKE_PREFIX_PATH}/lib")
+-
+-        if(DEFINED ENV{BUILD_DIR})
+-            list(APPEND _env_list "$ENV{BUILD_DIR}/bin")
+-            list(APPEND _env_list "$ENV{BUILD_DIR}/lib")
+-        endif()
+-        if(DEFINED ENV{DEPS_ROOT})
+-            list(APPEND _env_list "$ENV{DEPS_ROOT}/bin")
+-            list(APPEND _env_list "$ENV{DEPS_ROOT}/lib")
+-        endif()
+-
+-        set(_native_env_list "$ENV{PATH}")
+-foreach(_prefix IN LISTS CMAKE_PREFIX_PATH)
+-    string(APPEND _native_env_list ";${_prefix}/bin;${_prefix}/lib")
+-endforeach()
+-if(DEFINED ENV{DEPS_ROOT})
+-    string(APPEND _native_env_list ";$ENV{DEPS_ROOT}/bin;$ENV{DEPS_ROOT}/lib")
+-endif()
+-string(REPLACE ";" "\;" _native_env_list "${_native_env_list}")
++        moonray_get_windows_runtime_path(_moonray_runtime_path)
++        set(_rdl2_json_exporter_exe
++            "${CMAKE_BINARY_DIR}/moonray/scene_rdl2/cmd/rdl2_cmd/rdl2_json_exporter/rdl2_json_exporter.exe"
++        )
++        set(jsonExporterCommand
++            ${CMAKE_COMMAND} -E env "PATH=${_moonray_runtime_path}"
++            "${_rdl2_json_exporter_exe}"
++        )
+         add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+             POST_BUILD
+-            COMMAND
+-            "${CMAKE_BINARY_DIR}/moonray/scene_rdl2/cmd/rdl2_cmd/rdl2_json_exporter/rdl2_json_exporter.exe"
+-            --dso_path "$<TARGET_FILE_DIR:${targetName}_proxy>"
+-            --in $<TARGET_FILE:${targetName}_proxy>
+-            --out ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
++            COMMAND ${jsonExporterCommand}
++                --dso_path "$<TARGET_FILE_DIR:${targetName}_proxy>"
++                --in $<TARGET_FILE:${targetName}_proxy>
++                --out ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+             DEPENDS
+                 ${targetName}_proxy
+-                "${CMAKE_BINARY_DIR}/moonray/scene_rdl2/cmd/rdl2_cmd/rdl2_json_exporter/rdl2_json_exporter.exe"
++                "${_rdl2_json_exporter_exe}"
+             VERBATIM
+             )
+     else()
+@@ -410,7 +413,7 @@ string(REPLACE ";" "\;" _native_env_list "${_native_env_list}")
+             --out ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+             DEPENDS
+                 ${targetName}_proxy
+-                "${CMAKE_BINARY_DIR}/moonray/scene_rdl2/cmd/rdl2_cmd/rdl2_json_exporter/rdl2_json_exporter.exe"
++                ${RDL2_JSON_EXPORTER_DEPENDENCY}
+             VERBATIM
+             )
+     endif()
+@@ -659,33 +662,14 @@ function(moonray_ispc_dso name)
+        set(proxyDsoPath "${CMAKE_CURRENT_BINARY_DIR}/${configDir}/${name}.so.proxy")
+ 
+        if(IsWindowsPlatform)
+-          # To run rdl2_json_exporter at build-time, ensure required runtime
+-          # libraries are available to dynamically link with.
+-          set(_env_list)
+-          list(APPEND _env_list "$ENV{PATH}")
+-          list(APPEND _env_list "${CMAKE_PREFIX_PATH}/bin")
+-          list(APPEND _env_list "${CMAKE_PREFIX_PATH}/lib")
+-
+-          if(DEFINED ENV{BUILD_DIR})
+-              list(APPEND _env_list "$ENV{BUILD_DIR}/bin")
+-              list(APPEND _env_list "$ENV{BUILD_DIR}/lib")
+-          endif()
+-          if(DEFINED ENV{DEPS_ROOT})
+-              list(APPEND _env_list "$ENV{DEPS_ROOT}/bin")
+-              list(APPEND _env_list "$ENV{DEPS_ROOT}/lib")
+-          endif()
+-
+-          set(_native_env_list "$ENV{PATH}")
+-foreach(_prefix IN LISTS CMAKE_PREFIX_PATH)
+-    string(APPEND _native_env_list ";${_prefix}/bin;${_prefix}/lib")
+-endforeach()
+-if(DEFINED ENV{DEPS_ROOT})
+-    string(APPEND _native_env_list ";$ENV{DEPS_ROOT}/bin;$ENV{DEPS_ROOT}/lib")
+-endif()
+-string(REPLACE ";" "\;" _native_env_list "${_native_env_list}")
+-          set(jsonExporterCommand
+-              ${CMAKE_COMMAND} -E env "PATH=${_native_env_list}"
+-              "${CMAKE_BINARY_DIR}/moonray/scene_rdl2/cmd/rdl2_cmd/rdl2_json_exporter/rdl2_json_exporter.exe")
++           moonray_get_windows_runtime_path(_moonray_runtime_path)
++           set(_rdl2_json_exporter_exe
++               "${CMAKE_BINARY_DIR}/moonray/scene_rdl2/cmd/rdl2_cmd/rdl2_json_exporter/rdl2_json_exporter.exe"
++           )
++           set(jsonExporterCommand
++               ${CMAKE_COMMAND} -E env "PATH=${_moonray_runtime_path}"
++               "${_rdl2_json_exporter_exe}"
++           )
+        else()
+            set(jsonExporterCommand ${RDL2_JSON_EXPORTER_COMMAND})
+        endif()
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Santo <jackloom@gmail.com>
+Date: Mon, 8 Jun 2026 17:39:15 +0200
+Subject: [PATCH 31/37] Clean up Windows ISPC platform settings
+
+(cherry picked from commit 9b72c192f6146dd93276177669c31e207fdce7ca)
+---
+ cmake/OMR_Platform.cmake | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/cmake/OMR_Platform.cmake b/cmake/OMR_Platform.cmake
+index 88fddeac28c0de3dfc08da9ff97fbc8c53a418c8..c4ee25e2512476264138277629200b3dd6f8d199 100644
+--- a/cmake/OMR_Platform.cmake
++++ b/cmake/OMR_Platform.cmake
+@@ -90,7 +90,11 @@ elseif(IsWindowsPlatform)
+     set(GLOBAL_ISPC_INSTRUCTION_SETS avx2-i32x8)
+     set(GLOBAL_ISPC_ARCH x86-64)
+     set(GLOBAL_ISPC_TARGET_OS windows)
+-    set(ISPC_COMPILER "$ENV{REZ_ISPC_ROOT}/bin/ispc.exe" CACHE STRING "Path to ISPC compiler")
++    if(DEFINED ENV{ISPC} AND NOT "$ENV{ISPC}" STREQUAL "")
++        set(ISPC_COMPILER "$ENV{ISPC}" CACHE STRING "Path to ISPC compiler")
++    else()
++        set(ISPC_COMPILER "$ENV{REZ_ISPC_ROOT}/bin/ispc.exe" CACHE STRING "Path to ISPC compiler")
++    endif()
+ 
+     foreach(_v
+         CMAKE_ISPC_FLAGS
+@@ -117,7 +121,7 @@ elseif(IsWindowsPlatform)
+ 
+     # Workaround for Visual Studio 2022 v17.10+ constexpr mutex constructor change,
+     # while remaining compatible with older vfxplatform-matching runtimes.
+-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -D_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR")
++    list(APPEND GLOBAL_COMPILE_DEFINITIONS _DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR)
+ endif()
+ 
+ # ================================================
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Santo <jackloom@gmail.com>
+Date: Mon, 8 Jun 2026 19:26:52 +0200
+Subject: [PATCH 32/37] Update dependency finder modules for Windows
+
+(cherry picked from commit 06a734e8e1080c3f00df544ee5091cb8de5c121d)
+---
+ cmake/FindTBB.cmake | 14 +++++++-------
+ 1 file changed, 7 insertions(+), 7 deletions(-)
+
+diff --git a/cmake/FindTBB.cmake b/cmake/FindTBB.cmake
+index d1735c0477a2d3a54aad0e31b6664fd154a22f79..7d8c4af347d8432d0ad032ac1c1401e4581708d9 100644
+--- a/cmake/FindTBB.cmake
++++ b/cmake/FindTBB.cmake
+@@ -96,8 +96,10 @@ macro(rk_tbb_list_components)
+     set(_REQUIRED_COMPONENTS "tbb")
+     set(_OPTIONAL_COMPONENTS "tbbmalloc"
+                              "tbbmalloc_proxy")
+-                            #  "tbbbind"
+-                            #  "tbbpreview")
++    # oneTBB packages may not provide these legacy optional components.
++    # set(_OPTIONAL_COMPONENTS ${_OPTIONAL_COMPONENTS}
++    #                          "tbbbind"
++    #                          "tbbpreview")
+   else()
+     set(_REQUIRED_COMPONENTS "")
+     set(_OPTIONAL_COMPONENTS "")
+@@ -222,9 +224,9 @@ macro(rk_tbb_reuse_existing_target_components)
+     set(TBB_INCLUDE_DIRS "${TBB_INCLUDE_DIR}")
+     return()
+   elseif ((TARGET TBB) OR (NOT _TBB_AVAILABLE_COMPONENTS STREQUAL ""))
+-  rk_tbb_status("Existing TBB targets found but incomplete (missing: ${_TBB_MISSING_COMPONENTS}). "
+-  "Will search for TBB and create missing component targets.")
+-  # Do NOT return() or error here: fall through to the normal search path below.
++    rk_tbb_status("Existing TBB targets found but incomplete (missing: ${_TBB_MISSING_COMPONENTS}). "
++                  "Will search for TBB and create missing component targets.")
++    # Do not return or error here: fall through to the normal search path below.
+   endif()
+ endmacro()
+ 
+@@ -454,8 +456,6 @@ function(rk_tbb_find_and_link_component COMPONENT_NAME)
+   endif()
+ endfunction()
+ 
+-
+-
+ #===============================================================================
+ 
+ # Note: The order of these is important.
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Santo <jackloom@gmail.com>
+Date: Wed, 15 Jul 2026 14:40:20 +0200
+Subject: [PATCH 33/37] Export generated ISPC attribute symbols on Windows
+
+Signed-off-by: Alex Santo <jackloom@gmail.com>
+(cherry picked from commit 933ec1f8569c4f696293bce297fac0bdae797b7b)
+---
+ build_scripts/ispc_dso_generate | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/build_scripts/ispc_dso_generate b/build_scripts/ispc_dso_generate
+index 17008e69349c55e2bdb902563fc8c3d30acd2903..3e07963046567e0712531a4637f005f4878621bc 100755
+--- a/build_scripts/ispc_dso_generate
++++ b/build_scripts/ispc_dso_generate
+@@ -270,7 +270,7 @@ def declareISPCAttributeKey(data, attr, ns):
+     if keyType != 'UNKNOWN_ATTR_TYPE':
+         text = ('namespace ' + ns + ' { extern AttributeKey<%s> %s;' %
+                  (data['type'], attr) + ' }\n')
+-        text += ('%s *%s = (%s *) &%s::%s;\n' %
++        text += ('extern "C" %s *%s = (%s *) &%s::%s;\n' %
+                  (keyType, attr, keyType, ns, attr))
+     else:
+         text = ''
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Santo <jackloom@gmail.com>
+Date: Wed, 15 Jul 2026 14:40:25 +0200
+Subject: [PATCH 34/37] Fix Windows RDL2 JSON exporter integration
+
+Signed-off-by: Alex Santo <jackloom@gmail.com>
+(cherry picked from commit c79d7cdf13826a62907a3c9ce6aa47db22ce1873)
+---
+ cmake/MoonrayDso.cmake | 28 +++++++++++++++++++++++-----
+ 1 file changed, 23 insertions(+), 5 deletions(-)
+
+diff --git a/cmake/MoonrayDso.cmake b/cmake/MoonrayDso.cmake
+index 9d6a1691b9fcda384bdd21f2c0932c5e8f657f87..098defba9380fc8123bba778a0d720b2e47b96b0 100644
+--- a/cmake/MoonrayDso.cmake
++++ b/cmake/MoonrayDso.cmake
+@@ -300,6 +300,26 @@ function(moonray_get_rdl2_json_exporter_command outCommand outDependency)
+         set(${outDependency} "" PARENT_SCOPE)
+     endif()
+ endfunction()
++function(moonray_add_rdl2_json_exporter_dependency target)
++    if(TARGET rdl2_json_exporter)
++        add_dependencies(${target} rdl2_json_exporter)
++    else()
++        if(NOT DEFINED MOONRAY_DSO_DEFER_DIRECTORY)
++            message(FATAL_ERROR
++                "MOONRAY_DSO_DEFER_DIRECTORY is required before "
++                "rdl2_json_exporter is declared"
++            )
++        endif()
++
++        cmake_language(EVAL CODE
++            "cmake_language(
++                DEFER
++                DIRECTORY \"${MOONRAY_DSO_DEFER_DIRECTORY}\"
++                CALL add_dependencies \"${target}\" rdl2_json_exporter
++            )"
++        )
++    endif()
++endfunction()
+ function(moonray_get_windows_runtime_path outPath)
+     set(_runtime_path "$ENV{PATH}")
+ 
+@@ -391,7 +411,6 @@ function(moonray_dso_simple targetName)
+             "${CMAKE_BINARY_DIR}/moonray/scene_rdl2/cmd/rdl2_cmd/rdl2_json_exporter/rdl2_json_exporter.exe"
+         )
+         set(jsonExporterCommand
+-            ${CMAKE_COMMAND} -E env "PATH=${_moonray_runtime_path}"
+             "${_rdl2_json_exporter_exe}"
+         )
+         add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json
+@@ -419,6 +438,8 @@ function(moonray_dso_simple targetName)
+     endif()
+        add_custom_target(coredata_${targetName} ALL DEPENDS
+            ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json)
++       
++       moonray_add_rdl2_json_exporter_dependency(coredata_${targetName})
+ 
+        # copy resulting DSOs to <build>/rdl2dso dir to be found by tests
+       if (IsWindowsPlatform)
+@@ -667,16 +688,13 @@ function(moonray_ispc_dso name)
+                "${CMAKE_BINARY_DIR}/moonray/scene_rdl2/cmd/rdl2_cmd/rdl2_json_exporter/rdl2_json_exporter.exe"
+            )
+            set(jsonExporterCommand
+-               ${CMAKE_COMMAND} -E env "PATH=${_moonray_runtime_path}"
+                "${_rdl2_json_exporter_exe}"
+            )
+        else()
+            set(jsonExporterCommand ${RDL2_JSON_EXPORTER_COMMAND})
+        endif()
+ 
+-       if(RDL2_JSON_EXPORTER_DEPENDENCY)
+-           add_dependencies(${name} ${RDL2_JSON_EXPORTER_DEPENDENCY})
+-       endif()
++       moonray_add_rdl2_json_exporter_dependency(${name})
+ 
+       if (IsWindowsPlatform)
+           add_custom_command(TARGET ${name} POST_BUILD
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Santo <jackloom@gmail.com>
+Date: Sun, 9 Aug 2026 10:35:49 -0700
+Subject: [PATCH 35/37] Limit deferred RDL2 exporter dependency to Windows
+
+(cherry picked from commit e1fb8413a6adb01a94c0fb86507b0807e391e106)
+---
+ cmake/MoonrayDso.cmake | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/cmake/MoonrayDso.cmake b/cmake/MoonrayDso.cmake
+index 098defba9380fc8123bba778a0d720b2e47b96b0..9514975050590857c3de52c8f6a7d0aa20da7867 100644
+--- a/cmake/MoonrayDso.cmake
++++ b/cmake/MoonrayDso.cmake
+@@ -439,8 +439,11 @@ function(moonray_dso_simple targetName)
+        add_custom_target(coredata_${targetName} ALL DEPENDS
+            ${CMAKE_CURRENT_BINARY_DIR}/${dsoName}.json)
+        
+-       moonray_add_rdl2_json_exporter_dependency(coredata_${targetName})
+-
++       if(IsWindowsPlatform)
++       
++           moonray_add_rdl2_json_exporter_dependency(coredata_${targetName})
++       
++       endif()
+        # copy resulting DSOs to <build>/rdl2dso dir to be found by tests
+       if (IsWindowsPlatform)
+            add_custom_command(TARGET ${targetName} POST_BUILD
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Mon, 9 Nov 2026 03:29:04 +0530
+Subject: [PATCH 36/37] Windows: MSVC build fixes for the vcpkg toolchain
+
+- omr_link_dir(): junctions on Windows (symlinks need admin/Developer Mode)
+- OMR_ISPC_HEADER_ROOT: absolute ISPC header dir on Windows
+- MSVC prelude (force-included): transitive std headers, glibc uint, POSIX fd macros,
+  __PRETTY_FUNCTION__, __builtin_expect, extended aligned storage; /bigobj
+- FindTBB finds tbb12.lib; FindLog4cplus returns the include root; osdGPU optional
+- ISPC compiler falls back to find_program instead of REZ_ISPC_ROOT
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ cmake/FindLog4cplus.cmake  |  5 +++--
+ cmake/FindOpenSubDiv.cmake | 27 ++++++++++++-----------
+ cmake/FindTBB.cmake        |  2 +-
+ cmake/OMR_MsvcPrelude.h    | 39 +++++++++++++++++++++++++++++++++
+ cmake/OMR_Platform.cmake   | 45 +++++++++++++++++++++++++++++++++++++-
+ 5 files changed, 101 insertions(+), 17 deletions(-)
+ create mode 100644 cmake/OMR_MsvcPrelude.h
+
+diff --git a/cmake/FindLog4cplus.cmake b/cmake/FindLog4cplus.cmake
+index 020319d606eb4526a192baa31af2b70477d57618..0e04f8cc98adb8cf9169cd984983cfe153753360 100644
+--- a/cmake/FindLog4cplus.cmake
++++ b/cmake/FindLog4cplus.cmake
+@@ -12,8 +12,9 @@ if (DEFINED ENV{LOG4CPLUS_ROOT})
+     set(Log4cplus_INCLUDE_DIRS $ENV{LOG4CPLUS_ROOT}/include)
+ elseif (DEFINED ENV{Log4cplus_ROOT})
+     set(Log4cplus_INCLUDE_DIRS $ENV{Log4cplus_ROOT}/include)
+-else()
+-    set(Log4cplus_INCLUDE_DIRS ${Log4cplus_INCLUDE_DIR})
++elseif(Log4cplus_INCLUDE_DIR)
++    # find_path found <root>/include/log4cplus; consumers include <log4cplus/...>
++    get_filename_component(Log4cplus_INCLUDE_DIRS "${Log4cplus_INCLUDE_DIR}" DIRECTORY)
+ endif()
+ 
+ if(LOG4CPLUS_USE_STATIC_LIBS)
+diff --git a/cmake/FindOpenSubDiv.cmake b/cmake/FindOpenSubDiv.cmake
+index 29baffa25d9c811c5b12e5b45ec9f516ea77ebba..fcec58e617c286058721bd8614399f8b785464e9 100644
+--- a/cmake/FindOpenSubDiv.cmake
++++ b/cmake/FindOpenSubDiv.cmake
+@@ -33,7 +33,10 @@ find_library(OpenSubDiv_GPU_LIBRARY
+   NAMES osdGPU
+   HINTS $ENV{OPENSUBDIV_ROOT}/lib $ENV{OpenSubDiv_ROOT}/lib /usr/local/lib)
+ 
+-set(OpenSubDiv_LIBRARIES "${OpenSubDiv_CPU_LIBRARY};${OpenSubDiv_GPU_LIBRARY}")
++set(OpenSubDiv_LIBRARIES "${OpenSubDiv_CPU_LIBRARY}")
++if(OpenSubDiv_GPU_LIBRARY)  # vcpkg builds osdGPU only with its GPU features
++    list(APPEND OpenSubDiv_LIBRARIES "${OpenSubDiv_GPU_LIBRARY}")
++endif()
+ 
+ mark_as_advanced(OpenSubDiv_INCLUDE_DIR OpenSubDiv_INCLUDE_DIRS OpenSubDiv_CPU_LIBRARY OpenSubDiv_GPU_LIBRARY OpenSubDiv_LIBRARIES)
+ 
+@@ -48,17 +51,15 @@ if (OpenSubDiv_FOUND AND NOT TARGET OpenSubDiv::OpenSubDiv)
+       IMPORTED_LINK_INTERFACE_LANGUAGES "CXX"
+       IMPORTED_LOCATION "${OpenSubDiv_CPU_LIBRARY}"
+       INTERFACE_INCLUDE_DIRECTORIES "${OpenSubDiv_INCLUDE_DIRS}")
+-    add_library(OpenSubDiv::osdGPU UNKNOWN IMPORTED)
+-    set_target_properties(OpenSubDiv::osdGPU PROPERTIES
+-      IMPORTED_LINK_INTERFACE_LANGUAGES "CXX"
+-      IMPORTED_LOCATION "${OpenSubDiv_GPU_LIBRARY}"
+-      INTERFACE_INCLUDE_DIRECTORIES "${OpenSubDiv_INCLUDE_DIRS}")
+-    add_library(OpenSubDiv::OpenSubDiv UNKNOWN IMPORTED)
+-    set_target_properties(OpenSubDiv::OpenSubDiv PROPERTIES
+-      IMPORTED_LINK_INTERFACE_LANGUAGES "CXX"
+-      IMPORTED_LOCATION "${OpenSubDiv_GPU_LIBRARY}"
+-      INTERFACE_INCLUDE_DIRECTORIES "${OpenSubDiv_INCLUDE_DIRS}")
+-    target_link_libraries(OpenSubDiv::OpenSubDiv 
+-      INTERFACE OpenSubDiv::osdCPU)
++    add_library(OpenSubDiv::OpenSubDiv INTERFACE IMPORTED)
++    target_link_libraries(OpenSubDiv::OpenSubDiv INTERFACE OpenSubDiv::osdCPU)
++    if(OpenSubDiv_GPU_LIBRARY)
++        add_library(OpenSubDiv::osdGPU UNKNOWN IMPORTED)
++        set_target_properties(OpenSubDiv::osdGPU PROPERTIES
++          IMPORTED_LINK_INTERFACE_LANGUAGES "CXX"
++          IMPORTED_LOCATION "${OpenSubDiv_GPU_LIBRARY}"
++          INTERFACE_INCLUDE_DIRECTORIES "${OpenSubDiv_INCLUDE_DIRS}")
++        target_link_libraries(OpenSubDiv::OpenSubDiv INTERFACE OpenSubDiv::osdGPU)
++    endif()
+ endif()
+ 
+diff --git a/cmake/FindTBB.cmake b/cmake/FindTBB.cmake
+index 7d8c4af347d8432d0ad032ac1c1401e4581708d9..6c1a24c009557e22793340dbc00aac2f68724231 100644
+--- a/cmake/FindTBB.cmake
++++ b/cmake/FindTBB.cmake
+@@ -370,7 +370,7 @@ function(rk_tbb_find_library COMPONENT_NAME BUILD_CONFIG)
+   endif()
+ 
+   find_library(${LIB_VAR}
+-    NAMES ${LIB_NAME}
++    NAMES ${LIB_NAME} ${LIB_NAME_VERSION}  # oneTBB on Windows: tbb12.lib
+     PATHS ${LIB_PATHS}
+     NO_DEFAULT_PATH)
+ 
+diff --git a/cmake/OMR_MsvcPrelude.h b/cmake/OMR_MsvcPrelude.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..75191f17d8d3c87f77e15b61ca30d28b20fd2339
+--- /dev/null
++++ b/cmake/OMR_MsvcPrelude.h
+@@ -0,0 +1,39 @@
++// Copyright 2026 DreamWorks Animation LLC
++// SPDX-License-Identifier: Apache-2.0
++//
++// Force-included into every MSVC C++ compile (see OMR_Platform.cmake).
++// libstdc++ pulls these standard headers in transitively and glibc defines `uint`; MoonRay sources rely
++// on both. Providing them here keeps the upstream sources unchanged.
++#pragma once
++
++// MoonRay uses over-aligned std::aligned_storage (rndr headers). Must be the same in every TU for a
++// consistent layout, so it is set here rather than per target.
++#ifndef _ENABLE_EXTENDED_ALIGNED_STORAGE
++#define _ENABLE_EXTENDED_ALIGNED_STORAGE 1
++#endif
++
++#ifdef __cplusplus
++#include <algorithm>
++#include <array>
++#include <cstring>
++#include <functional>
++#include <iterator>
++#include <numeric>
++#endif
++
++#include <io.h> // isatty
++#ifndef STDIN_FILENO
++#define STDIN_FILENO 0
++#define STDOUT_FILENO 1
++#define STDERR_FILENO 2
++#endif
++
++#ifndef __builtin_expect
++#define __builtin_expect(expr, expected) (expr)
++#endif
++
++#ifndef __PRETTY_FUNCTION__
++#define __PRETTY_FUNCTION__ __FUNCSIG__
++#endif
++
++typedef unsigned int uint;
+diff --git a/cmake/OMR_Platform.cmake b/cmake/OMR_Platform.cmake
+index c4ee25e2512476264138277629200b3dd6f8d199..ee297d70598e78cdad540a12af4a7bd7a01e74a1 100644
+--- a/cmake/OMR_Platform.cmake
++++ b/cmake/OMR_Platform.cmake
+@@ -92,8 +92,10 @@ elseif(IsWindowsPlatform)
+     set(GLOBAL_ISPC_TARGET_OS windows)
+     if(DEFINED ENV{ISPC} AND NOT "$ENV{ISPC}" STREQUAL "")
+         set(ISPC_COMPILER "$ENV{ISPC}" CACHE STRING "Path to ISPC compiler")
+-    else()
++    elseif(DEFINED ENV{REZ_ISPC_ROOT})
+         set(ISPC_COMPILER "$ENV{REZ_ISPC_ROOT}/bin/ispc.exe" CACHE STRING "Path to ISPC compiler")
++    else()
++        find_program(ISPC_COMPILER NAMES ispc HINTS "$ENV{ISPC_HOME}/bin" DOC "Path to ISPC compiler")
+     endif()
+ 
+     foreach(_v
+@@ -134,3 +136,44 @@ elseif(IsDarwinPlatform)
+ endif()
+ 
+ 
++
++# ================================================
++# omr_link_dir(<target> <link>)
++# Directory link at configure time. <target> may be relative to <link>'s parent, as for a symlink.
++# Windows uses a junction: symlinks need admin or Developer Mode, junctions don't.
++# ================================================
++function(omr_link_dir target link)
++    if(IsWindowsPlatform)
++        get_filename_component(_linkParent "${link}" DIRECTORY)
++        get_filename_component(_abs "${target}" ABSOLUTE BASE_DIR "${_linkParent}")
++        if(IS_SYMLINK "${link}" OR EXISTS "${link}")
++            return()
++        endif()
++        file(TO_NATIVE_PATH "${link}" _nLink)
++        file(TO_NATIVE_PATH "${_abs}" _nAbs)
++        execute_process(COMMAND cmd.exe /c mklink /j "${_nLink}" "${_nAbs}"
++                        RESULT_VARIABLE _rc OUTPUT_QUIET)
++        if(NOT _rc EQUAL 0)
++            message(FATAL_ERROR "omr_link_dir: mklink /j ${_nLink} ${_nAbs} failed")
++        endif()
++    else()
++        file(CREATE_LINK ${target} ${link} SYMBOLIC)
++    endif()
++endfunction()
++
++# Prefix for ISPC_HEADER_DIRECTORY ${OMR_ISPC_HEADER_ROOT}${relBinDir}. Upstream uses "/<rel>": CMake joins it onto
++# the top binary dir and also accepts it as an absolute include dir. On Windows "/<rel>" is drive-root
++# relative, so headers land in D:\<rel>; use the absolute build dir there instead.
++if(IsWindowsPlatform)
++    set(OMR_ISPC_HEADER_ROOT "${CMAKE_BINARY_DIR}/")
++else()
++    set(OMR_ISPC_HEADER_ROOT "/")
++endif()
++
++# MSVC: /bigobj for the large template-heavy TUs (Mesh.cc, VdbVolume.cc), and a forced-include prelude
++# with the transitive std headers / glibc typedefs that MoonRay relies on.
++if(MSVC)
++    add_compile_options(
++        $<$<COMPILE_LANGUAGE:CXX>:/bigobj>
++        "$<$<COMPILE_LANGUAGE:CXX>:/FI${CMAKE_CURRENT_LIST_DIR}/OMR_MsvcPrelude.h>")
++endif()
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Mon, 9 Nov 2026 05:00:29 +0530
+Subject: [PATCH 37/37] Windows: find renamed openvdb_omr library
+
+The Windows vcpkg build renames OpenVDB's DLL so it can't collide with a
+host application's own openvdb.dll (Blender 5.2, Maya).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ cmake/FindOpenVDB.cmake | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/cmake/FindOpenVDB.cmake b/cmake/FindOpenVDB.cmake
+index 36fdaa6eda70752bed032f601123b749cfb75c8a..767baa6b90a7eec5a73f67bb13e6a69473ebc713 100644
+--- a/cmake/FindOpenVDB.cmake
++++ b/cmake/FindOpenVDB.cmake
+@@ -36,7 +36,8 @@ if( OPENVDB_INCLUDE_DIR )
+ endif()
+ 
+ find_library(OpenVDB_LIBRARIES
+-  NAMES openvdb openvdb-${OPENVDB_VERSION_MAJOR} openvdb-${OPENVDB_VERSION_MAJOR}_${OPENVDB_VERSION_MINOR}
++  # openvdb_omr: Windows build renames the DLL so it can't collide with a DCC's own openvdb.dll
++  NAMES openvdb_omr openvdb openvdb-${OPENVDB_VERSION_MAJOR} openvdb-${OPENVDB_VERSION_MAJOR}_${OPENVDB_VERSION_MINOR}
+   HINTS $ENV{OPENVDB_ROOT}/lib $ENV{OpenVDB_ROOT}/lib /usr/local/lib)
+ mark_as_advanced(OpenVDB_INCLUDE_DIR OpenVDB_INCLUDE_DIRS OpenVDB_LIBRARIES)
+ 

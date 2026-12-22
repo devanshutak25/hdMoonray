@@ -1,0 +1,1161 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Mon, 9 Nov 2026 03:30:17 +0530
+Subject: [PATCH 1/6] Windows: junction include link and absolute ISPC header
+ dir
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CMakeLists.txt         | 2 +-
+ lib/map/CMakeLists.txt | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index e50f35a9ad08eac3c483f7c26bcddcec1171e52c..af0725b145f46beb3e067cd0e3452aaa7c1947c0 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -106,7 +106,7 @@ endif()
+ 
+ # Create include/${PACKAGE_NAME} link in the build directory for generated headers.
+ file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/include)
+-file(CREATE_LINK ../lib ${PROJECT_BINARY_DIR}/include/${PACKAGE_NAME} SYMBOLIC)
++omr_link_dir(../lib ${PROJECT_BINARY_DIR}/include/${PACKAGE_NAME})
+ 
+ include(${PROJECT_NAME}CompileDefinitions)
+ include(${PROJECT_NAME}CompileFeatures)
+diff --git a/lib/map/CMakeLists.txt b/lib/map/CMakeLists.txt
+index 28cd8574c6aa80fe27b3bf61d800d87c92666f27..1f1b732866d303502034207a9d5a779c22d4786e 100644
+--- a/lib/map/CMakeLists.txt
++++ b/lib/map/CMakeLists.txt
+@@ -27,7 +27,7 @@ set_target_properties(
+     ${objLib}
+     PROPERTIES
+         ISPC_HEADER_SUFFIX _ispc_stubs.h
+-        ISPC_HEADER_DIRECTORY /${relBinDir}
++        ISPC_HEADER_DIRECTORY ${OMR_ISPC_HEADER_ROOT}${relBinDir}
+         ISPC_INSTRUCTION_SETS avx2-i32x8
+         # ISPC_INSTRUCTION_SETS ${GLOBAL_ISPC_INSTRUCTION_SETS}
+         LINKER_LANGUAGE CXX
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Mon, 9 Nov 2026 05:52:36 +0530
+Subject: [PATCH 2/6] Windows build of the MaterialX shaders, and variant fixes
+
+- Skip mod/ (needs scene_rdl2's Python bindings), the unused Boost.Python and
+  MaterialX lookups, and the RATS-based tests on Windows.
+- MSVC: _USE_MATH_DEFINES/NOMINMAX; qualify math calls that are ambiguous
+  with <cmath>'s global float overloads.
+- Define UNIQUE_ID_ for the color3_color3, color4_color4, vectorN_vectorN and
+  boolean variants. Undefined ids evaluate to 0, so every such variant
+  matched the first undefined-id branch and got its types; the vector pair
+  branches had never compiled (wrong members, vector-valued lerp weight).
+- JSON: range/remap color4 declared inHighAttr twice (outHighAttr missing),
+  exp_vector4 was named ND_cos_vector4, constant_boolean typed Bool where
+  the C++ and ISPC use Int.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CMakeLists.txt                                | 19 ++++++++----
+ .../MaterialxShadersCompileDefinitions.cmake  |  4 +++
+ .../adjustment/colorcorrect/colorcorrect.cc   |  8 ++---
+ .../ND_range_color4/ND_range_color4.json      |  2 +-
+ .../ND_remap_color4/ND_remap_color4.json      |  2 +-
+ dso/map/adjustment/rgbtohsv/rgbtohsv.cc       |  2 +-
+ .../adobergb_to_lin_rec709.cc                 |  6 ++--
+ .../g18_rec709_to_lin_rec709.cc               |  6 ++--
+ .../g22_ap1_to_lin_rec709.cc                  |  6 ++--
+ .../g22_rec709_to_lin_rec709.cc               |  6 ++--
+ .../rec709_display_to_lin_rec709.cc           |  6 ++--
+ .../srgb_displayp3_to_lin_rec709.cc           |  2 +-
+ .../srgb_texture_to_lin_rec709.cc             |  2 +-
+ dso/map/compositing/compositing.cc            | 20 ++++++-------
+ dso/map/compositing/compositing.ispc          | 18 +++++------
+ .../exp/ND_exp_vector4/ND_exp_vector4.json    |  2 +-
+ dso/map/math/two_operands/two_operands.cc     |  2 +-
+ .../cellnoise2d/ND_cellnoise2d_float.cc       |  4 +--
+ .../cellnoise3d/ND_cellnoise3d_float.cc       |  6 ++--
+ .../checkerboard/ND_checkerboard_color3.cc    |  2 +-
+ .../ND_constant_boolean.json                  |  4 +--
+ .../crosshatch/ND_crosshatch_color3.cc        |  6 ++--
+ dso/map/procedural/grid/ND_grid_color3.cc     |  6 ++--
+ dso/map/procedural/randomcolor/randomcolor.cc |  2 +-
+ dso/map/procedural/randomfloat/randomfloat.cc |  2 +-
+ .../tiledcircles/ND_tiledcircles_color3.cc    |  8 ++---
+ .../ND_tiledcloverleafs_color3.cc             |  4 +--
+ .../tiledhexagons/ND_tiledhexagons_color3.cc  |  8 ++---
+ .../trianglewave/ND_trianglewave_float.cc     |  2 +-
+ .../unifiednoise2d/ND_unifiednoise2d_float.cc |  6 ++--
+ .../unifiednoise3d/ND_unifiednoise3d_float.cc |  6 ++--
+ lib/map/MtlxHextile.cc                        | 30 +++++++++----------
+ lib/map/ispc/MtlxVariantTypes.hh              |  9 ++++++
+ 33 files changed, 120 insertions(+), 98 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index af0725b145f46beb3e067cd0e3452aaa7c1947c0..89e2844c12d1053b3f9430b48e9a2c6688a83d49 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -16,7 +16,9 @@ string(TOUPPER ${PROJECT_NAME} PROJECT_NAME_UPPER)
+ list(APPEND CMAKE_MESSAGE_CONTEXT ${PROJECT_NAME})
+ list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
+ 
+-include(PatsTest)
++if(NOT DEFINED ${PROJECT_NAME_UPPER}_BUILD_TESTING OR ${PROJECT_NAME_UPPER}_BUILD_TESTING)
++    include(PatsTest)  # pulls in RATS
++endif()
+ 
+ if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)
+     include(CTest)
+@@ -59,9 +61,12 @@ endif()
+ # ================================================
+ find_package(Python REQUIRED COMPONENTS Interpreter Development)
+ find_package(TBB REQUIRED)
+-find_package(Boost REQUIRED COMPONENTS "${BOOST_PYTHON_COMPONENT_NAME}")
+ find_package(OpenImageIO REQUIRED)
+-find_package(MaterialX REQUIRED)
++# Windows: nothing in lib/ or dso/ links Boost.Python or MaterialX; only mod/ (skipped below) uses Python.
++if(NOT WIN32)
++    find_package(Boost REQUIRED COMPONENTS "${BOOST_PYTHON_COMPONENT_NAME}")
++    find_package(MaterialX REQUIRED)
++endif()
+ if(NOT pxr_FOUND)
+     # find_package(pxr REQUIRED)
+ endif()
+@@ -119,8 +124,12 @@ include(SConscriptStub)
+ # ================================================
+ add_subdirectory(lib)
+ add_subdirectory(dso)
+-add_subdirectory(mod)
+-add_subdirectory(tests)
++if(NOT WIN32)  # mod/ generates Python helpers through scene_rdl2's Python bindings (off on Windows)
++    add_subdirectory(mod)
++endif()
++if(${PROJECT_NAME_UPPER}_BUILD_TESTING)  # tests need RATS (add_rats_test)
++    add_subdirectory(tests)
++endif()
+ if(GLD STREQUAL "$ENV{STUDIO}")
+     set(SDKScript_template "##-*-python-*-\n\nImport('env')\n\nenv.GatherProxies()\n")
+     file(WRITE ${CMAKE_BINARY_DIR}/SDKScript ${SDKScript_template})
+diff --git a/cmake/MaterialxShadersCompileDefinitions.cmake b/cmake/MaterialxShadersCompileDefinitions.cmake
+index 79a856bc5fc75a9443bd53de34e650a2fa7e0b1a..2e8342fec489b28c135550fdd71f2b978e1f8569 100644
+--- a/cmake/MaterialxShadersCompileDefinitions.cmake
++++ b/cmake/MaterialxShadersCompileDefinitions.cmake
+@@ -26,4 +26,8 @@ function(${PROJECT_NAME}_cxx_compile_definitions target)
+             GL_GLEXT_PROTOTYPES=1                   # This define makes function symbols to be available as extern declarations.
+             TBB_SUPPRESS_DEPRECATED_MESSAGES        # Suppress 'deprecated' messages from TBB
+     )
++    if(MSVC)
++        # Same as moonray's MSVC defines: M_PI & co. from <cmath>, no min/max macros from <windows.h>.
++        target_compile_definitions(${target} PRIVATE _USE_MATH_DEFINES NOMINMAX)
++    endif()
+ endfunction()
+diff --git a/dso/map/adjustment/colorcorrect/colorcorrect.cc b/dso/map/adjustment/colorcorrect/colorcorrect.cc
+index 5360492572663bbffe11513947bb7cce29da3a26..85e3e77cb8f0927b97f4de247318847a5b3d1cde 100644
+--- a/dso/map/adjustment/colorcorrect/colorcorrect.cc
++++ b/dso/map/adjustment/colorcorrect/colorcorrect.cc
+@@ -146,7 +146,7 @@ colorCorrect(IN_TYPE inValue,
+     
+     // Apply exposure (2^value)
+     if (exposure != 0.0f) {
+-        Float exposureFactor = pow(2.0f, exposure);
++        Float exposureFactor = scene_rdl2::math::pow(2.0f, exposure);
+         inColor.r *= exposureFactor;
+         inColor.g *= exposureFactor;
+         inColor.b *= exposureFactor;
+@@ -162,9 +162,9 @@ colorCorrect(IN_TYPE inValue,
+     // Apply gamma correction
+     if (gamma != 1.0f && gamma > 0.0f) {
+         Float invGamma = 1.0f / gamma;
+-        inColor.r = max(0.0f, pow(max(0.0f, inColor.r), invGamma));
+-        inColor.g = max(0.0f, pow(max(0.0f, inColor.g), invGamma));
+-        inColor.b = max(0.0f, pow(max(0.0f, inColor.b), invGamma));
++        inColor.r = max(0.0f, scene_rdl2::math::pow(max(0.0f, inColor.r), invGamma));
++        inColor.g = max(0.0f, scene_rdl2::math::pow(max(0.0f, inColor.g), invGamma));
++        inColor.b = max(0.0f, scene_rdl2::math::pow(max(0.0f, inColor.b), invGamma));
+     }
+     
+     // Apply contrast around pivot
+diff --git a/dso/map/adjustment/range/ND_range_color4/ND_range_color4.json b/dso/map/adjustment/range/ND_range_color4/ND_range_color4.json
+index 6d2ab49a9a53e96821c026ff472430480fdcce25..eca53774da9ad42ee62f3d71e021b2a7761f7258 100644
+--- a/dso/map/adjustment/range/ND_range_color4/ND_range_color4.json
++++ b/dso/map/adjustment/range/ND_range_color4/ND_range_color4.json
+@@ -35,7 +35,7 @@
+             "name" : "outlow",
+             "type" : "Rgba"
+         },
+-        "inHighAttr" : 
++        "outHighAttr" : 
+         {
+             "default" : "Rgba(1.0f, 1.0f, 1.0f, 1.0f)",
+             "flags" : "FLAGS_BINDABLE",
+diff --git a/dso/map/adjustment/remap/ND_remap_color4/ND_remap_color4.json b/dso/map/adjustment/remap/ND_remap_color4/ND_remap_color4.json
+index 51d3ace490f3536b18e95e51553dfe8bf55ea1f3..cdaff7a4b00690bc745fc1a60bebdce123282d13 100644
+--- a/dso/map/adjustment/remap/ND_remap_color4/ND_remap_color4.json
++++ b/dso/map/adjustment/remap/ND_remap_color4/ND_remap_color4.json
+@@ -35,7 +35,7 @@
+             "name" : "outlow",
+             "type" : "Rgba"
+         },
+-        "inHighAttr" : 
++        "outHighAttr" : 
+         {
+             "default" : "Rgba(1.0f, 1.0f, 1.0f, 1.0f)",
+             "flags" : "FLAGS_BINDABLE",
+diff --git a/dso/map/adjustment/rgbtohsv/rgbtohsv.cc b/dso/map/adjustment/rgbtohsv/rgbtohsv.cc
+index 523dbbeaf45085867b037e94bb47f1c5e66ed176..66329c6b18986e3fa29f14a7f61093a0d5f50d0e 100644
+--- a/dso/map/adjustment/rgbtohsv/rgbtohsv.cc
++++ b/dso/map/adjustment/rgbtohsv/rgbtohsv.cc
+@@ -113,7 +113,7 @@ toHSV(const IN_TYPE& rgb)
+     if (diff == 0.f) {
+         h = 0.f;
+     } else if (cmax == rgb.r) {
+-        h = fmod(((rgb.g - rgb.b) / diff + 6.f), 6.f);
++        h = scene_rdl2::math::fmod(((rgb.g - rgb.b) / diff + 6.f), 6.f);
+     } else if (cmax == rgb.g) {
+         h = (rgb.b - rgb.r) / diff + 2.f;
+     } else {
+diff --git a/dso/map/colortransform/adobergb_to_lin_rec709/adobergb_to_lin_rec709.cc b/dso/map/colortransform/adobergb_to_lin_rec709/adobergb_to_lin_rec709.cc
+index 352e2f7aa795242adf2e549a92abd4fd484dd72e..7faa16795452657a0abb26682be7244032e7fbec 100644
+--- a/dso/map/colortransform/adobergb_to_lin_rec709/adobergb_to_lin_rec709.cc
++++ b/dso/map/colortransform/adobergb_to_lin_rec709/adobergb_to_lin_rec709.cc
+@@ -118,9 +118,9 @@ doAdobergbToLinRec709(IN_TYPE inValue)
+     linearAdobeRgb.g = max(0.0f, inValue.g);
+     linearAdobeRgb.b = max(0.0f, inValue.b);
+     
+-    linearAdobeRgb.r = pow(linearAdobeRgb.r, gamma);
+-    linearAdobeRgb.g = pow(linearAdobeRgb.g, gamma);
+-    linearAdobeRgb.b = pow(linearAdobeRgb.b, gamma);
++    linearAdobeRgb.r = scene_rdl2::math::pow(linearAdobeRgb.r, gamma);
++    linearAdobeRgb.g = scene_rdl2::math::pow(linearAdobeRgb.g, gamma);
++    linearAdobeRgb.b = scene_rdl2::math::pow(linearAdobeRgb.b, gamma);
+     
+     // Adobe RGB and Rec.709 share the same primaries (both D65 white point)
+     // so no matrix transformation is needed, only gamma decode
+diff --git a/dso/map/colortransform/g18_rec709_to_lin_rec709/g18_rec709_to_lin_rec709.cc b/dso/map/colortransform/g18_rec709_to_lin_rec709/g18_rec709_to_lin_rec709.cc
+index df4c5dc908101647cf371b0201d9c4e84ad21014..36a17847727b1e00951beb6c645bc657e15a151a 100644
+--- a/dso/map/colortransform/g18_rec709_to_lin_rec709/g18_rec709_to_lin_rec709.cc
++++ b/dso/map/colortransform/g18_rec709_to_lin_rec709/g18_rec709_to_lin_rec709.cc
+@@ -116,9 +116,9 @@ doG18Rec709ToLinRec709(IN_TYPE inValue)
+     outValue.g = max(0.0f, inValue.g);
+     outValue.b = max(0.0f, inValue.b);
+     
+-    outValue.r = pow(outValue.r, 1.8f);
+-    outValue.g = pow(outValue.g, 1.8f);
+-    outValue.b = pow(outValue.b, 1.8f);
++    outValue.r = scene_rdl2::math::pow(outValue.r, 1.8f);
++    outValue.g = scene_rdl2::math::pow(outValue.g, 1.8f);
++    outValue.b = scene_rdl2::math::pow(outValue.b, 1.8f);
+ 
+     return outValue;
+ }
+diff --git a/dso/map/colortransform/g22_ap1_to_lin_rec709/g22_ap1_to_lin_rec709.cc b/dso/map/colortransform/g22_ap1_to_lin_rec709/g22_ap1_to_lin_rec709.cc
+index fe1c870e1d8b2ddf3d6bd1310ba24a97b3964975..fa01e7edc6f78616dcb7accb27e83752413a7d2a 100644
+--- a/dso/map/colortransform/g22_ap1_to_lin_rec709/g22_ap1_to_lin_rec709.cc
++++ b/dso/map/colortransform/g22_ap1_to_lin_rec709/g22_ap1_to_lin_rec709.cc
+@@ -113,9 +113,9 @@ doG22Ap1ToLinRec709(IN_TYPE inValue)
+     linearAp1.g = max(0.0f, inValue.g);
+     linearAp1.b = max(0.0f, inValue.b);
+     
+-    linearAp1.r = pow(linearAp1.r, 2.2f);
+-    linearAp1.g = pow(linearAp1.g, 2.2f);
+-    linearAp1.b = pow(linearAp1.b, 2.2f);
++    linearAp1.r = scene_rdl2::math::pow(linearAp1.r, 2.2f);
++    linearAp1.g = scene_rdl2::math::pow(linearAp1.g, 2.2f);
++    linearAp1.b = scene_rdl2::math::pow(linearAp1.b, 2.2f);
+     
+     // Step 2: Apply ACEScg (AP1) to Linear Rec.709 matrix
+     const float m00 =  1.705050786f;
+diff --git a/dso/map/colortransform/g22_rec709_to_lin_rec709/g22_rec709_to_lin_rec709.cc b/dso/map/colortransform/g22_rec709_to_lin_rec709/g22_rec709_to_lin_rec709.cc
+index de78b82fd24ee38ed64d294d7a79cc8ef015aa3c..e00c242e3d8263ac8c3dc147f5f8793f479abaed 100644
+--- a/dso/map/colortransform/g22_rec709_to_lin_rec709/g22_rec709_to_lin_rec709.cc
++++ b/dso/map/colortransform/g22_rec709_to_lin_rec709/g22_rec709_to_lin_rec709.cc
+@@ -115,9 +115,9 @@ doG22Rec709ToLinRec709(IN_TYPE inValue)
+     outValue.g = max(0.0f, inValue.g);
+     outValue.b = max(0.0f, inValue.b);
+     
+-    outValue.r = pow(outValue.r, 2.2f);
+-    outValue.g = pow(outValue.g, 2.2f);
+-    outValue.b = pow(outValue.b, 2.2f);
++    outValue.r = scene_rdl2::math::pow(outValue.r, 2.2f);
++    outValue.g = scene_rdl2::math::pow(outValue.g, 2.2f);
++    outValue.b = scene_rdl2::math::pow(outValue.b, 2.2f);
+ 
+     return outValue;
+ }
+diff --git a/dso/map/colortransform/rec709_display_to_lin_rec709/rec709_display_to_lin_rec709.cc b/dso/map/colortransform/rec709_display_to_lin_rec709/rec709_display_to_lin_rec709.cc
+index 03b0e83da99f835b22546f6895b79ee92e2f4349..4798cac5bfc358eea374687ed7eb735d51f217cf 100644
+--- a/dso/map/colortransform/rec709_display_to_lin_rec709/rec709_display_to_lin_rec709.cc
++++ b/dso/map/colortransform/rec709_display_to_lin_rec709/rec709_display_to_lin_rec709.cc
+@@ -115,9 +115,9 @@ doG18Rec709ToLinRec709(IN_TYPE inValue)
+     outValue.g = max(0.0f, inValue.g);
+     outValue.b = max(0.0f, inValue.b);
+     
+-    outValue.r = pow(outValue.r, 2.4f);
+-    outValue.g = pow(outValue.g, 2.4f);
+-    outValue.b = pow(outValue.b, 2.4f);
++    outValue.r = scene_rdl2::math::pow(outValue.r, 2.4f);
++    outValue.g = scene_rdl2::math::pow(outValue.g, 2.4f);
++    outValue.b = scene_rdl2::math::pow(outValue.b, 2.4f);
+ 
+     return outValue;
+ }
+diff --git a/dso/map/colortransform/srgb_displayp3_to_lin_rec709/srgb_displayp3_to_lin_rec709.cc b/dso/map/colortransform/srgb_displayp3_to_lin_rec709/srgb_displayp3_to_lin_rec709.cc
+index 2cc9acc9eebfb14fd881132fb186d6447aac6b87..1f90fae2e513bc0dd5d88cd1dfeffc22e9a98420 100644
+--- a/dso/map/colortransform/srgb_displayp3_to_lin_rec709/srgb_displayp3_to_lin_rec709.cc
++++ b/dso/map/colortransform/srgb_displayp3_to_lin_rec709/srgb_displayp3_to_lin_rec709.cc
+@@ -80,7 +80,7 @@ float srgbToLinear(float val)
+     if (val <= threshold) {
+         return val / 12.92f;
+     } else {
+-        return pow(max(0.0f, (val + 0.055f) / 1.055f), 2.4f);
++        return scene_rdl2::math::pow(max(0.0f, (val + 0.055f) / 1.055f), 2.4f);
+     }
+ }
+ 
+diff --git a/dso/map/colortransform/srgb_texture_to_lin_rec709/srgb_texture_to_lin_rec709.cc b/dso/map/colortransform/srgb_texture_to_lin_rec709/srgb_texture_to_lin_rec709.cc
+index 59ca1d98c866ec84843e511a2266a2c4bfe89171..0d293cb8ae7abbebf7502c98f66b860d34634a5b 100644
+--- a/dso/map/colortransform/srgb_texture_to_lin_rec709/srgb_texture_to_lin_rec709.cc
++++ b/dso/map/colortransform/srgb_texture_to_lin_rec709/srgb_texture_to_lin_rec709.cc
+@@ -113,7 +113,7 @@ srgbToLinear(float val)
+     if (val <= threshold) {
+         return val / 12.92f;
+     } else {
+-        return pow(max(0.0f, (val + 0.055f) / 1.055f), 2.4f);
++        return scene_rdl2::math::pow(max(0.0f, (val + 0.055f) / 1.055f), 2.4f);
+     }
+ }
+ 
+diff --git a/dso/map/compositing/compositing.cc b/dso/map/compositing/compositing.cc
+index 7625f0440bade2a5e891d3b31471e3dc15b22bfe..cf70b70dcdd4828aade9f09a4246f9de675a664c 100644
+--- a/dso/map/compositing/compositing.cc
++++ b/dso/map/compositing/compositing.cc
+@@ -133,7 +133,7 @@ using namespace scene_rdl2::rdl2;
+ 
+ #define IN_TYPE Vec4f
+ #define IN_DEFAULT Vec4f(IN_DEFAULT_FLOAT,IN_DEFAULT_FLOAT,IN_DEFAULT_FLOAT,IN_DEFAULT_FLOAT)
+-#define MIX_TYPE Rgba
++#define MIX_TYPE Vec4f
+ #define MIX_DEFAULT Vec4f(MIX_DEFAULT_FLOAT,MIX_DEFAULT_FLOAT,MIX_DEFAULT_FLOAT,MIX_DEFAULT_FLOAT)
+ #define OUT_TYPE TYPE_VEC4F
+ 
+@@ -474,8 +474,8 @@ SHADER_NAME::sample(const Map* self,
+         Vec2f tmp;
+         tmp.x = doOperation(fgValue.x, bgValue.x);
+         tmp.y = doOperation(fgValue.y, bgValue.y);
+-        outValue.x = lerp(bgValue.x, tmp.x, mixValue);
+-        outValue.y = lerp(bgValue.y, tmp.y, mixValue);
++        outValue.x = lerp(bgValue.x, tmp.x, mixValue.x);
++        outValue.y = lerp(bgValue.y, tmp.y, mixValue.y);
+ #elif STRING_CMP(VARIANT,vector3)
+         Vec3f tmp;
+         tmp.x = doOperation(fgValue.x, bgValue.x);
+@@ -487,9 +487,9 @@ SHADER_NAME::sample(const Map* self,
+         tmp.x = doOperation(fgValue.x, bgValue.x);
+         tmp.y = doOperation(fgValue.y, bgValue.y);
+         tmp.z = doOperation(fgValue.z, bgValue.z);
+-        outValue.x = lerp(bgValue.x, tmp.x, mixValue);
+-        outValue.y = lerp(bgValue.y, tmp.y, mixValue);
+-        outValue.z = lerp(bgValue.z, tmp.z, mixValue);
++        outValue.x = lerp(bgValue.x, tmp.x, mixValue.x);
++        outValue.y = lerp(bgValue.y, tmp.y, mixValue.y);
++        outValue.z = lerp(bgValue.z, tmp.z, mixValue.z);
+ #elif STRING_CMP(VARIANT,vector4)
+         Vec4f tmp;
+         tmp.x = doOperation(fgValue.x, bgValue.x);
+@@ -503,10 +503,10 @@ SHADER_NAME::sample(const Map* self,
+         tmp.y = doOperation(fgValue.y, bgValue.y);
+         tmp.z = doOperation(fgValue.z, bgValue.z);
+         tmp.w = doOperation(fgValue.w, bgValue.w);
+-        outValue.x = lerp(bgValue.x, tmp.x, mixValue);
+-        outValue.y = lerp(bgValue.y, tmp.y, mixValue);
+-        outValue.z = lerp(bgValue.z, tmp.z, mixValue);
+-        outValue.w = lerp(bgValue.w, tmp.w, mixValue);
++        outValue.x = lerp(bgValue.x, tmp.x, mixValue.x);
++        outValue.y = lerp(bgValue.y, tmp.y, mixValue.y);
++        outValue.z = lerp(bgValue.z, tmp.z, mixValue.z);
++        outValue.w = lerp(bgValue.w, tmp.w, mixValue.w);
+ #endif
+     }
+ 
+diff --git a/dso/map/compositing/compositing.ispc b/dso/map/compositing/compositing.ispc
+index 873fe049ccb4e90f87c1aa60dff0e74f695ed9fd..c468cbc7b96041480b9e74d9965b7ebb37594bd8 100644
+--- a/dso/map/compositing/compositing.ispc
++++ b/dso/map/compositing/compositing.ispc
+@@ -392,8 +392,8 @@ sample(const uniform Map*            uniform map,
+         varying Vec2f tmp;
+         tmp.x = doOperation(fgValue.x, bgValue.x);
+         tmp.y = doOperation(fgValue.y, bgValue.y);
+-        outValue.r = lerp(bgValue.x, tmp.x, mixValue.x);
+-        outValue.g = lerp(bgValue.y, tmp.y, mixValue.y);
++        outValue.x = lerp(bgValue.x, tmp.x, mixValue.x);
++        outValue.y = lerp(bgValue.y, tmp.y, mixValue.y);
+ #elif STRING_CMP(VARIANT,vector3)
+         varying Vec3f tmp;
+         tmp.x = doOperation(fgValue.x, bgValue.x);
+@@ -405,9 +405,9 @@ sample(const uniform Map*            uniform map,
+         tmp.x = doOperation(fgValue.x, bgValue.x);
+         tmp.y = doOperation(fgValue.y, bgValue.y);
+         tmp.z = doOperation(fgValue.z, bgValue.z);
+-        outValue.r = lerp(bgValue.x, tmp.x, mixValue.x);
+-        outValue.g = lerp(bgValue.y, tmp.y, mixValue.y);
+-        outValue.b = lerp(bgValue.z, tmp.z, mixValue.z);
++        outValue.x = lerp(bgValue.x, tmp.x, mixValue.x);
++        outValue.y = lerp(bgValue.y, tmp.y, mixValue.y);
++        outValue.z = lerp(bgValue.z, tmp.z, mixValue.z);
+ #elif STRING_CMP(VARIANT,vector4)
+         varying Vec4f tmp;
+         tmp.x = doOperation(fgValue.x, bgValue.x);
+@@ -421,10 +421,10 @@ sample(const uniform Map*            uniform map,
+         tmp.y = doOperation(fgValue.y, bgValue.y);
+         tmp.z = doOperation(fgValue.z, bgValue.z);
+         tmp.w = doOperation(fgValue.w, bgValue.w);
+-        outValue.r = lerp(bgValue.x, tmp.x, mixValue.x);
+-        outValue.g = lerp(bgValue.y, tmp.y, mixValue.y);
+-        outValue.b = lerp(bgValue.z, tmp.z, mixValue.z);
+-        outValue.a = lerp(bgValue.w, tmp.w, mixValue.w);
++        outValue.x = lerp(bgValue.x, tmp.x, mixValue.x);
++        outValue.y = lerp(bgValue.y, tmp.y, mixValue.y);
++        outValue.z = lerp(bgValue.z, tmp.z, mixValue.z);
++        outValue.w = lerp(bgValue.w, tmp.w, mixValue.w);
+ 
+ #endif
+     }
+diff --git a/dso/map/math/one_operand/exp/ND_exp_vector4/ND_exp_vector4.json b/dso/map/math/one_operand/exp/ND_exp_vector4/ND_exp_vector4.json
+index e8cb28439999c58809c8de4af0f9a2098d51b131..c88d4c20dae28c5300ae83848ed675160bf2eacf 100644
+--- a/dso/map/math/one_operand/exp/ND_exp_vector4/ND_exp_vector4.json
++++ b/dso/map/math/one_operand/exp/ND_exp_vector4/ND_exp_vector4.json
+@@ -15,7 +15,7 @@
+ 			"type" : "Vec4f"
+ 		}
+ 	},
+-	"name" : "ND_cos_vector4",
++	"name" : "ND_exp_vector4",
+ 	"type" : "Map",
+         "outputAttributes" :
+         {
+diff --git a/dso/map/math/two_operands/two_operands.cc b/dso/map/math/two_operands/two_operands.cc
+index ea1a00c14451c53ae80cc365aafa7af56a708f49..4be5ff38f99deea9c5675f0d7bfa0a8593e726e0 100644
+--- a/dso/map/math/two_operands/two_operands.cc
++++ b/dso/map/math/two_operands/two_operands.cc
+@@ -224,7 +224,7 @@ doOperation(float in1, float in2)
+ #elif STRING_CMP(OPERATION,divide)
+     return in1 / in2;
+ #elif STRING_CMP(OPERATION,modulo)
+-    return fmod(in1, in2);
++    return scene_rdl2::math::fmod(in1, in2);
+ #elif STRING_CMP(OPERATION,atan2)
+     return atan2f(in1, in2);
+ #elif STRING_CMP(OPERATION,power)
+diff --git a/dso/map/procedural/cellnoise2d/ND_cellnoise2d_float.cc b/dso/map/procedural/cellnoise2d/ND_cellnoise2d_float.cc
+index 0f84c034fd59122b6561bf98fac81193a37f22cf..2501d75b390ebbcc18d1c1c6796d048e0cbd7187 100644
+--- a/dso/map/procedural/cellnoise2d/ND_cellnoise2d_float.cc
++++ b/dso/map/procedural/cellnoise2d/ND_cellnoise2d_float.cc
+@@ -56,8 +56,8 @@ ND_cellnoise2d_float::sample(const Map* self, moonray::shading::TLState *tls,
+ 
+     // Cell noise returns a pseudo-random value for each cell based on texcoord
+     // We use the integer cell coordinates to generate a consistent random value
+-    const int ix = static_cast<int>(floor(texcoord.x));
+-    const int iy = static_cast<int>(floor(texcoord.y));
++    const int ix = static_cast<int>(scene_rdl2::math::floor(texcoord.x));
++    const int iy = static_cast<int>(scene_rdl2::math::floor(texcoord.y));
+     
+     // Generate a unique cell ID using the noise permutation table
+     // Hash the cell coordinates through the permutation table
+diff --git a/dso/map/procedural/cellnoise3d/ND_cellnoise3d_float.cc b/dso/map/procedural/cellnoise3d/ND_cellnoise3d_float.cc
+index f3a8fdccb7ce41148e60eb950dfe9c06054c389e..2eb5c19f6e04d8353e439cb7c7c5e748820534d9 100644
+--- a/dso/map/procedural/cellnoise3d/ND_cellnoise3d_float.cc
++++ b/dso/map/procedural/cellnoise3d/ND_cellnoise3d_float.cc
+@@ -56,9 +56,9 @@ ND_cellnoise3d_float::sample(const Map* self, moonray::shading::TLState *tls,
+ 
+     // Cell noise returns a pseudo-random value for each cell based on position
+     // We use the integer cell coordinates to generate a consistent random value
+-    const int ix = static_cast<int>(floor(position.x));
+-    const int iy = static_cast<int>(floor(position.y));
+-    const int iz = static_cast<int>(floor(position.z));
++    const int ix = static_cast<int>(scene_rdl2::math::floor(position.x));
++    const int iy = static_cast<int>(scene_rdl2::math::floor(position.y));
++    const int iz = static_cast<int>(scene_rdl2::math::floor(position.z));
+     
+     // Generate a unique cell ID using the noise permutation table
+     // Hash the cell coordinates through the permutation table
+diff --git a/dso/map/procedural/checkerboard/ND_checkerboard_color3.cc b/dso/map/procedural/checkerboard/ND_checkerboard_color3.cc
+index 70b4411ec72d00f3e3873ed82c6b74c7bfa3751b..f5d796162e7c2d140a42c2a47453219a08b62c4b 100644
+--- a/dso/map/procedural/checkerboard/ND_checkerboard_color3.cc
++++ b/dso/map/procedural/checkerboard/ND_checkerboard_color3.cc
+@@ -51,7 +51,7 @@ ND_checkerboard_color3::sample(const Map* self, moonray::shading::TLState *tls,
+ 
+     // Do procedural calculation
+     Vec2f uv = texcoordValue * uvtilingValue - uvoffsetValue;
+-    int uvXor = (int)floor(uv.x) ^ (int)floor(uv.y);
++    int uvXor = (int)scene_rdl2::math::floor(uv.x) ^ (int)scene_rdl2::math::floor(uv.y);
+     *sample = (uvXor & 1) ? color1Value : color2Value;
+ }
+ 
+diff --git a/dso/map/procedural/constant/ND_constant_boolean/ND_constant_boolean.json b/dso/map/procedural/constant/ND_constant_boolean/ND_constant_boolean.json
+index dbd47d6d7add8cc98d2bbd6ec59aab4b69df117a..46824712e76ff3b716400c743b8d8e492d4e1429 100644
+--- a/dso/map/procedural/constant/ND_constant_boolean/ND_constant_boolean.json
++++ b/dso/map/procedural/constant/ND_constant_boolean/ND_constant_boolean.json
+@@ -12,7 +12,7 @@
+ 			"default" : "0",
+ 			"flags" : "FLAGS_BINDABLE",
+ 			"name" : "value",
+-			"type" : "Bool"
++			"type" : "Int"
+ 		}
+ 	},
+ 	"name" : "ND_constant_boolean",
+@@ -22,7 +22,7 @@
+ 		{
+ 			"default" : "0",
+ 			"name" : "out",
+-			"type" : "Bool"
++			"type" : "Int"
+ 		}
+ 	},
+ 	"type" : "Map"
+diff --git a/dso/map/procedural/crosshatch/ND_crosshatch_color3.cc b/dso/map/procedural/crosshatch/ND_crosshatch_color3.cc
+index dfb899e3598252a2333d0d660899929da7bc3fec..b5f663b2e67511e9232552a5ead0a70a3ef831de 100644
+--- a/dso/map/procedural/crosshatch/ND_crosshatch_color3.cc
++++ b/dso/map/procedural/crosshatch/ND_crosshatch_color3.cc
+@@ -54,7 +54,7 @@ ND_crosshatch_color3::sample(const Map* self, moonray::shading::TLState *tls,
+ 
+     // Stagger in u direction if v's integer part is odd
+     if (staggered) {
+-        float vFloor = floor(uv.y);
++        float vFloor = scene_rdl2::math::floor(uv.y);
+         int vInt = (int)vFloor;
+         if (vInt & 1) uv.x = uv.x + 0.5f;
+     }
+@@ -64,8 +64,8 @@ ND_crosshatch_color3::sample(const Map* self, moonray::shading::TLState *tls,
+     float y = uv.x - uv.y;
+ 
+     // Find fractional coords with a rotated tile centred on the square gap between the crosshatches
+-    float xFrac = x - floor(x);
+-    float yFrac = y - floor(y);
++    float xFrac = x - scene_rdl2::math::floor(x);
++    float yFrac = y - scene_rdl2::math::floor(y);
+ 
+     // Determine axial distances from tile centre
+     float ax = scene_rdl2::math::abs(xFrac - 0.5f);
+diff --git a/dso/map/procedural/grid/ND_grid_color3.cc b/dso/map/procedural/grid/ND_grid_color3.cc
+index ff872d288d1a076fb26222bb2c2d2752f51a7df7..dc48c367d5e008890f468aa2650cb4941c078852 100644
+--- a/dso/map/procedural/grid/ND_grid_color3.cc
++++ b/dso/map/procedural/grid/ND_grid_color3.cc
+@@ -54,14 +54,14 @@ ND_grid_color3::sample(const Map* self, moonray::shading::TLState *tls,
+ 
+     // Stagger in u direction if v's integer part is odd
+     if (staggered) {
+-        float vFloor = floor(uv.y);
++        float vFloor = scene_rdl2::math::floor(uv.y);
+         int vInt = (int)vFloor;
+         if (vInt & 1) uv.x = uv.x + 0.5f;
+     }
+ 
+     // Find fractional coords
+-    float uFrac = uv.x - floor(uv.x);
+-    float vFrac = uv.y - floor(uv.y);
++    float uFrac = uv.x - scene_rdl2::math::floor(uv.x);
++    float vFrac = uv.y - scene_rdl2::math::floor(uv.y);
+ 
+     // Determine axial distances from tile centre
+     float au = scene_rdl2::math::abs(uFrac - 0.5f);
+diff --git a/dso/map/procedural/randomcolor/randomcolor.cc b/dso/map/procedural/randomcolor/randomcolor.cc
+index 31811b3c4476d4cc3c625bffd1a9df32e6da5def..b25964d5bc0f469c40ac101dfef4d9a78de2f8c9 100644
+--- a/dso/map/procedural/randomcolor/randomcolor.cc
++++ b/dso/map/procedural/randomcolor/randomcolor.cc
+@@ -124,7 +124,7 @@ SHADER_NAME::sample(const SHADER_TYPE* self, moonray::shading::TLState *tls,
+ #if STRING_CMP(VARIANT,integer)
+     const int in = evalInt(me, inAttr, tls, state);
+ #else
+-    const int in = static_cast<int>(floor(evalFloat(me, inAttr, tls, state) * kFloatScale));
++    const int in = static_cast<int>(scene_rdl2::math::floor(evalFloat(me, inAttr, tls, state) * kFloatScale));
+ #endif
+ 
+     Color hsvLow, hsvHigh;
+diff --git a/dso/map/procedural/randomfloat/randomfloat.cc b/dso/map/procedural/randomfloat/randomfloat.cc
+index 9cec9f999f8984bc9882701dff2888f1fe39c1fb..b47644a4801c7278e87e0e4d63240ee7c47cb1e2 100644
+--- a/dso/map/procedural/randomfloat/randomfloat.cc
++++ b/dso/map/procedural/randomfloat/randomfloat.cc
+@@ -116,7 +116,7 @@ SHADER_NAME::sample(const SHADER_TYPE* self, moonray::shading::TLState *tls,
+ #if STRING_CMP(VARIANT,integer)
+     const int in = evalInt(me, inAttr, tls, state);
+ #else
+-    const int in = static_cast<int>(floor(evalFloat(me, inAttr, tls, state) * kFloatScale));
++    const int in = static_cast<int>(scene_rdl2::math::floor(evalFloat(me, inAttr, tls, state) * kFloatScale));
+ #endif
+ 
+     const float lo   = evalFloat(me, minAttr,  tls, state);
+diff --git a/dso/map/procedural/tiledcircles/ND_tiledcircles_color3.cc b/dso/map/procedural/tiledcircles/ND_tiledcircles_color3.cc
+index bba539ea5144c19e3adae57fe6639104234e7a8c..d650e3c0b234d39a5dbecdec205364e5f080d309 100644
+--- a/dso/map/procedural/tiledcircles/ND_tiledcircles_color3.cc
++++ b/dso/map/procedural/tiledcircles/ND_tiledcircles_color3.cc
+@@ -70,9 +70,9 @@ ND_tiledcircles_color3::sample(const Map* map, moonray::shading::TLState *tls,
+         const float d8 = -uv.x - 1.73205080757f * uv.y;     // dot uv with 2 * (-1/2, -sqrt(3)/2)
+ 
+         // Find floors corresponding to cell boundaries
+-        const float i0 = floor(d0);
+-        const float i4 = floor(d4);
+-        const float i8 = floor(d8);
++        const float i0 = scene_rdl2::math::floor(d0);
++        const float i4 = scene_rdl2::math::floor(d4);
++        const float i8 = scene_rdl2::math::floor(d8);
+ 
+         // The other indices (i2, i6, i10) are derived from the above to represent the other directions, in an
+         // efficient way using less arithmetic. These relationships come from the symmetry of the hexagonal lattice.
+@@ -100,7 +100,7 @@ ND_tiledcircles_color3::sample(const Map* map, moonray::shading::TLState *tls,
+     } else {
+         // Not staggered; use square lattice.
+         // Simply find center of square containing the uv-point.
+-        center = Vec2f(floor(uv.x) + 0.5f, floor(uv.y) + 0.5f);
++        center = Vec2f(scene_rdl2::math::floor(uv.x) + 0.5f, scene_rdl2::math::floor(uv.y) + 0.5f);
+     }
+ 
+     const float dSqr = lengthSqr(uv - center);
+diff --git a/dso/map/procedural/tiledcloverleafs/ND_tiledcloverleafs_color3.cc b/dso/map/procedural/tiledcloverleafs/ND_tiledcloverleafs_color3.cc
+index 49c141f0282e6ff5bb3ec3fa50072305e9b68789..5a602d03c6fd83d1534ddbffaeb003274e132d73 100644
+--- a/dso/map/procedural/tiledcloverleafs/ND_tiledcloverleafs_color3.cc
++++ b/dso/map/procedural/tiledcloverleafs/ND_tiledcloverleafs_color3.cc
+@@ -63,13 +63,13 @@ ND_tiledcloverleafs_color3::sample(const Map* map, moonray::shading::TLState *tl
+         const Vec2f uv1 = Vec2f(uv.x + uv.y + 0.5f, uv.x - uv.y + 0.5f);
+ 
+         // Round
+-        const Vec2f uv2 = Vec2f(floor(uv1.x), floor(uv1.y));
++        const Vec2f uv2 = Vec2f(scene_rdl2::math::floor(uv1.x), scene_rdl2::math::floor(uv1.y));
+ 
+         // Undo rotation and scale to give center
+         center = 0.5f * Vec2f(uv2.x + uv2.y, uv2.x - uv2.y);
+     } else {
+         // Not staggered - simply find center of square containing the uv-point.
+-        center = Vec2f(floor(uv.x) + 0.5f, floor(uv.y) + 0.5f);
++        center = Vec2f(scene_rdl2::math::floor(uv.x) + 0.5f, scene_rdl2::math::floor(uv.y) + 0.5f);
+     }
+ 
+     // Do procedural calculation:
+diff --git a/dso/map/procedural/tiledhexagons/ND_tiledhexagons_color3.cc b/dso/map/procedural/tiledhexagons/ND_tiledhexagons_color3.cc
+index f53fac5c37818a2d36a0b13773f402ea86c0c1eb..8761d51fac53bbed54fb6fb1955531f59de05355 100644
+--- a/dso/map/procedural/tiledhexagons/ND_tiledhexagons_color3.cc
++++ b/dso/map/procedural/tiledhexagons/ND_tiledhexagons_color3.cc
+@@ -69,9 +69,9 @@ ND_tiledhexagons_color3::sample(const Map* map, moonray::shading::TLState *tls,
+         float d8 = -uv.x - 1.73205080757f * uv.y;   // dot uv with 2 * (-1/2, -sqrt(3)/2)
+ 
+         // Find floors corresponding to cell boundaries
+-        const float i0 = floor(d0);
+-        const float i4 = floor(d4);
+-        const float i8 = floor(d8);
++        const float i0 = scene_rdl2::math::floor(d0);
++        const float i4 = scene_rdl2::math::floor(d4);
++        const float i8 = scene_rdl2::math::floor(d8);
+ 
+         // Reduce dot products to their fractional values
+         d0 -= i0;
+@@ -90,7 +90,7 @@ ND_tiledhexagons_color3::sample(const Map* map, moonray::shading::TLState *tls,
+     } else {
+         // Not staggered; use square lattice.
+         // Simply find center of square containing the uv-point.
+-        const Vec2f center = Vec2f(floor(uv.x) + 0.5f, floor(uv.y) + 0.5f);
++        const Vec2f center = Vec2f(scene_rdl2::math::floor(uv.x) + 0.5f, scene_rdl2::math::floor(uv.y) + 0.5f);
+ 
+         // Find position relative to center, and take (scaled) dot products with directions 0, 4, 8
+         const Vec2f duv = uv - center;
+diff --git a/dso/map/procedural/trianglewave/ND_trianglewave_float.cc b/dso/map/procedural/trianglewave/ND_trianglewave_float.cc
+index 375f8b747e393d20a82678ef514b1b7bf0ad0b55..85802785f54f409a354d22985a766d330e201035 100644
+--- a/dso/map/procedural/trianglewave/ND_trianglewave_float.cc
++++ b/dso/map/procedural/trianglewave/ND_trianglewave_float.cc
+@@ -41,7 +41,7 @@ ND_trianglewave_float::sample(const Map* self, moonray::shading::TLState *tls,
+ {
+     const ND_trianglewave_float* me = static_cast<const ND_trianglewave_float*>(self);
+     float in = evalFloat(me, inAttr, tls, state);
+-    float t = 2.0f * (in - floor(in));
++    float t = 2.0f * (in - scene_rdl2::math::floor(in));
+     float out = (t < 1.0f) ? t : 2.0f-t;
+     *sample = Color(out);
+ }
+diff --git a/dso/map/procedural/unifiednoise2d/ND_unifiednoise2d_float.cc b/dso/map/procedural/unifiednoise2d/ND_unifiednoise2d_float.cc
+index 90fec7bd51e93bbb08030267a6f1c93af5627b50..07e9be9b969ed30d30996cf7eee8fdadb5c5dc1d 100644
+--- a/dso/map/procedural/unifiednoise2d/ND_unifiednoise2d_float.cc
++++ b/dso/map/procedural/unifiednoise2d/ND_unifiednoise2d_float.cc
+@@ -97,9 +97,9 @@ ND_unifiednoise2d_float::sample(const Map* self, moonray::shading::TLState *tls,
+         
+         case 1: { // Cell noise
+             // Cell noise returns a pseudo-random value for each cell based on texcoord
+-            const int ix = static_cast<int>(floor(transformedPos.x));
+-            const int iy = static_cast<int>(floor(transformedPos.y));
+-            const int iz = static_cast<int>(floor(transformedPos.z));
++            const int ix = static_cast<int>(scene_rdl2::math::floor(transformedPos.x));
++            const int iy = static_cast<int>(scene_rdl2::math::floor(transformedPos.y));
++            const int iz = static_cast<int>(scene_rdl2::math::floor(transformedPos.z));
+             
+             // Generate a unique cell ID using the noise permutation table
+             const ispc::NOISE_Noise* noise = me->mCellNoise->getIspc();
+diff --git a/dso/map/procedural/unifiednoise3d/ND_unifiednoise3d_float.cc b/dso/map/procedural/unifiednoise3d/ND_unifiednoise3d_float.cc
+index f03f5ed5bde0982d6c036b752959542add148675..c9d6494b0f55cddfc59fbcd923dc53e165fb0ed0 100644
+--- a/dso/map/procedural/unifiednoise3d/ND_unifiednoise3d_float.cc
++++ b/dso/map/procedural/unifiednoise3d/ND_unifiednoise3d_float.cc
+@@ -96,9 +96,9 @@ ND_unifiednoise3d_float::sample(const Map* self, moonray::shading::TLState *tls,
+ 
+         case 1: { // Cell noise
+             // Cell noise returns a pseudo-random value for each cell based on position
+-            const int ix = static_cast<int>(floor(transformedPos.x));
+-            const int iy = static_cast<int>(floor(transformedPos.y));
+-            const int iz = static_cast<int>(floor(transformedPos.z));
++            const int ix = static_cast<int>(scene_rdl2::math::floor(transformedPos.x));
++            const int iy = static_cast<int>(scene_rdl2::math::floor(transformedPos.y));
++            const int iz = static_cast<int>(scene_rdl2::math::floor(transformedPos.z));
+ 
+             // Generate a unique cell ID using the noise permutation table
+             const ispc::NOISE_Noise* noise = me->mCellNoise->getIspc();
+diff --git a/lib/map/MtlxHextile.cc b/lib/map/MtlxHextile.cc
+index a90aa841db99b0b3b89f7d2ab8c81fad3f6d87e6..59f5ee1db4c8c37c54d53d35356c9f6fb9119175 100644
+--- a/lib/map/MtlxHextile.cc
++++ b/lib/map/MtlxHextile.cc
+@@ -29,9 +29,9 @@ mxHextileHash(const Vec2f& p)
+     Vec3f p3 = Vec3f(0.1031f * p.x,
+                      0.1030f * p.y,
+                      0.0973f * p.x);
+-    p3.x -= floor(p3.x);
+-    p3.y -= floor(p3.y);
+-    p3.z -= floor(p3.z);
++    p3.x -= scene_rdl2::math::floor(p3.x);
++    p3.y -= scene_rdl2::math::floor(p3.y);
++    p3.z -= scene_rdl2::math::floor(p3.z);
+     float f = dot(p3,
+                   Vec3f(33.33f + p3.y,
+                         33.33f + p3.z,
+@@ -42,8 +42,8 @@ mxHextileHash(const Vec2f& p)
+     out.y = p3.x + p3.z;
+     out.x *= p3.z;
+     out.y *= p3.y;
+-    out.x -= floor(out.x);
+-    out.y -= floor(out.y);
++    out.x -= scene_rdl2::math::floor(out.x);
++    out.y -= scene_rdl2::math::floor(out.y);
+     return out;
+ }
+ 
+@@ -97,7 +97,7 @@ HextileCoord(
+     const Vec2f& dCoordDx,
+     const Vec2f& dCoordDy)
+ {
+-    const float sqrt3_2 = sqrt(3.0f) * 2.0f;
++    const float sqrt3_2 = scene_rdl2::math::sqrt(3.0f) * 2.0f;
+ 
+     // scale coord to maintain the original fit
+     Vec2f st = coord * sqrt3_2;
+@@ -108,8 +108,8 @@ HextileCoord(
+ 
+     // barycentric weights
+     Vec2f stFrac;
+-    stFrac.x = stSkewed.x - floor(stSkewed.x);
+-    stFrac.y = stSkewed.y - floor(stSkewed.y);
++    stFrac.x = stSkewed.x - scene_rdl2::math::floor(stSkewed.x);
++    stFrac.y = stSkewed.y - scene_rdl2::math::floor(stSkewed.y);
+ 
+     Vec3f temp = Vec3f(stFrac.x, stFrac.y, 0.0);
+     temp.z = 1.0 - temp.x - temp.y;
+@@ -122,7 +122,7 @@ HextileCoord(
+     float w3 = s - temp.x * s2;
+ 
+     // vertex IDs
+-    Vec2f baseID = Vec2f(floor(stSkewed.x), floor(stSkewed.y));
++    Vec2f baseID = Vec2f(scene_rdl2::math::floor(stSkewed.x), scene_rdl2::math::floor(stSkewed.y));
+ 
+     Vec2f id1 = baseID + Vec2(s, s);
+     Vec2f id2 = baseID + Vec2(s, 1.0f - s);
+@@ -144,12 +144,12 @@ HextileCoord(
+     float rr_y = rotationRange.y * sPi / 180.0f;
+     Vec3f rand_x = Vec3f(rand1.x, rand2.x, rand3.x);
+     Vec3f rotations = lerp(Vec3f(rr_x), Vec3f(rr_y), rand_x * rotation);
+-    float sin_r_x = sin(rotations.x);
+-    float sin_r_y = sin(rotations.y);
+-    float sin_r_z = sin(rotations.z);
+-    float cos_r_x = cos(rotations.x);
+-    float cos_r_y = cos(rotations.y);
+-    float cos_r_z = cos(rotations.z);
++    float sin_r_x = scene_rdl2::math::sin(rotations.x);
++    float sin_r_y = scene_rdl2::math::sin(rotations.y);
++    float sin_r_z = scene_rdl2::math::sin(rotations.z);
++    float cos_r_x = scene_rdl2::math::cos(rotations.x);
++    float cos_r_y = scene_rdl2::math::cos(rotations.y);
++    float cos_r_z = scene_rdl2::math::cos(rotations.z);
+ 
+     // randomized scale
+     Vec3f rand_y = Vec3f(rand1.y, rand2.y, rand3.y);
+diff --git a/lib/map/ispc/MtlxVariantTypes.hh b/lib/map/ispc/MtlxVariantTypes.hh
+index f00e87558f028cafc3a2d31f66b5ca488d25dae5..13fab5a0d32d23b93f2df465e8ea8ab2cfa0ba18 100644
+--- a/lib/map/ispc/MtlxVariantTypes.hh
++++ b/lib/map/ispc/MtlxVariantTypes.hh
+@@ -124,6 +124,15 @@
+ #define UNIQUE_ID_vector2I        67
+ #define UNIQUE_ID_vector3I        68
+ #define UNIQUE_ID_vector4I        69
++// These variants were used without ids. Undefined ids evaluate to 0, so every one of them matched the first
++// "#elif STRING_CMP(VARIANT, <undefined>)" branch and got that branch's types (e.g. color4_color4 built as
++// color3_color3), leaving attribute keys undefined.
++#define UNIQUE_ID_color3_color3   70
++#define UNIQUE_ID_color4_color4   71
++#define UNIQUE_ID_vector2_vector2 72
++#define UNIQUE_ID_vector3_vector3 73
++#define UNIQUE_ID_vector4_vector4 74
++#define UNIQUE_ID_boolean         75
+ 
+ // TYPES -- inputs usable by materialx maps
+ #define UNIQUE_ID_Bool  101
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Mon, 9 Nov 2026 06:16:15 +0530
+Subject: [PATCH 3/6] ND_texcoord_vector2: return the raw texture coordinate
+
+It returned (u, -v). With the image nodes' OIIO flip (t = 1 - v) that sampled
+images at 1 + v, i.e. upside down under periodic wrap and outside the image
+under clamp. texcoord_vector3 already returned the raw coordinate.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../texcoord/ND_texcoord_vector2/ND_texcoord_vector2.cc       | 4 +++-
+ .../texcoord/ND_texcoord_vector2/ND_texcoord_vector2.ispc     | 2 +-
+ 2 files changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/dso/map/geometric/texcoord/ND_texcoord_vector2/ND_texcoord_vector2.cc b/dso/map/geometric/texcoord/ND_texcoord_vector2/ND_texcoord_vector2.cc
+index 53e8d3515367f24da02a23ce13893205d5e5f349..6bfed0506170282e3577c0b47983e737e5aa274b 100644
+--- a/dso/map/geometric/texcoord/ND_texcoord_vector2/ND_texcoord_vector2.cc
++++ b/dso/map/geometric/texcoord/ND_texcoord_vector2/ND_texcoord_vector2.cc
+@@ -84,6 +84,8 @@ ND_texcoord_vector2::sample(const Map* self, moonray::shading::TLState *tls,
+             outValue = state.getSt();
+         }
+     }
+-    *sample = Color(outValue.x, -outValue.y, 0.0f);
++    // The raw texture coordinate, as MaterialX defines it (and texcoord_vector3 returns); image nodes
++    // flip t for OIIO. Negating it here made images sample at v instead of 1 - v.
++    *sample = Color(outValue.x, outValue.y, 0.0f);
+ }
+ 
+diff --git a/dso/map/geometric/texcoord/ND_texcoord_vector2/ND_texcoord_vector2.ispc b/dso/map/geometric/texcoord/ND_texcoord_vector2/ND_texcoord_vector2.ispc
+index 9325574bcbefb9df0a14b71ff96385c4607d40bd..eb130c7458e691b10fa24e05f74efc6281d67bc4 100644
+--- a/dso/map/geometric/texcoord/ND_texcoord_vector2/ND_texcoord_vector2.ispc
++++ b/dso/map/geometric/texcoord/ND_texcoord_vector2/ND_texcoord_vector2.ispc
+@@ -44,7 +44,7 @@ sample(const uniform Map *            uniform  map,
+             outValue = state.mSt;
+         }
+     }
+-    return Color_ctor(outValue.x, -outValue.y, 0.0f);
++    return Color_ctor(outValue.x, outValue.y, 0.0f); // raw coordinate; see ND_texcoord_vector2.cc
+ }
+ 
+ DEFINE_MAP_SHADER(ND_texcoord_vector2, sample)
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Mon, 9 Nov 2026 06:29:59 +0530
+Subject: [PATCH 4/6] heighttonormal stub: return a neutral encoded tangent
+ normal
+
+The stub (MoonRay maps can't convolve) returned the render-space N, which
+normalmap then decoded as a tangent-space normal, bending shading normals
+(dark rims on bumped objects). Bump has no effect until it is implemented.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../ND_heighttonormal_vector3/ND_heighttonormal_vector3.cc    | 4 +++-
+ .../ND_heighttonormal_vector3/ND_heighttonormal_vector3.ispc  | 2 +-
+ 2 files changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/dso/map/convolution2d/heighttonormal/ND_heighttonormal_vector3/ND_heighttonormal_vector3.cc b/dso/map/convolution2d/heighttonormal/ND_heighttonormal_vector3/ND_heighttonormal_vector3.cc
+index 5dc04690ce52a9191a39847ba1196d7455d33fe9..4e575f49b6b1887570e8179f6f02de8adaf9f23f 100644
+--- a/dso/map/convolution2d/heighttonormal/ND_heighttonormal_vector3/ND_heighttonormal_vector3.cc
++++ b/dso/map/convolution2d/heighttonormal/ND_heighttonormal_vector3/ND_heighttonormal_vector3.cc
+@@ -46,7 +46,9 @@ ND_heighttonormal_vector3::sample(const Map* self, moonray::shading::TLState *tl
+     /// currently support convolution in maps
+ 
+     // Stub implementation: pass through the normal
+-    Vec3f outValue = state.getN();
++    // Neutral tangent-space normal, encoded like a normal map texel (what normalmap consumes). Passing the render-
++    // space N through instead got decoded as a tangent-space normal and bent the shading normal.
++    Vec3f outValue(0.5f, 0.5f, 1.0f);
+ 
+     *sample = Color(outValue.x, outValue.y, outValue.z);
+ }
+diff --git a/dso/map/convolution2d/heighttonormal/ND_heighttonormal_vector3/ND_heighttonormal_vector3.ispc b/dso/map/convolution2d/heighttonormal/ND_heighttonormal_vector3/ND_heighttonormal_vector3.ispc
+index f53d0b86a6d9df737b8285ef6e80ac23d1564e6a..ad108dba43e3ff1f01cc8e9c4050a6bbf6752890 100644
+--- a/dso/map/convolution2d/heighttonormal/ND_heighttonormal_vector3/ND_heighttonormal_vector3.ispc
++++ b/dso/map/convolution2d/heighttonormal/ND_heighttonormal_vector3/ND_heighttonormal_vector3.ispc
+@@ -20,7 +20,7 @@ sample(const uniform Map *            uniform  map,
+     const uniform ND_heighttonormal_vector3* uniform me = MAP_GET_ISPC_CPTR(ND_heighttonormal_vector3, map);
+ 
+     // Stub implementation: pass through normal
+-    varying Vec3f outValue = getN(state);
++    varying Vec3f outValue = Vec3f_ctor(0.5f, 0.5f, 1.0f); // neutral encoded tangent normal; see .cc
+ 
+     return Color_ctor(outValue.x, outValue.y, outValue.z);
+ }
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Tue, 17 Nov 2026 18:28:21 +0530
+Subject: [PATCH 5/6] modulo: floored, and exact in ISPC
+
+MaterialX modulo is floored (x - y floor(x/y)); the C++ used fmod. ISPC's fast
+division can land just below an integer quotient, so 2 mod 2 returned 2 in
+vectorized renders (checker patterns came out wrong). Both versions now fold the
+result into [0, y).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ dso/map/math/two_operands/two_operands.cc   | 6 +++++-
+ dso/map/math/two_operands/two_operands.ispc | 7 ++++++-
+ 2 files changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/dso/map/math/two_operands/two_operands.cc b/dso/map/math/two_operands/two_operands.cc
+index 4be5ff38f99deea9c5675f0d7bfa0a8593e726e0..df2b730f743ac6b3a1a843653aeb6c2c90aead8e 100644
+--- a/dso/map/math/two_operands/two_operands.cc
++++ b/dso/map/math/two_operands/two_operands.cc
+@@ -224,7 +224,11 @@ doOperation(float in1, float in2)
+ #elif STRING_CMP(OPERATION,divide)
+     return in1 / in2;
+ #elif STRING_CMP(OPERATION,modulo)
+-    return scene_rdl2::math::fmod(in1, in2);
++    // MaterialX modulo is floored (x - y floor(x/y)), unlike fmod; same as the ISPC version.
++    float r = in1 - in2 * scene_rdl2::math::floor(in1 / in2);
++    if (in2 > 0.0f ? r >= in2 : r <= in2) r -= in2;
++    if (in2 > 0.0f ? r < 0.0f : r > 0.0f) r += in2;
++    return r;
+ #elif STRING_CMP(OPERATION,atan2)
+     return atan2f(in1, in2);
+ #elif STRING_CMP(OPERATION,power)
+diff --git a/dso/map/math/two_operands/two_operands.ispc b/dso/map/math/two_operands/two_operands.ispc
+index f88a2c9c4b01a7a98919e2bf3d70d20ad9a4e807..3fcb2e6795d61fcd41152a8d7ac2b036d3a74191 100644
+--- a/dso/map/math/two_operands/two_operands.ispc
++++ b/dso/map/math/two_operands/two_operands.ispc
+@@ -120,7 +120,12 @@ float doOperation(varying float& in1, varying float& in2)
+ #elif STRING_CMP(OPERATION,divide)
+     return in1 / in2;
+ #elif STRING_CMP(OPERATION,modulo)
+-    return fmod(in1, in2);
++    // MaterialX modulo is floored (x - y floor(x/y)). ISPC's fast division can land just below an integer
++    // quotient, which made 2 mod 2 return 2: fold the result back into [0, in2).
++    varying float r = in1 - in2 * floor(in1 / in2);
++    if (in2 > 0.0f ? r >= in2 : r <= in2) r -= in2;
++    if (in2 > 0.0f ? r < 0.0f : r > 0.0f) r += in2;
++    return r;
+ #elif STRING_CMP(OPERATION,atan2)
+     return atan2(in1, in2);
+ #elif STRING_CMP(OPERATION,power)
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Sun, 29 Nov 2026 22:20:13 +0530
+Subject: [PATCH 6/6] ND_bump_vector3: real bump from the bound height
+
+Re-evaluates the height at shading states offset by the pixel footprint (scalar
+and ISPC) and applies Cycles' surface-gradient formula. scale defaults to 1 (spec);
+new filter_width attribute.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../bump/ND_bump_vector3/ND_bump_vector3.cc   | 64 +++++++++++++++++--
+ .../bump/ND_bump_vector3/ND_bump_vector3.ispc | 61 +++++++++++++++++-
+ .../bump/ND_bump_vector3/ND_bump_vector3.json | 10 ++-
+ 3 files changed, 126 insertions(+), 9 deletions(-)
+
+diff --git a/dso/map/geometric/bump/ND_bump_vector3/ND_bump_vector3.cc b/dso/map/geometric/bump/ND_bump_vector3/ND_bump_vector3.cc
+index b9e17b3d07d31c0f8227e5a5a651752ddce0f7dc..18e7e9dc339ff69b381a79131659fc681a18d35f 100644
+--- a/dso/map/geometric/bump/ND_bump_vector3/ND_bump_vector3.cc
++++ b/dso/map/geometric/bump/ND_bump_vector3/ND_bump_vector3.cc
+@@ -6,7 +6,9 @@
+ #include "attributes.cc"
+ #include "ND_bump_vector3_ispc_stubs.h"
+ 
++#include <moonray/rendering/shading/Intersection.h>
+ #include <moonray/rendering/shading/MapApi.h>
++#include <scene_rdl2/common/math/ReferenceFrame.h>
+ using namespace scene_rdl2::math;
+ using namespace scene_rdl2::rdl2;
+ 
+@@ -35,6 +37,7 @@ ND_bump_vector3::update()
+ {
+     mIspc.normalUseDefault = (!getBinding(normalAttr) && isDefault(normalAttr));
+     mIspc.tangentUseDefault = (!getBinding(tangentAttr) && isDefault(tangentAttr));
++    mIspc.heightBound = getBinding(heightAttr) != nullptr;
+ }
+ 
+ void
+@@ -43,11 +46,62 @@ ND_bump_vector3::sample(const Map* self, moonray::shading::TLState *tls,
+ {
+     const ND_bump_vector3* me = static_cast<const ND_bump_vector3*>(self);
+ 
+-    /// NOTE: This is a stub only -- MoonRay doesn't 
+-    /// currently support convolution in maps
++    // Cycles' bump node (svm_node_set_bump): finite differences of the height over the pixel footprint
++    // (scaled by filter_width), evaluated at shading points moved in space and in texture space.
++    // The tangent input isn't needed by this method.
++    Vec3f N = me->mIspc.normalUseDefault ? state.getN() : evalVec3f(me, normalAttr, tls, state);
++    N = isZero(N) ? state.getN() : normalize(N);
++    *sample = Color(N.x, N.y, N.z);
++    if (!me->mIspc.heightBound || me->get(disableAttr)) {
++        return;
++    }
++    const float scale = evalFloat(me, scaleAttr, tls, state);
++    if (scale == 0.0f) {
++        return;
++    }
+ 
+-    // Stub implementation: pass through the normal
+-    Vec3f outValue = state.getN();
++    const moonray::shading::Intersection& isect = *state.getIntersection();
++    const Vec3f& P = isect.getP();
++    const Vec2f& st = isect.getSt();
++    const float fw = me->get(filterWidthAttr);
++    Vec3f dPdx = state.getdPdx() * fw;
++    Vec3f dPdy = state.getdPdy() * fw;
++    Vec2f dStdx = Vec2f(state.getdSdx(), state.getdTdx()) * fw;
++    Vec2f dStdy = Vec2f(state.getdSdy(), state.getdTdy()) * fw;
++    if (!(lengthSqr(cross(dPdx, dPdy)) > 1e-12f * lengthSqr(dPdx) * lengthSqr(dPdy))) {
++        // No usable texture derivatives (no ray differentials, or no st parameterization).
++        // shortcut: a fixed world-space footprint and no st offset, so st-driven heights get no gradient here;
++        // carry ray differentials into the state if that matters.
++        const ReferenceFrame frame(N);
++        const float e = 1e-4f * max(1.0f, length(P));
++        dPdx = frame.getX() * e;
++        dPdy = frame.getY() * e;
++        dStdx = dStdy = Vec2f(0.0f);
++    }
+ 
+-    *sample = Color(outValue.x, outValue.y, outValue.z);
++    moonray::shading::Intersection offset = isect;
++    const moonray::shading::State offsetState(&offset);
++    auto heightAt = [&](const Vec3f& dP, const Vec2f& dSt) {
++        offset.setP(P + dP);
++        offset.setSt(st + dSt);
++        return evalFloat(me, heightAttr, tls, offsetState);
++    };
++    // Use the offsets the float positions really got.
++    dPdx = (P + dPdx) - P;
++    dPdy = (P + dPdy) - P;
++    const float hx = heightAt(dPdx, dStdx);
++    const float hy = heightAt(dPdy, dStdy);
++    const float hc = evalFloat(me, heightAttr, tls, state);
++
++    const Vec3f Rx = cross(dPdy, N);
++    const Vec3f Ry = cross(N, dPdx);
++    const float det = dot(dPdx, Rx);
++    const Vec3f surfgrad = (hx - hc) * Rx + (hy - hc) * Ry;
++    // Cycles: abs(det) * N - scale * sign(det) * surfgrad, divided by abs(det): its size would shrink with the
++    // footprint (squared) and fall under isZero's epsilon at high resolutions.
++    const Vec3f out = N - (scale / det) * surfgrad;
++    if (det != 0.0f && !isZero(out)) {
++        const Vec3f n = normalize(out);
++        *sample = Color(n.x, n.y, n.z);
++    }
+ }
+diff --git a/dso/map/geometric/bump/ND_bump_vector3/ND_bump_vector3.ispc b/dso/map/geometric/bump/ND_bump_vector3/ND_bump_vector3.ispc
+index 6c0775764d34e788ea869d1bda483682d6f485d6..c88991a2f7188ccd9ce879a6a2c103a9435b44bc 100644
+--- a/dso/map/geometric/bump/ND_bump_vector3/ND_bump_vector3.ispc
++++ b/dso/map/geometric/bump/ND_bump_vector3/ND_bump_vector3.ispc
+@@ -6,10 +6,12 @@
+ #include "attributes.isph"
+ 
+ #include <moonray/rendering/shading/ispc/MapApi.isph>
++#include <scene_rdl2/common/math/ispc/ReferenceFrame.isph>
+ 
+ struct ND_bump_vector3 {
+     uniform bool normalUseDefault;
+     uniform bool tangentUseDefault;
++    uniform bool heightBound;
+ };
+ ISPC_UTIL_EXPORT_UNIFORM_STRUCT_TO_HEADER(ND_bump_vector3);
+ 
+@@ -20,10 +22,63 @@ sample(const uniform Map *            uniform  map,
+ {
+     const uniform ND_bump_vector3* uniform me = MAP_GET_ISPC_CPTR(ND_bump_vector3, map);
+ 
+-    // Stub implementation: pass through normal
+-    varying Vec3f outValue = getN(state);
++    // Same as the scalar sample(): Cycles' bump node, finite differences at offset shading points.
++    varying Vec3f N = getN(state);
++    if (!me->normalUseDefault) {
++        const varying Vec3f input = evalNormalAttr(map, tls, state);
++        if (!isZero(input)) {
++            N = normalize(input);
++        }
++    }
++    const varying Color center = Color_ctor(N.x, N.y, N.z);
++    if (!me->heightBound || getDisableAttr(map)) {
++        return center;
++    }
++    const varying float scale = evalScaleAttr(map, tls, state);
++    if (scale == 0.0f) {
++        return center;
++    }
+ 
+-    return Color_ctor(outValue.x, outValue.y, outValue.z);
++    const varying Vec3f P = state.mP;
++    const varying Vec2f st = state.mSt;
++    const uniform float fw = getFilterWidthAttr(map);
++    varying Vec3f dPdx = getdPdx(state) * fw;
++    varying Vec3f dPdy = getdPdy(state) * fw;
++    varying Vec2f dStdx = Vec2f_ctor(getdSdx(state), getdTdx(state)) * fw;
++    varying Vec2f dStdy = Vec2f_ctor(getdSdy(state), getdTdy(state)) * fw;
++    if (!(lengthSqr(cross(dPdx, dPdy)) > 1e-12f * lengthSqr(dPdx) * lengthSqr(dPdy))) {
++        // No usable texture derivatives: see the scalar shortcut.
++        const varying ReferenceFrame frame = ReferenceFrame_ctor(N);
++        const varying float e = 1e-4f * max(1.0f, length(P));
++        dPdx = frame.mX * e;
++        dPdy = frame.mY * e;
++        dStdx = Vec2f_ctor(0.0f, 0.0f);
++        dStdy = Vec2f_ctor(0.0f, 0.0f);
++    }
++    // Use the offsets the float positions really got.
++    dPdx = (P + dPdx) - P;
++    dPdy = (P + dPdy) - P;
++
++    varying State offset = state;
++    offset.mP = P + dPdx;
++    offset.mSt = st + dStdx;
++    const varying float hx = evalHeightAttr(map, tls, offset);
++    offset.mP = P + dPdy;
++    offset.mSt = st + dStdy;
++    const varying float hy = evalHeightAttr(map, tls, offset);
++    const varying float hc = evalHeightAttr(map, tls, state);
++
++    const varying Vec3f Rx = cross(dPdy, N);
++    const varying Vec3f Ry = cross(N, dPdx);
++    const varying float det = dot(dPdx, Rx);
++    const varying Vec3f surfgrad = (hx - hc) * Rx + (hy - hc) * Ry;
++    // See the scalar sample(): divided by det, so isZero's epsilon doesn't depend on the footprint.
++    const varying Vec3f out = N - (scale / det) * surfgrad;
++    if (det == 0.0f || isZero(out)) {
++        return center;
++    }
++    const varying Vec3f n = normalize(out);
++    return Color_ctor(n.x, n.y, n.z);
+ }
+ 
+ DEFINE_MAP_SHADER(ND_bump_vector3, sample)
+diff --git a/dso/map/geometric/bump/ND_bump_vector3/ND_bump_vector3.json b/dso/map/geometric/bump/ND_bump_vector3/ND_bump_vector3.json
+index 1398be193327b2bec5d8f84c69a49e2e128292a7..0754dd8461a7f5d782e4c2f239c2123acf8f2dc3 100644
+--- a/dso/map/geometric/bump/ND_bump_vector3/ND_bump_vector3.json
++++ b/dso/map/geometric/bump/ND_bump_vector3/ND_bump_vector3.json
+@@ -7,6 +7,14 @@
+             "name" : "disable",
+             "type" : "Bool"
+         },
++        "filterWidthAttr" : 
++        {
++            "comment" : "MoonRay extension: the finite-difference footprint, as a fraction of the pixel footprint (Cycles' Filter Width).",
++            "default" : "0.1f",
++            "label" : "Filter Width",
++            "name" : "filter_width",
++            "type" : "Float"
++        },
+         "heightAttr" : 
+         {
+             "comment" : "Amount to offset the surface normal.",
+@@ -27,7 +35,7 @@
+         "scaleAttr" : 
+         {
+             "comment" : "Scalar to adjust the height amount.",
+-            "default" : "0.0f",
++            "default" : "1.0f",
+             "flags" : "FLAGS_BINDABLE",
+             "label" : "Scale",
+             "name" : "scale",

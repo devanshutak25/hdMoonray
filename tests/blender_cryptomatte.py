@@ -2,7 +2,7 @@
 # multilayer EXR, then checks the CryptoObject00..02 layers (4 channels each), the ids (Cryptomatte hashes of the
 # object names, so the compositor can find them) and coverage, the manifest metadata, and that the compositor's
 # Cryptomatte node extracts the cube's matte:
-#   blender.exe -b --factory-startup --python D:\hdMoonray\tests\blender_cryptomatte.py -- <addon_parent> <out.exr> [object|material|asset]
+#   blender.exe -b --factory-startup --python tests\blender_cryptomatte.py -- <addon_parent> <out.exr> [object|material|asset]
 import json
 import sys
 from pathlib import Path

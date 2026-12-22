@@ -1,5 +1,5 @@
 # One scene exercising shaders, lights, world and camera together, rendered with MoonRay and Cycles:
-#   blender.exe -b --factory-startup --python D:\hdMoonray\tests\blender_showcase.py -- <addon_parent> <out_dir>
+#   blender.exe -b --factory-startup --python tests\blender_showcase.py -- <addon_parent> <out_dir>
 # Writes <out_dir>/showcase_{moonray,cycles}.png and showcase.blend (open it in Blender with the extension enabled).
 import math
 import sys

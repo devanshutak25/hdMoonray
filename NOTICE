@@ -1,0 +1,16 @@
+MoonRay for Windows DCCs
+Copyright 2026 Devanshu Tak
+
+Licensed under the Apache License, Version 2.0 (see LICENSE), except as noted below.
+
+patches/
+  Modifications to OpenMoonRay (https://github.com/OpenMoonRay/openmoonray), Copyright DreamWorks Animation LLC,
+  licensed under the Apache License, Version 2.0. The Windows port builds on the work of Alex Fuller and Alex Santo
+  (https://github.com/mnraker). Each patch keeps its author.
+
+dcc/blender/moonray_hydra/shader_nodes.json, dcc/blender/moonray_hydra/scene_variables.json
+  Generated from OpenMoonRay's class metadata, Apache License, Version 2.0.
+
+ports/
+  Modified copies of ports from vcpkg (https://github.com/microsoft/vcpkg), Copyright (c) Microsoft Corporation,
+  licensed under the MIT License (ports/LICENSE.txt).

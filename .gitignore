@@ -4,3 +4,5 @@
 /install/
 /tools/
 /vcpkg_installed/
+
+__pycache__/

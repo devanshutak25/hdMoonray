@@ -1,4 +1,4 @@
-# Dot-source before launching Houdini/husk from this shell: . D:\hdMoonray\scripts\houdini_env.ps1
+# Dot-source before launching Houdini/husk from this shell: . scripts\houdini_env.ps1
 # (The Houdini package in packages/ does the same for a normal Houdini launch.)
 $root = Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'moonray_env.ps1')

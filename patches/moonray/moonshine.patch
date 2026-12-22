@@ -1,0 +1,187 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Mon, 7 Apr 2025 00:17:21 +1000
+Subject: [PATCH 1/4] Explicit casts needed for recent ISPC versions.
+
+(cherry picked from commit ac496e24295a3f4c52a7967d09a90ec3952d0b70)
+---
+ dso/map/OpMap/OpMap.ispc | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/dso/map/OpMap/OpMap.ispc b/dso/map/OpMap/OpMap.ispc
+index b8be118aa09c9c7537c260ceb2893f006083dd02..42d6b7d08100389766ba09f920993066f347b9db 100644
+--- a/dso/map/OpMap/OpMap.ispc
++++ b/dso/map/OpMap/OpMap.ispc
+@@ -112,9 +112,9 @@ colorModulo(const varying Color &a, const varying Color &b)
+     Color result;
+     // We need to clamp the divisor to avoid a crash and
+     // clamping to sEpsilon still crashes
+-    result.r = fmod(a.r, max(0.00001f, b.r));
+-    result.g = fmod(a.g, max(0.00001f, b.g));
+-    result.b = fmod(a.b, max(0.00001f, b.b));
++    result.r = fmod(a.r, (const varying float)max(0.00001f, b.r));
++    result.g = fmod(a.g, (const varying float)max(0.00001f, b.g));
++    result.b = fmod(a.b, (const varying float)max(0.00001f, b.b));
+     return result;
+ }
+ 
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Sat, 5 Apr 2025 13:32:29 +1100
+Subject: [PATCH 2/4] CMake: Make sure to not use ISPC code in CMake with a
+ build system that doesn't support it
+
+(cherry picked from commit 6846ac49ad7d924fa99664ff7d47d7141afec803)
+---
+ CMakeLists.txt | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 8779b667b3b5a11b1c43d20517b941a81d8f633e..1eb11b7c6b60f9d5cabaef1c2b2bb677828203d9 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -5,7 +5,7 @@ cmake_minimum_required (VERSION 3.23.1)
+ 
+ include(OMR_PackageVersion)  # Sets versionString, projectString and PACKAGE_NAME
+ set(languages LANGUAGES CXX)
+-if(NOT CMAKE_XCODE_BUILD_SYSTEM)
++if(NOT CMAKE_XCODE_BUILD_SYSTEM AND ("${CMAKE_GENERATOR}" MATCHES "Make") OR ("${CMAKE_GENERATOR}" MATCHES "Ninja"))
+     list(APPEND languages ISPC)
+ endif()
+ project(${projectString}
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Mon, 9 Nov 2026 03:29:41 +0530
+Subject: [PATCH 3/4] Windows: junction include link and absolute ISPC header
+ dir
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CMakeLists.txt                          | 2 +-
+ lib/common/interpolation/CMakeLists.txt | 2 +-
+ lib/map/projection/CMakeLists.txt       | 2 +-
+ lib/material/dwabase/CMakeLists.txt     | 2 +-
+ lib/material/glitter/CMakeLists.txt     | 2 +-
+ 5 files changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 1eb11b7c6b60f9d5cabaef1c2b2bb677828203d9..4f660ded367dc377465219d17c485f96a34197cd 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -90,7 +90,7 @@ endif()
+ 
+ # Create include/${PACKAGE_NAME} link in the build directory for generated headers.
+ file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/include)
+-file(CREATE_LINK ../lib ${PROJECT_BINARY_DIR}/include/${PACKAGE_NAME} SYMBOLIC)
++omr_link_dir(../lib ${PROJECT_BINARY_DIR}/include/${PACKAGE_NAME})
+ 
+ include(${PROJECT_NAME}CompileDefinitions)
+ include(${PROJECT_NAME}CompileFeatures)
+diff --git a/lib/common/interpolation/CMakeLists.txt b/lib/common/interpolation/CMakeLists.txt
+index 36be252d756fd0e591cc3368e0b9fec2f57bcb8a..3c95d215e4ad6cb2b0b246be6ca419b5045bca68 100644
+--- a/lib/common/interpolation/CMakeLists.txt
++++ b/lib/common/interpolation/CMakeLists.txt
+@@ -23,7 +23,7 @@ target_sources(${objLib}
+ file(RELATIVE_PATH relBinDir ${CMAKE_BINARY_DIR} ${CMAKE_CURRENT_BINARY_DIR})
+ set_target_properties(${objLib} PROPERTIES
+     ISPC_HEADER_SUFFIX _ispc_stubs.h
+-    ISPC_HEADER_DIRECTORY /${relBinDir}
++    ISPC_HEADER_DIRECTORY ${OMR_ISPC_HEADER_ROOT}${relBinDir}
+     ISPC_INSTRUCTION_SETS ${GLOBAL_ISPC_INSTRUCTION_SETS}
+     LINKER_LANGUAGE CXX
+ )
+diff --git a/lib/map/projection/CMakeLists.txt b/lib/map/projection/CMakeLists.txt
+index e9419a86b8a8e704cacf306e9ccc294a010b3b30..eb13452e8461a1499004255cee1a77b10fda03bc 100644
+--- a/lib/map/projection/CMakeLists.txt
++++ b/lib/map/projection/CMakeLists.txt
+@@ -24,7 +24,7 @@ target_sources(${objLib}
+ file(RELATIVE_PATH relBinDir ${CMAKE_BINARY_DIR} ${CMAKE_CURRENT_BINARY_DIR})
+ set_target_properties(${objLib} PROPERTIES
+     ISPC_HEADER_SUFFIX _ispc_stubs.h
+-    ISPC_HEADER_DIRECTORY /${relBinDir}
++    ISPC_HEADER_DIRECTORY ${OMR_ISPC_HEADER_ROOT}${relBinDir}
+     ISPC_INSTRUCTION_SETS ${GLOBAL_ISPC_INSTRUCTION_SETS}
+     LINKER_LANGUAGE CXX
+ )
+diff --git a/lib/material/dwabase/CMakeLists.txt b/lib/material/dwabase/CMakeLists.txt
+index 55d7ce92972601dd15d22a88a172e2e03714215f..0e880f9ff890f9fac7760b25b7a5f484b3724b44 100644
+--- a/lib/material/dwabase/CMakeLists.txt
++++ b/lib/material/dwabase/CMakeLists.txt
+@@ -25,7 +25,7 @@ target_sources(${objLib}
+ file(RELATIVE_PATH relBinDir ${CMAKE_BINARY_DIR} ${CMAKE_CURRENT_BINARY_DIR})
+ set_target_properties(${objLib} PROPERTIES
+     ISPC_HEADER_SUFFIX _ispc_stubs.h
+-    ISPC_HEADER_DIRECTORY /${relBinDir}
++    ISPC_HEADER_DIRECTORY ${OMR_ISPC_HEADER_ROOT}${relBinDir}
+     ISPC_INSTRUCTION_SETS ${GLOBAL_ISPC_INSTRUCTION_SETS}
+     LINKER_LANGUAGE CXX
+ )
+diff --git a/lib/material/glitter/CMakeLists.txt b/lib/material/glitter/CMakeLists.txt
+index 474a62cad3d9ebee62e3fb0edd34ec034acf18cb..522d3343d5e1d5885ad43458b68020fbb93a9ac2 100644
+--- a/lib/material/glitter/CMakeLists.txt
++++ b/lib/material/glitter/CMakeLists.txt
+@@ -23,7 +23,7 @@ target_sources(${objLib}
+ file(RELATIVE_PATH relBinDir ${CMAKE_BINARY_DIR} ${CMAKE_CURRENT_BINARY_DIR})
+ set_target_properties(${objLib} PROPERTIES
+     ISPC_HEADER_SUFFIX _ispc_stubs.h
+-    ISPC_HEADER_DIRECTORY /${relBinDir}
++    ISPC_HEADER_DIRECTORY ${OMR_ISPC_HEADER_ROOT}${relBinDir}
+     ISPC_INSTRUCTION_SETS ${GLOBAL_ISPC_INSTRUCTION_SETS}
+     LINKER_LANGUAGE CXX
+ )
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Mon, 21 Dec 2026 01:31:21 +0530
+Subject: [PATCH 4/4] NoiseMap_v2: rebuild noise tables when color or a
+ distortion map changes
+
+Turning on color alone left the green and blue tables unset, and a map on
+distortion with a value of 0 left the distortion table unset; both are read
+while shading.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ dso/map/NoiseMap/v2/NoiseMap_v2.cc | 22 +++++++++++-----------
+ 1 file changed, 11 insertions(+), 11 deletions(-)
+
+diff --git a/dso/map/NoiseMap/v2/NoiseMap_v2.cc b/dso/map/NoiseMap/v2/NoiseMap_v2.cc
+index e4c5668ffd3547184f46b3d21a7f383aad175238..4eb2da402288678d6901565dd5cf892e721c19a8 100644
+--- a/dso/map/NoiseMap/v2/NoiseMap_v2.cc
++++ b/dso/map/NoiseMap/v2/NoiseMap_v2.cc
+@@ -140,22 +140,22 @@ NoiseMap_v2::update()
+     // Construct the noise object
+     if (
+         hasChanged(attrDistortion) || 
++        hasBindingChanged(attrDistortion) ||
+         hasChanged(attrDistortionNoiseType) || 
+         hasChanged(attrSeed) || 
+         hasChanged(attrNoiseType) || 
++        hasChanged(attrColor) ||
+         hasChanged(attrUse4D)
+     ) {
+-        if (hasChanged(attrDistortion) || hasChanged(attrDistortionNoiseType)) {
+-            if (!isZero(get(attrDistortion))) {
+-                if (get(attrDistortionNoiseType) == ispc::NoiseType_Simplex) {
+-                    mNoiseSimplexDistort = std::make_unique<moonray::noise::Simplex>(
+-                        get(attrSeed), get(attrUse4D));
+-                    mIspc.mNoiseSimplexDistort = mNoiseSimplexDistort->getIspcSimplex();
+-                } else {
+-                    mNoiseDistort = std::make_unique<moonray::noise::Perlin>(
+-                        get(attrSeed), 2048, false, get(attrUse4D));
+-                    mIspc.mNoiseDistort = mNoiseDistort->getIspcPerlin();
+-                }
++        if (!isZero(get(attrDistortion)) || getBinding(attrDistortion)) {
++            if (get(attrDistortionNoiseType) == ispc::NoiseType_Simplex) {
++                mNoiseSimplexDistort = std::make_unique<moonray::noise::Simplex>(
++                    get(attrSeed), get(attrUse4D));
++                mIspc.mNoiseSimplexDistort = mNoiseSimplexDistort->getIspcSimplex();
++            } else {
++                mNoiseDistort = std::make_unique<moonray::noise::Perlin>(
++                    get(attrSeed), 2048, false, get(attrUse4D));
++                mIspc.mNoiseDistort = mNoiseDistort->getIspcPerlin();
+             }
+         }
+ 

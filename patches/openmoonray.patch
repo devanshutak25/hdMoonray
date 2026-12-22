@@ -1,0 +1,97 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index b17664f2d4cad36a27fd9a9883f65194ded08fa2..4adecb5095e60f3d1dedb3ffb8925b92dd53c7c5 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -6,8 +6,9 @@ cmake_minimum_required (VERSION 3.23.1)
+ project(openmoonray)
+ 
+ list(APPEND CMAKE_MESSAGE_CONTEXT ${PROJECT_NAME})
+-if(NOT DEFINED CMAKE_INSTALL_PREFIX OR ${CMAKE_INSTALL_PREFIX} STREQUAL "/usr/local")
+-    set(CMAKE_INSTALL_PREFIX ${CMAKE_SOURCE_DIR}/release)
++# Only override CMake's own default prefix (/usr/local or C:/Program Files/...), never a user/preset one.
++if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
++    set(CMAKE_INSTALL_PREFIX ${CMAKE_SOURCE_DIR}/release CACHE PATH "Install prefix" FORCE)
+ endif()
+ list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake_modules/cmake)
+ list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/rats/cmake)
+@@ -17,7 +18,11 @@ set(QtMajor "Qt$ENV{REZ_QT_MAJOR_VERSION}")
+ 
+ # Make sure Cuda's bin directory is in ${PATH} so that check_language can find it.
+ if(NOT "${CUDAToolkit_ROOT}" STREQUAL "")
+-    set(ENV{PATH} "${CUDAToolkit_ROOT}/bin:$ENV{PATH}")
++    if(WIN32)
++        set(ENV{PATH} "${CUDAToolkit_ROOT}/bin;$ENV{PATH}")  # Windows PATH separator is ;
++    else()
++        set(ENV{PATH} "${CUDAToolkit_ROOT}/bin:$ENV{PATH}")
++    endif()
+ endif()
+ 
+ 
+@@ -79,9 +84,15 @@ find_package(TBB REQUIRED)
+ # ================================================
+ # Subdirectories
+ # ================================================
+-add_subdirectory(arras)
++option(OMR_BUILD_ARRAS "Build Arras (distributed rendering)" ON)
++option(OMR_BUILD_RATS  "Build RATS regression tests" ON)
++if(OMR_BUILD_ARRAS)
++    add_subdirectory(arras)
++endif()
+ add_subdirectory(moonray)
+-add_subdirectory(rats)
++if(OMR_BUILD_RATS)
++    add_subdirectory(rats)
++endif()
+ add_subdirectory(scripts)
+ 
+ if(GLD STREQUAL "$ENV{STUDIO}")
+diff --git a/moonray/CMakeLists.txt b/moonray/CMakeLists.txt
+index 38175e1d59b4e9555bcb0a268687a3495d34603e..dfdccce8eb395fd6aad929dd7d2fe98617c0521f 100644
+--- a/moonray/CMakeLists.txt
++++ b/moonray/CMakeLists.txt
+@@ -1,17 +1,40 @@
+ # Copyright 2023-2025 DreamWorks Animation LLC
+ # SPDX-License-Identifier: Apache-2.0
+ 
+-add_subdirectory(hydra)
++# Component toggles. Defaults keep the full build; the Windows core build turns the USD/Arras parts off.
++option(OMR_BUILD_HYDRA                 "Build hdMoonray (needs USD)" ON)
++option(OMR_BUILD_MOONRAY_ARRAS         "Build Arras computations" ON)
++option(OMR_BUILD_DCC_PLUGINS           "Build moonray_dcc_plugins" ON)
++option(OMR_BUILD_MOONSHINE_USD         "Build moonshine_usd (needs USD)" ON)
++option(OMR_BUILD_RENDER_PROFILE_VIEWER "Build render_profile_viewer" ON)
++
++# DSOs declared before scene_rdl2 (which defines rdl2_json_exporter) defer their dependency on it
++# to the end of this directory (see moonray_add_rdl2_json_exporter_dependency).
++if(NOT DEFINED MOONRAY_DSO_DEFER_DIRECTORY)
++    set(MOONRAY_DSO_DEFER_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
++endif()
++
++if(OMR_BUILD_HYDRA)
++    add_subdirectory(hydra)
++endif()
+ add_subdirectory(mcrt_denoise)
+ add_subdirectory(moonray)
+-add_subdirectory(moonray_arras)
+-add_subdirectory(moonray_dcc_plugins)
++if(OMR_BUILD_MOONRAY_ARRAS)
++    add_subdirectory(moonray_arras)
++endif()
++if(OMR_BUILD_DCC_PLUGINS)
++    add_subdirectory(moonray_dcc_plugins)
++endif()
+ add_subdirectory(moonshine)
+ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/moonshine_dwa)
+     add_subdirectory(moonshine_dwa)
+ endif()
+-add_subdirectory(moonshine_usd)
+-add_subdirectory(render_profile_viewer)
++if(OMR_BUILD_MOONSHINE_USD)
++    add_subdirectory(moonshine_usd)
++endif()
++if(OMR_BUILD_RENDER_PROFILE_VIEWER)
++    add_subdirectory(render_profile_viewer)
++endif()
+ if (BUILD_MATERIALX_SHADERS)
+     add_subdirectory(materialx_shaders)
+ endif()

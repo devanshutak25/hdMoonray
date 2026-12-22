@@ -1,6 +1,6 @@
 # MoonRay in Blender's interactive viewport (GUI, not -b). Run from Blender's own folder (search path gotcha):
 #   cd "C:\Program Files\Blender Foundation\Blender 5.3"
-#   blender.exe --factory-startup --python D:\hdMoonray\tests\blender_viewport_gui.py -- <addon_parent> <out_dir>
+#   blender.exe --factory-startup --python tests\blender_viewport_gui.py -- <addon_parent> <out_dir>
 # Switches the 3D viewport to Rendered shading, then edits materials (Blender and MoonRay nodes), the world (colour,
 # HDRI, procedural dome), objects, the light, the camera and a MoonRay setting, screenshotting the viewport after each
 # edit. Each check compares a screenshot with the one before the edit. Prints MOONRAY_GUI_OK or MOONRAY_GUI_FAIL,

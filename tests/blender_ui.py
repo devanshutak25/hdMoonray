@@ -1,6 +1,6 @@
 # Draws the add-on's Properties editor tabs in a real Blender window and screenshots them, to review the layout:
 #   cd "C:\Program Files\Blender Foundation\Blender 5.3"
-#   blender.exe --factory-startup --python D:\hdMoonray\tests\blender_ui.py -- <addon_parent> <out_dir> [open]
+#   blender.exe --factory-startup --python tests\blender_ui.py -- <addon_parent> <out_dir> [open]
 # "open" starts every MoonRay panel expanded (panels are DEFAULT_CLOSED otherwise). Also shows a few shader nodes as they
 # are when added. Writes one PNG per tab, prints MOONRAY_UI_DONE; errors in a panel's draw show up as a Traceback.
 import sys

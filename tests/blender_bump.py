@@ -1,5 +1,5 @@
 # Bump node parity, MoonRay vs Cycles: one sphere per case (CASES below, left to right, top to bottom):
-#   blender.exe -b --factory-startup --python D:\hdMoonray\tests\blender_bump.py -- <addon_parent> <out_dir>
+#   blender.exe -b --factory-startup --python tests\blender_bump.py -- <addon_parent> <out_dir>
 # Writes <out_dir>/bump_{moonray,cycles}.png, the generated height/normal images and bump.blend.
 import math
 import sys

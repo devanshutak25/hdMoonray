@@ -1,0 +1,2534 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Mon, 7 Apr 2025 00:18:38 +1000
+Subject: [PATCH 1/5] Threads failing without CMAKE_THREAD_LIBS_INIT set first
+
+(cherry picked from commit f7f9c84d430cbee5789900b419b26a2cabe76771)
+---
+ CMakeLists.txt | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index ebfd9ead30fe89f70245c525aa46d15f893834c3..724a976064aa08d10aac424f0a8c18125ecbe21e 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -24,6 +24,7 @@ option(${PROJECT_NAME_UPPER}_BUILD_TESTING "Whether or not to build the unittest
+ # Find dependencies
+ # ================================================
+ if (MOONRAY_USE_OPTIX)
++    set(CMAKE_THREAD_LIBS_INIT "-lpthread")
+     find_package(CUDAToolkit REQUIRED) # built-in
+     find_package(OptiX REQUIRED)
+ endif()
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alex Fuller <boberfly@gmail.com>
+Date: Wed, 21 Aug 2024 23:28:27 +1000
+Subject: [PATCH 2/5] Windows compiling
+
+(cherry picked from commit d869e7ccad98f0d85bb65bef546d1538905516dd)
+---
+ cmake/McrtDenoiseCompileDefinitions.cmake | 9 +++++++++
+ cmake/McrtDenoiseCompileOptions.cmake     | 8 ++++++++
+ lib/denoiser/Denoiser.cc                  | 2 +-
+ 3 files changed, 18 insertions(+), 1 deletion(-)
+
+diff --git a/cmake/McrtDenoiseCompileDefinitions.cmake b/cmake/McrtDenoiseCompileDefinitions.cmake
+index 58de4e303f62bd1dd2a72a93be21f398868b3aa1..5f65408e65e44ba812a37f7b9170631250a134ab 100644
+--- a/cmake/McrtDenoiseCompileDefinitions.cmake
++++ b/cmake/McrtDenoiseCompileDefinitions.cmake
+@@ -27,5 +27,14 @@ function(McrtDenoise_cxx_compile_definitions target)
+             GL_GLEXT_PROTOTYPES=1                   # This define makes function symbols to be available as extern declarations.
+             TBB_SUPPRESS_DEPRECATED_MESSAGES        # Suppress 'deprecated' messages from TBB
+     )
++    if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
++        target_compile_definitions(${target}
++            PRIVATE
++                BOOST_ALL_DYN_LINK
++                BOOST_ALL_NO_LIB
++                _USE_MATH_DEFINES
++                NOMINMAX
++        )
++    endif()
+ endfunction()
+ 
+diff --git a/cmake/McrtDenoiseCompileOptions.cmake b/cmake/McrtDenoiseCompileOptions.cmake
+index a48bb0746523d6697defe4cb6564c1cde1164644..78934e3753f17819d776dce31a48f5a599da5d9c 100644
+--- a/cmake/McrtDenoiseCompileOptions.cmake
++++ b/cmake/McrtDenoiseCompileOptions.cmake
+@@ -31,6 +31,14 @@ function(McrtDenoise_cxx_compile_options target)
+                     -O3                         # the default is -O2 for RELWITHDEBINFO
+                 >
+         )
++    elseif (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
++        target_compile_options(${target}
++            # TODO: Some if not all of these should probably be PUBLIC
++            PRIVATE
++                /arch:AVX2                      # Specify the name of the target architecture
++                /Zc:__cplusplus                 # Make sure the preprocessor is defined to check for C++ version
++                /wd4293                         # '>>': shift count negative or too big, undefined behavior
++        )
+     endif()
+ endfunction()
+ 
+diff --git a/lib/denoiser/Denoiser.cc b/lib/denoiser/Denoiser.cc
+index 33134e8ffb482fb25ba7427f57ab86695876fd94..38d26575beb8441afb911ec9c976b1996a72cdc3 100644
+--- a/lib/denoiser/Denoiser.cc
++++ b/lib/denoiser/Denoiser.cc
+@@ -10,7 +10,7 @@
+ #include <scene_rdl2/render/logging/logging.h>
+ 
+ // This header must be included in exactly one .cc file for the link to succeed
+-// #include <optix_function_table_definition.h>
++#include <optix_function_table_definition.h>
+ 
+ namespace moonray {
+ namespace denoiser {
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Mon, 9 Nov 2026 03:29:08 +0530
+Subject: [PATCH 3/5] Windows: junction include link and absolute ISPC header
+ dir
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CMakeLists.txt                                |   2 +-
+ include/mcrt_denoise                          |   1 -
+ include/mcrt_denoise/CMakeLists.txt           |   5 +
+ include/mcrt_denoise/denoiser/CMakeLists.txt  | 103 +++++
+ include/mcrt_denoise/denoiser/Denoiser.cc     | 225 +++++++++++
+ include/mcrt_denoise/denoiser/Denoiser.h      |  60 +++
+ include/mcrt_denoise/denoiser/DenoiserImpl.h  |  46 +++
+ .../mcrt_denoise/denoiser/OIDNDenoiserImpl.cc | 179 +++++++++
+ .../mcrt_denoise/denoiser/OIDNDenoiserImpl.h  |  44 +++
+ .../denoiser/OptixDenoiserImpl.cc             | 355 ++++++++++++++++++
+ .../mcrt_denoise/denoiser/OptixDenoiserImpl.h |  59 +++
+ 11 files changed, 1077 insertions(+), 2 deletions(-)
+ delete mode 120000 include/mcrt_denoise
+ create mode 100644 include/mcrt_denoise/CMakeLists.txt
+ create mode 100644 include/mcrt_denoise/denoiser/CMakeLists.txt
+ create mode 100644 include/mcrt_denoise/denoiser/Denoiser.cc
+ create mode 100644 include/mcrt_denoise/denoiser/Denoiser.h
+ create mode 100644 include/mcrt_denoise/denoiser/DenoiserImpl.h
+ create mode 100644 include/mcrt_denoise/denoiser/OIDNDenoiserImpl.cc
+ create mode 100644 include/mcrt_denoise/denoiser/OIDNDenoiserImpl.h
+ create mode 100644 include/mcrt_denoise/denoiser/OptixDenoiserImpl.cc
+ create mode 100644 include/mcrt_denoise/denoiser/OptixDenoiserImpl.h
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 724a976064aa08d10aac424f0a8c18125ecbe21e..6418658008b01ce5ee4b04b2dbf5460ec67f76b7 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -60,7 +60,7 @@ endif()
+ 
+ # Create include/${PACKAGE_NAME} link in the build directory for generated headers.
+ file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/include)
+-file(CREATE_LINK ../lib ${PROJECT_BINARY_DIR}/include/${PACKAGE_NAME} SYMBOLIC)
++omr_link_dir(../lib ${PROJECT_BINARY_DIR}/include/${PACKAGE_NAME})
+ 
+ include(${PROJECT_NAME}CompileDefinitions)
+ include(${PROJECT_NAME}CompileFeatures)
+diff --git a/include/mcrt_denoise b/include/mcrt_denoise
+deleted file mode 120000
+index dc598c56dcec6b3c9d9ac513a41b150205abace1..0000000000000000000000000000000000000000
+--- a/include/mcrt_denoise
++++ /dev/null
+@@ -1 +0,0 @@
+-../lib
+\ No newline at end of file
+diff --git a/include/mcrt_denoise/CMakeLists.txt b/include/mcrt_denoise/CMakeLists.txt
+new file mode 100644
+index 0000000000000000000000000000000000000000..ce64ec4b9270b6d0badfff1daa524c593ba320ae
+--- /dev/null
++++ b/include/mcrt_denoise/CMakeLists.txt
+@@ -0,0 +1,5 @@
++# Copyright 2023-2024 DreamWorks Animation LLC
++# SPDX-License-Identifier: Apache-2.0
++
++
++add_subdirectory(denoiser)
+diff --git a/include/mcrt_denoise/denoiser/CMakeLists.txt b/include/mcrt_denoise/denoiser/CMakeLists.txt
+new file mode 100644
+index 0000000000000000000000000000000000000000..d350ed43f9fda2022b687af4b0e2f2ba642986f2
+--- /dev/null
++++ b/include/mcrt_denoise/denoiser/CMakeLists.txt
+@@ -0,0 +1,103 @@
++# Copyright 2023-2024 DreamWorks Animation LLC
++# SPDX-License-Identifier: Apache-2.0
++
++set(component denoiser)
++
++set(installIncludeDir ${PACKAGE_NAME}/denoiser)
++set(exportGroup ${PROJECT_NAME}Targets)
++
++add_library(${component} SHARED "")
++add_library(${PROJECT_NAME}::${component} ALIAS ${component})
++
++target_sources(${component}
++    PRIVATE
++        Denoiser.cc
++        OIDNDenoiserImpl.cc
++)
++
++if(MOONRAY_USE_OPTIX)
++    target_sources(${component}
++        PRIVATE
++            OptixDenoiserImpl.cc
++    )
++endif()
++
++set_property(TARGET ${component}
++    PROPERTY PUBLIC_HEADER
++        Denoiser.h
++)
++
++target_include_directories(${component}
++    PUBLIC
++        $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
++        $<INSTALL_INTERFACE:include>
++)
++
++target_link_libraries(${component}
++    PRIVATE
++        SceneRdl2::render_logging
++    PUBLIC
++        OpenImageDenoise
++)
++
++if(MOONRAY_USE_OPTIX)
++    target_link_libraries(${component}
++        PUBLIC
++            CUDA::cudart
++            OptiX::OptiX
++    )
++endif()
++
++# If at Dreamworks add a SConscript stub file so others can use this library.
++SConscript_Stub(${component})
++
++# Set standard compile/link options
++McrtDenoise_cxx_compile_definitions(${component})
++McrtDenoise_cxx_compile_features(${component})
++McrtDenoise_cxx_compile_options(${component})
++McrtDenoise_link_options(${component})
++
++set(MOONRAY_DENOISER_TARGET_ARCHITECTURE "SSE" CACHE STRING "Target architecture for the denoiser library")
++set_property(CACHE MOONRAY_DENOISER_TARGET_ARCHITECTURE PROPERTY STRINGS SSE AVX AVX2)
++if(${MOONRAY_DENOISER_TARGET_ARCHITECTURE} MATCHES "^AVX2$")
++    target_compile_definitions(${component}
++        PUBLIC __TARGET_AVX2__ __AVX2__)
++elseif(${MOONRAY_DENOISER_TARGET_ARCHITECTURE} MATCHES "^AVX$")
++    target_compile_definitions(${component}
++        PUBLIC __TARGET_AVX__ __AVX__)
++endif()
++
++if(MOONRAY_USE_OPTIX)
++    target_compile_definitions(${component}
++        PRIVATE MOONRAY_USE_OPTIX)
++elseif(MOONRAY_USE_METAL)
++    target_compile_definitions(${component}
++        PRIVATE MOONRAY_USE_METAL)
++endif()
++
++# -------------------------------------
++# Install the target and the export set
++# -------------------------------------
++include(GNUInstallDirs)
++
++# install the target
++install(TARGETS ${component}
++    COMPONENT ${component}
++    EXPORT ${exportGroup}
++    LIBRARY
++        DESTINATION ${CMAKE_INSTALL_LIBDIR}
++        NAMELINK_SKIP
++    RUNTIME
++        DESTINATION ${CMAKE_INSTALL_BINDIR}
++    ARCHIVE
++        DESTINATION ${CMAKE_INSTALL_LIBDIR}
++    PUBLIC_HEADER
++        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/${installIncludeDir}
++)
++
++# # install the export set
++# install(
++#     EXPORT ${exportGroup}
++#     NAMESPACE ${PROJECT_NAME}::
++#     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/${PROJECT_NAME}-${PROJECT_VERSION}
++# )
+diff --git a/include/mcrt_denoise/denoiser/Denoiser.cc b/include/mcrt_denoise/denoiser/Denoiser.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..38d26575beb8441afb911ec9c976b1996a72cdc3
+--- /dev/null
++++ b/include/mcrt_denoise/denoiser/Denoiser.cc
+@@ -0,0 +1,225 @@
++// Copyright 2023-2024 DreamWorks Animation LLC
++// SPDX-License-Identifier: Apache-2.0
++
++#ifdef MOONRAY_USE_OPTIX
++
++#include "OIDNDenoiserImpl.h"
++#include "OptixDenoiserImpl.h"
++#include "Denoiser.h"
++
++#include <scene_rdl2/render/logging/logging.h>
++
++// This header must be included in exactly one .cc file for the link to succeed
++#include <optix_function_table_definition.h>
++
++namespace moonray {
++namespace denoiser {
++
++Denoiser::Denoiser(DenoiserMode mode,
++                   int width,
++                   int height,
++                   bool useAlbedo,
++                   bool useNormals,
++                   std::string* errorMsg) :
++    mMode(mode)
++{
++    switch (mode) {
++    case OPTIX:
++        mImpl.reset(new OptixDenoiserImpl(width, height, useAlbedo, useNormals, errorMsg));
++        if (!errorMsg->empty()) {
++            // Something went wrong so free everything
++            // Output the error to Logger::error so we are guaranteed to see it
++            scene_rdl2::logging::Logger::error("Denoiser: " + *errorMsg);
++            mImpl.reset();
++        }
++    break;
++    case OPEN_IMAGE_DENOISE:
++        mImpl.reset(new OIDNDenoiserImpl(OIDN_DEVICE_TYPE_DEFAULT, width, height, useAlbedo,
++                                         useNormals, errorMsg));
++        if (!errorMsg->empty()) {
++            // Something went wrong so free everything
++            // Output the error to Logger::error so we are guaranteed to see it
++            scene_rdl2::logging::Logger::error("Denoiser: " + *errorMsg);
++            mImpl.reset();
++        }
++    break;
++    case OPEN_IMAGE_DENOISE_CPU:
++        mImpl.reset(new OIDNDenoiserImpl(OIDN_DEVICE_TYPE_CPU, width, height, useAlbedo,
++                                         useNormals, errorMsg));
++        if (!errorMsg->empty()) {
++            // Something went wrong so free everything
++            // Output the error to Logger::error so we are guaranteed to see it
++            scene_rdl2::logging::Logger::error("Denoiser: " + *errorMsg);
++            mImpl.reset();
++        }
++    break;
++#ifdef PLATFORM_APPLE
++    case OIDN_DEVICE_TYPE_METAL:
++        mImpl.reset(new OIDNDenoiserImpl(OIDN_DEVICE_TYPE_METAL, width, height, useAlbedo,
++                                         useNormals, errorMsg));
++        if (!errorMsg->empty()) {
++            // Something went wrong so free everything
++            // Output the error to Logger::error so we are guaranteed to see it
++            scene_rdl2::logging::Logger::error("Denoiser: " + *errorMsg);
++            mImpl.reset();
++        }
++    break;
++#endif
++    case OPEN_IMAGE_DENOISE_CUDA:
++        mImpl.reset(new OIDNDenoiserImpl(OIDN_DEVICE_TYPE_CUDA, width, height, useAlbedo,
++                                         useNormals, errorMsg));
++        if (!errorMsg->empty()) {
++            // Something went wrong so free everything
++            // Output the error to Logger::error so we are guaranteed to see it
++            scene_rdl2::logging::Logger::error("Denoiser: " + *errorMsg);
++            mImpl.reset();
++        }
++    break;
++    };
++}
++
++Denoiser::~Denoiser()
++{
++}
++
++void 
++Denoiser::denoise(const float *inputBeauty,
++                  const float *inputAlbedo,
++                  const float *inputNormals,
++                  float *output,
++                  std::string* errorMsg)
++{
++    mImpl->denoise(inputBeauty, inputAlbedo, inputNormals, output, errorMsg);
++}
++
++int 
++Denoiser::imageWidth() const
++{
++    return mImpl->imageWidth();
++}
++
++int 
++Denoiser::imageHeight() const
++{
++    return mImpl->imageHeight();
++}
++
++bool
++Denoiser::useAlbedo() const
++{
++    return mImpl->useAlbedo();
++}
++
++bool
++Denoiser::useNormals() const
++{
++    return mImpl->useNormals();
++}
++
++} // namespace denoiser
++} // namespace moonray
++
++#else // not MOONRAY_USE_OPTIX
++
++#include "OIDNDenoiserImpl.h"
++#include "Denoiser.h"
++
++#include <scene_rdl2/render/logging/logging.h>
++
++namespace moonray {
++namespace denoiser {
++
++Denoiser::Denoiser(DenoiserMode mode,
++                   int width,
++                   int height,
++                   bool useAlbedo,
++                   bool useNormals,
++                   std::string* errorMsg) :
++    mMode(mode)
++{
++    switch (mode) {
++    case OPTIX:
++        *errorMsg = "Optix mode not supported in this build";
++        scene_rdl2::logging::Logger::error("Denoiser: " + *errorMsg);
++    break;
++#ifdef PLATFORM_APPLE
++    case METAL:
++        mImpl.reset(new OIDNDenoiserImpl(OIDN_DEVICE_TYPE_METAL, width, height, useAlbedo,
++                                             useNormals, errorMsg));
++        if (!errorMsg->empty()) {
++                // Something went wrong so free everything
++                // Output the error to Logger::error so we are guaranteed to see it
++                scene_rdl2::logging::Logger::error("Denoiser: " + *errorMsg);
++                mImpl.reset();
++        }
++    break;
++#endif
++    case OPEN_IMAGE_DENOISE:
++        mImpl.reset(new OIDNDenoiserImpl(OIDN_DEVICE_TYPE_DEFAULT, width, height, useAlbedo,
++                                         useNormals, errorMsg));
++        if (!errorMsg->empty()) {
++            // Something went wrong so free everything
++            // Output the error to Logger::error so we are guaranteed to see it
++            scene_rdl2::logging::Logger::error("Denoiser: " + *errorMsg);
++            mImpl.reset();
++        }
++    break;
++    case OPEN_IMAGE_DENOISE_CPU:
++        mImpl.reset(new OIDNDenoiserImpl(OIDN_DEVICE_TYPE_CPU, width, height, useAlbedo,
++                                         useNormals, errorMsg));
++        if (!errorMsg->empty()) {
++            // Something went wrong so free everything
++            // Output the error to Logger::error so we are guaranteed to see it
++            scene_rdl2::logging::Logger::error("Denoiser: " + *errorMsg);
++            mImpl.reset();
++        }
++    break;
++    case OPEN_IMAGE_DENOISE_CUDA:
++        *errorMsg = "Open Image Denoise CUDA mode not supported in this build";
++        scene_rdl2::logging::Logger::error("Denoiser: " + *errorMsg);
++    break;
++    };
++}
++
++Denoiser::~Denoiser()
++{
++}
++
++void
++Denoiser::denoise(const float *inputBeauty,
++                  const float *inputAlbedo,
++                  const float *inputNormals,
++                  float *output,
++                  std::string* errorMsg)
++{
++    mImpl->denoise(inputBeauty, inputAlbedo, inputNormals, output, errorMsg);
++}
++
++int
++Denoiser::imageWidth() const
++{
++    return mImpl->imageWidth();
++}
++
++int
++Denoiser::imageHeight() const
++{
++    return mImpl->imageHeight();
++}
++
++bool
++Denoiser::useAlbedo() const
++{
++    return mImpl->useAlbedo();
++}
++
++bool
++Denoiser::useNormals() const
++{
++    return mImpl->useNormals();
++}
++
++} // namespace denoiser
++} // namespace moonray
++
++#endif // MOONRAY_USE_OPTIX
+diff --git a/include/mcrt_denoise/denoiser/Denoiser.h b/include/mcrt_denoise/denoiser/Denoiser.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..f7b786a2eeed78496bd48c566df964cf17b8182e
+--- /dev/null
++++ b/include/mcrt_denoise/denoiser/Denoiser.h
+@@ -0,0 +1,60 @@
++// Copyright 2023-2024 DreamWorks Animation LLC
++// SPDX-License-Identifier: Apache-2.0
++
++#pragma once
++
++#include <memory>
++#include <string>
++
++namespace moonray {
++namespace denoiser {
++
++// We hide the details of this class behind an impl because we don't want to expose
++// all of the CUDA/Optix headers to the rest of Moonray.
++
++class DenoiserImpl;
++
++enum DenoiserMode
++{
++    OPTIX,
++    METAL,
++    OPEN_IMAGE_DENOISE,
++    OPEN_IMAGE_DENOISE_CPU,
++    OPEN_IMAGE_DENOISE_CUDA
++};
++
++class Denoiser
++{
++public:
++    Denoiser(DenoiserMode mode,
++             int width,
++             int height,
++             bool useAlbedo,
++             bool useNormals,
++             std::string* errorMsg);
++    ~Denoiser();
++
++    // Copy is disabled
++    Denoiser(const Denoiser& other) = delete;
++    Denoiser &operator=(const Denoiser& other) = delete;
++
++    void denoise(const float *inputBeauty,  // RGBA
++                 const float *inputAlbedo,  // RGBA
++                 const float *inputNormals, // RGBA
++                 float *output,       // RGBA
++                 std::string* errorMsg);
++
++    DenoiserMode mode() const { return mMode; }
++    int imageWidth() const;
++    int imageHeight() const;
++    bool useAlbedo() const;
++    bool useNormals() const;
++
++private:
++    DenoiserMode mMode;
++    std::unique_ptr<DenoiserImpl> mImpl;
++};
++
++} // namespace denoiser
++} // namespace moonray
++
+diff --git a/include/mcrt_denoise/denoiser/DenoiserImpl.h b/include/mcrt_denoise/denoiser/DenoiserImpl.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..547aa9fe5304c4692ecb5bcc8fdce93e7d40a7bf
+--- /dev/null
++++ b/include/mcrt_denoise/denoiser/DenoiserImpl.h
+@@ -0,0 +1,46 @@
++// Copyright 2023-2024 DreamWorks Animation LLC
++// SPDX-License-Identifier: Apache-2.0
++
++#pragma once
++
++#include <string>
++
++namespace moonray {
++namespace denoiser {
++
++class DenoiserImpl
++{
++public:
++    DenoiserImpl(int width,
++                 int height,
++                 bool useAlbedo,
++                 bool useNormals) :
++    mWidth(width),
++    mHeight(height),
++    mUseAlbedo(useAlbedo),
++    mUseNormals(useNormals) 
++    {}
++
++    virtual ~DenoiserImpl() {}
++
++    virtual void denoise(const float *inputBeauty,  // RGBA
++                         const float *inputAlbedo,  // RGBA
++                         const float *inputNormals, // RGBA
++                         float *output,       // RGBA
++                         std::string* errorMsg) = 0;
++
++    int imageWidth() const { return mWidth; }
++    int imageHeight() const { return mHeight; }
++    bool useAlbedo() const { return mUseAlbedo; }
++    bool useNormals() const { return mUseNormals; }
++
++protected:
++    int mWidth;
++    int mHeight;
++    bool mUseAlbedo;
++    bool mUseNormals;
++};
++
++} // namespace denoiser
++} // namespace moonray
++
+diff --git a/include/mcrt_denoise/denoiser/OIDNDenoiserImpl.cc b/include/mcrt_denoise/denoiser/OIDNDenoiserImpl.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..144533d3337f1192331a0459be46076f7a3fa1d5
+--- /dev/null
++++ b/include/mcrt_denoise/denoiser/OIDNDenoiserImpl.cc
+@@ -0,0 +1,179 @@
++// Copyright 2023-2024 DreamWorks Animation LLC
++// SPDX-License-Identifier: Apache-2.0
++
++#include "OIDNDenoiserImpl.h"
++
++#include <scene_rdl2/common/rec_time/RecTime.h>
++#include <scene_rdl2/render/logging/logging.h>
++
++#include <iostream>
++#include <string.h>
++
++namespace moonray {
++namespace denoiser {
++
++OIDNDenoiserImpl::OIDNDenoiserImpl(OIDNDeviceType deviceType,
++                                   int width,
++                                   int height,
++                                   bool useAlbedo,
++                                   bool useNormals,
++                                   std::string* errorMsg) :
++    DenoiserImpl(width, height, useAlbedo, useNormals)
++{
++    mDeviceType = deviceType;
++
++    switch (deviceType) {
++    case OIDN_DEVICE_TYPE_DEFAULT:
++        scene_rdl2::logging::Logger::info("Creating Open Image Denoise denoiser (default/best device)");
++        break;
++     case OIDN_DEVICE_TYPE_CPU:
++        scene_rdl2::logging::Logger::info("Creating Open Image Denoise denoiser (CPU device)");
++        break;
++    case OIDN_DEVICE_TYPE_CUDA:
++        scene_rdl2::logging::Logger::info("Creating Open Image Denoise denoiser (CUDA device)");
++        break;
++#ifdef PLATFORM_APPLE
++    case OIDN_DEVICE_TYPE_METAL:
++        scene_rdl2::logging::Logger::info("Creating Open Image Denoise denoiser (METAL device)");
++        break;
++#endif
++    default:
++        scene_rdl2::logging::Logger::info("Creating Open Image Denoise denoiser (unknown device)");
++    }
++
++    const char* oidnErrorMessage;
++
++    mFilter = nullptr;
++    mDevice = oidnNewDevice(deviceType);
++    if (!mDevice) {
++        if (oidnGetDeviceError(mDevice, &oidnErrorMessage) != OIDN_ERROR_NONE) {
++            *errorMsg = oidnErrorMessage;
++        } else {
++            *errorMsg = "Unable to create OIDN Device";
++        }
++        return;
++    }
++    oidnCommitDevice(mDevice);
++
++    mFilter = oidnNewFilter(mDevice, "RT");
++    if (!mFilter) {
++        *errorMsg = "Unable to create OIDN Filter";
++        oidnReleaseDevice(mDevice);
++        return;
++    } 
++    oidnSetFilter1b(mFilter, "hdr", true);
++
++    size_t bufferSize = mWidth * mHeight * 3 * sizeof(float);
++
++    mInputBeauty3 = oidnNewBuffer(mDevice, bufferSize);
++    oidnSetFilterImage(mFilter, "color", mInputBeauty3, OIDN_FORMAT_FLOAT3, mWidth, mHeight, 0, 0, 0);
++
++    mOutput3 = oidnNewBuffer(mDevice, bufferSize);
++    oidnSetFilterImage(mFilter, "output", mOutput3, OIDN_FORMAT_FLOAT3, mWidth, mHeight, 0, 0, 0);
++    
++    if (mUseAlbedo) {
++        mInputAlbedo3 = oidnNewBuffer(mDevice, bufferSize);
++        oidnSetFilterImage(mFilter, "albedo", mInputAlbedo3, OIDN_FORMAT_FLOAT3, mWidth, mHeight, 0, 0, 0);
++    }
++
++    if (mUseNormals) {
++        mInputNormals3 = oidnNewBuffer(mDevice, bufferSize);
++        oidnSetFilterImage(mFilter, "normal", mInputNormals3, OIDN_FORMAT_FLOAT3, mWidth, mHeight, 0, 0, 0);
++    }
++    
++    oidnCommitFilter(mFilter);
++
++    if (oidnGetDeviceError(mDevice, &oidnErrorMessage) != OIDN_ERROR_NONE) {
++        *errorMsg = oidnErrorMessage;
++        return;
++    }
++}
++
++OIDNDenoiserImpl::~OIDNDenoiserImpl()
++{
++    switch (mDeviceType) {
++    case OIDN_DEVICE_TYPE_DEFAULT:
++        scene_rdl2::logging::Logger::info("Freeing Open Image Denoise denoiser (default/best device)");
++        break;
++     case OIDN_DEVICE_TYPE_CPU:
++        scene_rdl2::logging::Logger::info("Freeing Open Image Denoise denoiser (CPU device)");
++        break;
++    case OIDN_DEVICE_TYPE_CUDA:
++        scene_rdl2::logging::Logger::info("Freeing Open Image Denoise denoiser (CUDA device)");
++        break;
++#ifdef PLATFORM_APPLE
++    case OIDN_DEVICE_TYPE_METAL:
++        scene_rdl2::logging::Logger::info("Creating Open Image Denoise denoiser (METAL device)");
++        break;
++#endif
++    default:
++        scene_rdl2::logging::Logger::info("Freeing Open Image Denoise denoiser (unknown device)");
++    }
++
++    if (mInputBeauty3) oidnReleaseBuffer(mInputBeauty3);
++    if (mUseAlbedo && mInputAlbedo3) oidnReleaseBuffer(mInputAlbedo3);
++    if (mUseNormals && mInputNormals3) oidnReleaseBuffer(mInputNormals3);
++    if (mOutput3) oidnReleaseBuffer(mOutput3);
++
++    if (mFilter) oidnReleaseFilter(mFilter);
++    if (mDevice) oidnReleaseDevice(mDevice);
++}
++
++void 
++OIDNDenoiserImpl::denoise(const float *inputBeauty,
++                          const float *inputAlbedo,
++                          const float *inputNormals,
++                          float *output,
++                          std::string* errorMsg)
++{
++    float* mInputBeauty3Ptr = (float*)oidnGetBufferData(mInputBeauty3);
++    for (int i = 0; i < mWidth * mHeight; i++) {
++        mInputBeauty3Ptr[i * 3] = inputBeauty[i * 4];
++        mInputBeauty3Ptr[i * 3 + 1] = inputBeauty[i * 4 + 1];
++        mInputBeauty3Ptr[i * 3 + 2] = inputBeauty[i * 4 + 2];
++    }
++
++
++    if (mUseAlbedo) {
++        float* mInputAlbedo3Ptr = (float*)oidnGetBufferData(mInputAlbedo3);
++        for (int i = 0; i < mWidth * mHeight; i++) {
++            mInputAlbedo3Ptr[i * 3] = inputAlbedo[i * 4];
++            mInputAlbedo3Ptr[i * 3 + 1] = inputAlbedo[i * 4 + 1];
++            mInputAlbedo3Ptr[i * 3 + 2] = inputAlbedo[i * 4 + 2];
++        }
++    }
++
++    if (mUseNormals) {
++        float* mInputNormals3Ptr = (float*)oidnGetBufferData(mInputNormals3);
++        for (int i = 0; i < mWidth * mHeight; i++) {
++            mInputNormals3Ptr[i * 3] = inputNormals[i * 4];
++            mInputNormals3Ptr[i * 3 + 1] = inputNormals[i * 4 + 1];
++            mInputNormals3Ptr[i * 3 + 2] = inputNormals[i * 4 + 2];
++        }
++    }
++
++    // scene_rdl2::rec_time::RecTime denoiseTimer;
++    // denoiseTimer.start();
++
++    oidnExecuteFilter(mFilter);
++
++    const char* oidnErrorMessage;
++    if (oidnGetDeviceError(mDevice, &oidnErrorMessage) != OIDN_ERROR_NONE) {
++        *errorMsg = oidnErrorMessage;
++        return;
++    }
++
++    // std::cerr << "OIDN denoise() elapsed time (s): " << denoiseTimer.end() << std::endl;
++
++    float* mOutput3Ptr = (float*)oidnGetBufferData(mOutput3);
++    for (int i = 0; i < mWidth * mHeight; i++) {
++        output[i * 4] = mOutput3Ptr[i * 3];
++        output[i * 4 + 1] = mOutput3Ptr[i * 3 + 1];
++        output[i * 4 + 2] = mOutput3Ptr[i * 3 + 2];
++        output[i * 4 + 3] = inputBeauty[i * 4 + 3];
++    }
++}
++
++} // namespace denoiser
++} // namespace moonray
++
+diff --git a/include/mcrt_denoise/denoiser/OIDNDenoiserImpl.h b/include/mcrt_denoise/denoiser/OIDNDenoiserImpl.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..55c784111d759b02bb15867f10d98ef8a90bbd02
+--- /dev/null
++++ b/include/mcrt_denoise/denoiser/OIDNDenoiserImpl.h
+@@ -0,0 +1,44 @@
++// Copyright 2023-2024 DreamWorks Animation LLC
++// SPDX-License-Identifier: Apache-2.0
++
++#pragma once
++
++#include "DenoiserImpl.h"
++
++#include <OpenImageDenoise/oidn.h>
++#include <string>
++#include <vector>
++
++namespace moonray {
++namespace denoiser {
++
++class OIDNDenoiserImpl : public DenoiserImpl
++{
++public:
++    OIDNDenoiserImpl(OIDNDeviceType deviceType,
++                     int width,
++                     int height,
++                     bool useAlbedo,
++                     bool useNormals,
++                     std::string* errorMsg);
++    ~OIDNDenoiserImpl();
++
++    void denoise(const float *inputBeauty,  // RGBA
++                 const float *inputAlbedo,  // RGBA
++                 const float *inputNormals, // RGBA
++                 float *output,       // RGBA
++                 std::string* errorMsg) override;
++
++private:
++    OIDNDeviceType mDeviceType;
++    OIDNDevice mDevice;
++    OIDNFilter mFilter;
++    OIDNBuffer mInputBeauty3;
++    OIDNBuffer mInputAlbedo3;
++    OIDNBuffer mInputNormals3;
++    OIDNBuffer mOutput3; 
++};
++
++} // namespace denoiser
++} // namespace moonray
++
+diff --git a/include/mcrt_denoise/denoiser/OptixDenoiserImpl.cc b/include/mcrt_denoise/denoiser/OptixDenoiserImpl.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..df8c82a849ab0c8bd32b6e18b0a5d23717b2fd13
+--- /dev/null
++++ b/include/mcrt_denoise/denoiser/OptixDenoiserImpl.cc
+@@ -0,0 +1,355 @@
++// Copyright 2023-2024 DreamWorks Animation LLC
++// SPDX-License-Identifier: Apache-2.0
++
++#include "OptixDenoiserImpl.h"
++
++#include <scene_rdl2/common/rec_time/RecTime.h>
++#include <scene_rdl2/render/logging/logging.h>
++
++#include <iostream>
++#include <string.h>
++
++namespace moonray {
++namespace denoiser {
++
++// Optix will call this callback for information / error messages.
++static void denoiserMessageCallback(unsigned int /*level*/,
++                                    const char * /*tag*/,
++                                    const char *message,
++                                    void *)
++{
++    scene_rdl2::logging::Logger::info("Denoiser: ", message);
++}
++
++bool
++getNVIDIADriverVersion(int* major, int* minor)
++{
++    *major = 0;
++    *minor = 0;
++    bool success = false;
++    FILE *fp = fopen("/sys/module/nvidia/version", "r");
++    if (fp != NULL) {
++        if (fscanf(fp, "%d.%d", major, minor) == 2) {
++            success = true;
++        }
++        fclose(fp);
++    }
++    return success;
++}
++
++
++OptixDenoiserImpl::OptixDenoiserImpl(int width,
++                                     int height,
++                                     bool useAlbedo,
++                                     bool useNormals,
++                                     std::string* errorMsg) :
++    DenoiserImpl(width, height, useAlbedo, useNormals),
++    mCudaStream {0},
++    mContext {nullptr},
++    mDenoiser {nullptr},
++    mDenoiserState {nullptr},
++    mScratch {nullptr},
++    mDenoisedOutput {nullptr},
++    mInputBeauty {nullptr},
++    mInputAlbedo {nullptr},
++    mInputNormals {nullptr}
++{
++    scene_rdl2::logging::Logger::info("Creating Optix denoiser");
++
++    if (!createOptixContext(denoiserMessageCallback,
++                            &mCudaStream,
++                            &mContext,
++                            &mGPUDeviceName,
++                            errorMsg)) {
++        return;
++    }
++
++    OptixDenoiserOptions optionsDenoiser = {};
++    if (useAlbedo) optionsDenoiser.guideAlbedo = 1;
++    if (useNormals) optionsDenoiser.guideNormal = 1;
++
++    if (optixDenoiserCreate(mContext,
++                            OPTIX_DENOISER_MODEL_KIND_HDR,
++                            &optionsDenoiser,
++                            &mDenoiser) != OPTIX_SUCCESS) {
++        *errorMsg = "Unable to create the Optix denoiser";
++        return;
++    }
++
++    mDenoiserSizes = {}; // zero initialize
++    if (optixDenoiserComputeMemoryResources(mDenoiser,
++                                            mWidth,
++                                            mHeight,
++                                            &mDenoiserSizes) != OPTIX_SUCCESS) {
++        *errorMsg = "Unable to compute denoiser memory resources";
++        return;
++    }
++
++    if (cudaMalloc(&mDenoiserState, mDenoiserSizes.stateSizeInBytes) != cudaSuccess) {
++         *errorMsg = "Unable to allocate denoiser state";
++        return;
++    }
++
++    if (cudaMalloc(&mScratch, mDenoiserSizes.withoutOverlapScratchSizeInBytes) != cudaSuccess) {
++         *errorMsg = "Unable to allocate denoiser scratch buffer";
++        return;       
++    }
++
++    if (optixDenoiserSetup(mDenoiser,
++                           mCudaStream, 
++                           mWidth, mHeight, 
++                           reinterpret_cast<CUdeviceptr>(mDenoiserState),
++                           mDenoiserSizes.stateSizeInBytes,
++                           reinterpret_cast<CUdeviceptr>(mScratch),
++                           mDenoiserSizes.withoutOverlapScratchSizeInBytes) != OPTIX_SUCCESS) {
++        *errorMsg = "Unable to setup denoiser";
++        return;       
++    }
++
++    mDenoiserParams = {};                 // zero initialize
++    mDenoiserParams.denoiseAlpha = OPTIX_DENOISER_ALPHA_MODE_COPY; // don't denoise alpha
++    mDenoiserParams.hdrIntensity = 0;     // optional average log intensity image of input image, 
++                                          //  helps with very dark/bright images
++    mDenoiserParams.blendFactor = 0.f;    // show the denoised image only
++    mDenoiserParams.hdrAverageColor = 0;  // used with OPTIX_DENOISER_MODEL_KIND_AOV
++
++    if (cudaMalloc(&mDenoisedOutput, sizeof(float4) * mWidth * mHeight) != cudaSuccess) {
++         *errorMsg = "Unable to allocate denoiser output buffer";
++        return;
++    }
++
++    if (cudaMalloc(&mInputBeauty, sizeof(float4) * mWidth * mHeight) != cudaSuccess) {
++         *errorMsg = "Unable to allocate denoiser input beauty buffer";
++        return;
++    }
++
++    // The layer specifies the input/output buffers and their formats
++    mLayer = {};
++    mLayer.input.data                = reinterpret_cast<CUdeviceptr>(mInputBeauty);
++    mLayer.input.width               = mWidth;
++    mLayer.input.height              = mHeight;
++    mLayer.input.rowStrideInBytes    = mWidth * sizeof(float4);
++    mLayer.input.pixelStrideInBytes  = sizeof(float4);
++    mLayer.input.format              = OPTIX_PIXEL_FORMAT_FLOAT4;
++    mLayer.output.data               = reinterpret_cast<CUdeviceptr>(mDenoisedOutput);
++    mLayer.output.width              = mWidth;
++    mLayer.output.height             = mHeight;
++    mLayer.output.rowStrideInBytes   = mWidth * sizeof(float4);
++    mLayer.output.pixelStrideInBytes = sizeof(float4);
++    mLayer.output.format             = OPTIX_PIXEL_FORMAT_FLOAT4;
++
++    // The guide layer specifies the albedo/normal buffers and their formats
++    mGuideLayer = {};
++
++    if (useAlbedo) {
++        if (cudaMalloc(&mInputAlbedo, sizeof(float4) * mWidth * mHeight) != cudaSuccess) {
++            *errorMsg = "Unable to allocate denoiser input albedo buffer";
++            return;
++        }
++        mGuideLayer.albedo.data               = reinterpret_cast<CUdeviceptr>(mInputAlbedo);
++        mGuideLayer.albedo.width              = mWidth;
++        mGuideLayer.albedo.height             = mHeight;
++        mGuideLayer.albedo.rowStrideInBytes   = mWidth * sizeof(float4);
++        mGuideLayer.albedo.pixelStrideInBytes = sizeof(float4);
++        mGuideLayer.albedo.format             = OPTIX_PIXEL_FORMAT_FLOAT4;
++    }
++    if (useNormals) {
++        if (cudaMalloc(&mInputNormals, sizeof(float4) * mWidth * mHeight) != cudaSuccess) {
++            *errorMsg = "Unable to allocate denoiser input normals buffer";
++            return;
++        }
++        mGuideLayer.normal.data               = reinterpret_cast<CUdeviceptr>(mInputNormals);
++        mGuideLayer.normal.width              = mWidth;
++        mGuideLayer.normal.height             = mHeight;
++        mGuideLayer.normal.rowStrideInBytes   = mWidth * sizeof(float4);
++        mGuideLayer.normal.pixelStrideInBytes = sizeof(float4);
++        mGuideLayer.normal.format             = OPTIX_PIXEL_FORMAT_FLOAT4;
++    }
++}
++
++OptixDenoiserImpl::~OptixDenoiserImpl()
++{
++    scene_rdl2::logging::Logger::info("Freeing Optix denoiser");
++
++    if (mInputNormals != 0) {
++        cudaFree(mInputNormals);
++    }
++
++    if (mInputAlbedo != 0) {
++        cudaFree(mInputAlbedo);
++    }
++
++    if (mInputBeauty != 0) {
++        cudaFree(mInputBeauty);
++    }
++
++    if (mDenoisedOutput != 0) {
++        cudaFree(mDenoisedOutput);
++    }
++
++    if (mScratch != 0) {
++        cudaFree(mScratch);
++    }
++
++    if (mDenoiserState != 0) {
++        cudaFree(mDenoiserState);
++    }
++
++    if (mDenoiser != nullptr) {
++        optixDenoiserDestroy(mDenoiser);
++    }
++
++    if (mContext != nullptr) {
++        optixDeviceContextDestroy(mContext);
++    }
++
++    if (mCudaStream != 0) {
++        cudaStreamDestroy(mCudaStream);
++    }
++}
++
++void 
++OptixDenoiserImpl::denoise(const float *inputBeauty,
++                           const float *inputAlbedo,
++                           const float *inputNormals,
++                           float *output,
++                           std::string* errorMsg)
++{
++    // scene_rdl2::rec_time::RecTime denoiseTimer;
++    // denoiseTimer.start();
++
++    // Copy the noisy input beauty to the GPU
++    if (cudaMemcpy((void*)mInputBeauty,
++                   inputBeauty,
++                   mWidth * mHeight * sizeof(float4),
++                   cudaMemcpyHostToDevice) != cudaSuccess) {
++        *errorMsg = "Denoiser failure copying input beauty";
++        return;
++    }
++ 
++    if (mInputAlbedo) {
++        // Copy the input albedo to the GPU
++        if (cudaMemcpy((void*)mInputAlbedo,
++                       inputAlbedo,
++                       mWidth * mHeight * sizeof(float4),
++                       cudaMemcpyHostToDevice) != cudaSuccess) {
++            *errorMsg = "Denoiser failure copying input albedo";
++            return;
++        }
++    }
++
++    if (mInputNormals) {
++        // Copy the noisy input normals to the GPU
++        if (cudaMemcpy((void*)mInputNormals,
++                       inputNormals,
++                       mWidth * mHeight * sizeof(float4),
++                       cudaMemcpyHostToDevice) != cudaSuccess) {
++            *errorMsg = "Denoiser failure copying input normals";
++            return;            
++        }
++    }
++
++    if (optixDenoiserInvoke(mDenoiser, mCudaStream, &mDenoiserParams,
++                            reinterpret_cast<CUdeviceptr>(mDenoiserState),
++                            mDenoiserSizes.stateSizeInBytes,
++                            &mGuideLayer,
++                            &mLayer,
++                            1,  // numLayers 
++                            0,  // inputOffsetX
++                            0,  // inputOffsetY
++                            reinterpret_cast<CUdeviceptr>(mScratch),
++                            mDenoiserSizes.withoutOverlapScratchSizeInBytes) != OPTIX_SUCCESS) {
++        *errorMsg = "Denoiser failure in optixDenoiserInvoke()";
++        return;
++    }
++
++    // Copy the denoised output from the GPU to *output
++    if (cudaMemcpy(output,
++                   (void*)mDenoisedOutput,
++                   mWidth * mHeight * sizeof(float4),
++                   cudaMemcpyDeviceToHost) != cudaSuccess) { 
++        *errorMsg = "Denoiser failure copying output";
++        return;         
++    }
++
++    // std::cerr << "Optix denoise() elapsed time (s): " << denoiseTimer.end() << std::endl;
++}
++
++bool
++OptixDenoiserImpl::createOptixContext(OptixLogCallback logCallback,
++                                      CUstream *cudaStream,
++                                      OptixDeviceContext *ctx,
++                                      std::string *deviceName,
++                                      std::string *errorMsg)
++{
++    *errorMsg = "";
++
++    int major, minor;
++    if (!getNVIDIADriverVersion(&major, &minor)) {
++        *errorMsg = "Unable to query NVIDIA driver version";
++        return false;
++    }
++    if (major < 525) {
++        *errorMsg = "NVIDIA driver too old, must be >= 525";
++        return false;
++    }
++
++    cudaFree(0);    // init CUDA
++
++    int numDevices = 0;
++    cudaGetDeviceCount(&numDevices);
++    if (numDevices == 0) {
++        *errorMsg = "No CUDA capable devices found";
++        return false;
++    }
++
++    const int deviceID = 0;
++    if (cudaSetDevice(deviceID) != cudaSuccess) {
++        *errorMsg = "Unable to set the CUDA device";
++        return false;
++    }
++
++    cudaDeviceProp cudaDeviceProps;
++    if (cudaGetDeviceProperties(&cudaDeviceProps, deviceID) != cudaSuccess) {
++        *errorMsg = "Unable to get the CUDA device properties";
++        return false;
++    }
++    *deviceName = cudaDeviceProps.name;
++
++    if (cudaDeviceProps.major < 6) {
++        *errorMsg = "GPU too old, must be compute capability 6 or greater";
++        return false;
++    }
++
++    if (cudaStreamCreate(cudaStream) != cudaSuccess) {
++        *errorMsg = "Unable to create the CUDA stream";
++        return false;
++    }
++
++    if (optixInit() != OPTIX_SUCCESS) {
++        *errorMsg = "Unable to initialize the Optix API";
++        return false;
++    }
++
++    CUcontext cudaContext = 0;  // zero means take the current context
++    OptixDeviceContextOptions options = {};
++    if (optixDeviceContextCreate(cudaContext, &options, ctx) != OPTIX_SUCCESS) {
++        cudaStreamDestroy(*cudaStream);
++        *errorMsg = "Unable to create the Optix device context";
++        return false;
++    }
++
++    // Log all messages, they can be filtered by level in the log callback function
++    if (optixDeviceContextSetLogCallback(*ctx, logCallback, nullptr, 4) != OPTIX_SUCCESS) {
++        optixDeviceContextDestroy(*ctx);
++        cudaStreamDestroy(*cudaStream);
++        *errorMsg = "Unable to set the Optix logging callback";
++        return false;
++    }
++
++    return true;
++}
++
++} // namespace denoiser
++} // namespace moonray
++
+diff --git a/include/mcrt_denoise/denoiser/OptixDenoiserImpl.h b/include/mcrt_denoise/denoiser/OptixDenoiserImpl.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..042ae5390b3c18f6bc8bdbd21dbc8c8492374189
+--- /dev/null
++++ b/include/mcrt_denoise/denoiser/OptixDenoiserImpl.h
+@@ -0,0 +1,59 @@
++// Copyright 2023-2024 DreamWorks Animation LLC
++// SPDX-License-Identifier: Apache-2.0
++
++#pragma once
++
++#include "DenoiserImpl.h"
++
++#include <cuda.h>
++#include <cuda_runtime.h>
++#include <optix.h>
++#include <optix_stubs.h>
++
++#include <string>
++
++namespace moonray {
++namespace denoiser {
++
++class OptixDenoiserImpl : public DenoiserImpl
++{
++public:
++    OptixDenoiserImpl(int width,
++                      int height,
++                      bool useAlbedo,
++                      bool useNormals,
++                      std::string* errorMsg);
++    ~OptixDenoiserImpl();
++
++    void denoise(const float *inputBeauty,  // RGBA
++                 const float *inputAlbedo,  // RGBA
++                 const float *inputNormals, // RGBA
++                 float *output,       // RGBA
++                 std::string* errorMsg) override;
++
++private:
++    bool createOptixContext(OptixLogCallback logCallback,
++                            CUstream* cudaStream,
++                            OptixDeviceContext* ctx,
++                            std::string* deviceName,
++                            std::string* errorMsg);
++
++    CUstream mCudaStream;
++    std::string mGPUDeviceName;
++    OptixDeviceContext mContext;
++    OptixDenoiser mDenoiser;
++    OptixDenoiserSizes mDenoiserSizes;
++    unsigned char* mDenoiserState;
++    unsigned char* mScratch;
++    OptixDenoiserParams mDenoiserParams;
++    float* mDenoisedOutput;
++    float* mInputBeauty;
++    OptixDenoiserLayer mLayer;
++    OptixDenoiserGuideLayer mGuideLayer;
++    float* mInputAlbedo;
++    float* mInputNormals;
++};
++
++} // namespace denoiser
++} // namespace moonray
++
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Mon, 9 Nov 2026 04:05:17 +0530
+Subject: [PATCH 4/5] McrtDenoiseConfig: OptiX dependency follows the build
+ setting
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ cmake/McrtDenoiseConfig.cmake.in | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/cmake/McrtDenoiseConfig.cmake.in b/cmake/McrtDenoiseConfig.cmake.in
+index efe30671f641150ed98a8d0d0e6660064f51b1ba..ce2b7af6343be9b558951982ad2c0992236a7510 100644
+--- a/cmake/McrtDenoiseConfig.cmake.in
++++ b/cmake/McrtDenoiseConfig.cmake.in
+@@ -10,7 +10,9 @@ include(CMakeFindDependencyMacro)
+ find_dependency(OpenImageDenoise)
+ find_dependency(SceneRdl2)
+ 
+-if(MOONRAY_USE_OPTIX)
++# Value this library was built with, not the consumer's option
++set(_mcrt_denoise_built_with_optix "@MOONRAY_USE_OPTIX@")
++if(_mcrt_denoise_built_with_optix)
+     find_dependency(CUDAToolkit)
+     find_dependency(OptiX)
+ endif()
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Sun, 29 Nov 2026 22:20:13 +0530
+Subject: [PATCH 5/5] OptiX 8 denoiser on Windows; restore include symlink
+
+Static cudart on Windows, driver check via cudaDriverGetVersion (no /sys/module),
+denoiseAlpha moved to OptixDenoiserOptions for OptiX >= 8. include/mcrt_denoise
+goes back to a symlink in the index (a junction on disk).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ include/mcrt_denoise                          |   1 +
+ include/mcrt_denoise/CMakeLists.txt           |   5 -
+ include/mcrt_denoise/denoiser/CMakeLists.txt  | 103 -----
+ include/mcrt_denoise/denoiser/Denoiser.cc     | 225 -----------
+ include/mcrt_denoise/denoiser/Denoiser.h      |  60 ---
+ include/mcrt_denoise/denoiser/DenoiserImpl.h  |  46 ---
+ .../mcrt_denoise/denoiser/OIDNDenoiserImpl.cc | 179 ---------
+ .../mcrt_denoise/denoiser/OIDNDenoiserImpl.h  |  44 ---
+ .../denoiser/OptixDenoiserImpl.cc             | 355 ------------------
+ .../mcrt_denoise/denoiser/OptixDenoiserImpl.h |  59 ---
+ lib/denoiser/CMakeLists.txt                   |   2 +-
+ lib/denoiser/OptixDenoiserImpl.cc             |  18 +
+ 12 files changed, 20 insertions(+), 1077 deletions(-)
+ create mode 120000 include/mcrt_denoise
+ delete mode 100644 include/mcrt_denoise/CMakeLists.txt
+ delete mode 100644 include/mcrt_denoise/denoiser/CMakeLists.txt
+ delete mode 100644 include/mcrt_denoise/denoiser/Denoiser.cc
+ delete mode 100644 include/mcrt_denoise/denoiser/Denoiser.h
+ delete mode 100644 include/mcrt_denoise/denoiser/DenoiserImpl.h
+ delete mode 100644 include/mcrt_denoise/denoiser/OIDNDenoiserImpl.cc
+ delete mode 100644 include/mcrt_denoise/denoiser/OIDNDenoiserImpl.h
+ delete mode 100644 include/mcrt_denoise/denoiser/OptixDenoiserImpl.cc
+ delete mode 100644 include/mcrt_denoise/denoiser/OptixDenoiserImpl.h
+
+diff --git a/include/mcrt_denoise b/include/mcrt_denoise
+new file mode 120000
+index 0000000000000000000000000000000000000000..dc598c56dcec6b3c9d9ac513a41b150205abace1
+--- /dev/null
++++ b/include/mcrt_denoise
+@@ -0,0 +1 @@
++../lib
+\ No newline at end of file
+diff --git a/include/mcrt_denoise/CMakeLists.txt b/include/mcrt_denoise/CMakeLists.txt
+deleted file mode 100644
+index ce64ec4b9270b6d0badfff1daa524c593ba320ae..0000000000000000000000000000000000000000
+--- a/include/mcrt_denoise/CMakeLists.txt
++++ /dev/null
+@@ -1,5 +0,0 @@
+-# Copyright 2023-2024 DreamWorks Animation LLC
+-# SPDX-License-Identifier: Apache-2.0
+-
+-
+-add_subdirectory(denoiser)
+diff --git a/include/mcrt_denoise/denoiser/CMakeLists.txt b/include/mcrt_denoise/denoiser/CMakeLists.txt
+deleted file mode 100644
+index d350ed43f9fda2022b687af4b0e2f2ba642986f2..0000000000000000000000000000000000000000
+--- a/include/mcrt_denoise/denoiser/CMakeLists.txt
++++ /dev/null
+@@ -1,103 +0,0 @@
+-# Copyright 2023-2024 DreamWorks Animation LLC
+-# SPDX-License-Identifier: Apache-2.0
+-
+-set(component denoiser)
+-
+-set(installIncludeDir ${PACKAGE_NAME}/denoiser)
+-set(exportGroup ${PROJECT_NAME}Targets)
+-
+-add_library(${component} SHARED "")
+-add_library(${PROJECT_NAME}::${component} ALIAS ${component})
+-
+-target_sources(${component}
+-    PRIVATE
+-        Denoiser.cc
+-        OIDNDenoiserImpl.cc
+-)
+-
+-if(MOONRAY_USE_OPTIX)
+-    target_sources(${component}
+-        PRIVATE
+-            OptixDenoiserImpl.cc
+-    )
+-endif()
+-
+-set_property(TARGET ${component}
+-    PROPERTY PUBLIC_HEADER
+-        Denoiser.h
+-)
+-
+-target_include_directories(${component}
+-    PUBLIC
+-        $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
+-        $<INSTALL_INTERFACE:include>
+-)
+-
+-target_link_libraries(${component}
+-    PRIVATE
+-        SceneRdl2::render_logging
+-    PUBLIC
+-        OpenImageDenoise
+-)
+-
+-if(MOONRAY_USE_OPTIX)
+-    target_link_libraries(${component}
+-        PUBLIC
+-            CUDA::cudart
+-            OptiX::OptiX
+-    )
+-endif()
+-
+-# If at Dreamworks add a SConscript stub file so others can use this library.
+-SConscript_Stub(${component})
+-
+-# Set standard compile/link options
+-McrtDenoise_cxx_compile_definitions(${component})
+-McrtDenoise_cxx_compile_features(${component})
+-McrtDenoise_cxx_compile_options(${component})
+-McrtDenoise_link_options(${component})
+-
+-set(MOONRAY_DENOISER_TARGET_ARCHITECTURE "SSE" CACHE STRING "Target architecture for the denoiser library")
+-set_property(CACHE MOONRAY_DENOISER_TARGET_ARCHITECTURE PROPERTY STRINGS SSE AVX AVX2)
+-if(${MOONRAY_DENOISER_TARGET_ARCHITECTURE} MATCHES "^AVX2$")
+-    target_compile_definitions(${component}
+-        PUBLIC __TARGET_AVX2__ __AVX2__)
+-elseif(${MOONRAY_DENOISER_TARGET_ARCHITECTURE} MATCHES "^AVX$")
+-    target_compile_definitions(${component}
+-        PUBLIC __TARGET_AVX__ __AVX__)
+-endif()
+-
+-if(MOONRAY_USE_OPTIX)
+-    target_compile_definitions(${component}
+-        PRIVATE MOONRAY_USE_OPTIX)
+-elseif(MOONRAY_USE_METAL)
+-    target_compile_definitions(${component}
+-        PRIVATE MOONRAY_USE_METAL)
+-endif()
+-
+-# -------------------------------------
+-# Install the target and the export set
+-# -------------------------------------
+-include(GNUInstallDirs)
+-
+-# install the target
+-install(TARGETS ${component}
+-    COMPONENT ${component}
+-    EXPORT ${exportGroup}
+-    LIBRARY
+-        DESTINATION ${CMAKE_INSTALL_LIBDIR}
+-        NAMELINK_SKIP
+-    RUNTIME
+-        DESTINATION ${CMAKE_INSTALL_BINDIR}
+-    ARCHIVE
+-        DESTINATION ${CMAKE_INSTALL_LIBDIR}
+-    PUBLIC_HEADER
+-        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/${installIncludeDir}
+-)
+-
+-# # install the export set
+-# install(
+-#     EXPORT ${exportGroup}
+-#     NAMESPACE ${PROJECT_NAME}::
+-#     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/${PROJECT_NAME}-${PROJECT_VERSION}
+-# )
+diff --git a/include/mcrt_denoise/denoiser/Denoiser.cc b/include/mcrt_denoise/denoiser/Denoiser.cc
+deleted file mode 100644
+index 38d26575beb8441afb911ec9c976b1996a72cdc3..0000000000000000000000000000000000000000
+--- a/include/mcrt_denoise/denoiser/Denoiser.cc
++++ /dev/null
+@@ -1,225 +0,0 @@
+-// Copyright 2023-2024 DreamWorks Animation LLC
+-// SPDX-License-Identifier: Apache-2.0
+-
+-#ifdef MOONRAY_USE_OPTIX
+-
+-#include "OIDNDenoiserImpl.h"
+-#include "OptixDenoiserImpl.h"
+-#include "Denoiser.h"
+-
+-#include <scene_rdl2/render/logging/logging.h>
+-
+-// This header must be included in exactly one .cc file for the link to succeed
+-#include <optix_function_table_definition.h>
+-
+-namespace moonray {
+-namespace denoiser {
+-
+-Denoiser::Denoiser(DenoiserMode mode,
+-                   int width,
+-                   int height,
+-                   bool useAlbedo,
+-                   bool useNormals,
+-                   std::string* errorMsg) :
+-    mMode(mode)
+-{
+-    switch (mode) {
+-    case OPTIX:
+-        mImpl.reset(new OptixDenoiserImpl(width, height, useAlbedo, useNormals, errorMsg));
+-        if (!errorMsg->empty()) {
+-            // Something went wrong so free everything
+-            // Output the error to Logger::error so we are guaranteed to see it
+-            scene_rdl2::logging::Logger::error("Denoiser: " + *errorMsg);
+-            mImpl.reset();
+-        }
+-    break;
+-    case OPEN_IMAGE_DENOISE:
+-        mImpl.reset(new OIDNDenoiserImpl(OIDN_DEVICE_TYPE_DEFAULT, width, height, useAlbedo,
+-                                         useNormals, errorMsg));
+-        if (!errorMsg->empty()) {
+-            // Something went wrong so free everything
+-            // Output the error to Logger::error so we are guaranteed to see it
+-            scene_rdl2::logging::Logger::error("Denoiser: " + *errorMsg);
+-            mImpl.reset();
+-        }
+-    break;
+-    case OPEN_IMAGE_DENOISE_CPU:
+-        mImpl.reset(new OIDNDenoiserImpl(OIDN_DEVICE_TYPE_CPU, width, height, useAlbedo,
+-                                         useNormals, errorMsg));
+-        if (!errorMsg->empty()) {
+-            // Something went wrong so free everything
+-            // Output the error to Logger::error so we are guaranteed to see it
+-            scene_rdl2::logging::Logger::error("Denoiser: " + *errorMsg);
+-            mImpl.reset();
+-        }
+-    break;
+-#ifdef PLATFORM_APPLE
+-    case OIDN_DEVICE_TYPE_METAL:
+-        mImpl.reset(new OIDNDenoiserImpl(OIDN_DEVICE_TYPE_METAL, width, height, useAlbedo,
+-                                         useNormals, errorMsg));
+-        if (!errorMsg->empty()) {
+-            // Something went wrong so free everything
+-            // Output the error to Logger::error so we are guaranteed to see it
+-            scene_rdl2::logging::Logger::error("Denoiser: " + *errorMsg);
+-            mImpl.reset();
+-        }
+-    break;
+-#endif
+-    case OPEN_IMAGE_DENOISE_CUDA:
+-        mImpl.reset(new OIDNDenoiserImpl(OIDN_DEVICE_TYPE_CUDA, width, height, useAlbedo,
+-                                         useNormals, errorMsg));
+-        if (!errorMsg->empty()) {
+-            // Something went wrong so free everything
+-            // Output the error to Logger::error so we are guaranteed to see it
+-            scene_rdl2::logging::Logger::error("Denoiser: " + *errorMsg);
+-            mImpl.reset();
+-        }
+-    break;
+-    };
+-}
+-
+-Denoiser::~Denoiser()
+-{
+-}
+-
+-void 
+-Denoiser::denoise(const float *inputBeauty,
+-                  const float *inputAlbedo,
+-                  const float *inputNormals,
+-                  float *output,
+-                  std::string* errorMsg)
+-{
+-    mImpl->denoise(inputBeauty, inputAlbedo, inputNormals, output, errorMsg);
+-}
+-
+-int 
+-Denoiser::imageWidth() const
+-{
+-    return mImpl->imageWidth();
+-}
+-
+-int 
+-Denoiser::imageHeight() const
+-{
+-    return mImpl->imageHeight();
+-}
+-
+-bool
+-Denoiser::useAlbedo() const
+-{
+-    return mImpl->useAlbedo();
+-}
+-
+-bool
+-Denoiser::useNormals() const
+-{
+-    return mImpl->useNormals();
+-}
+-
+-} // namespace denoiser
+-} // namespace moonray
+-
+-#else // not MOONRAY_USE_OPTIX
+-
+-#include "OIDNDenoiserImpl.h"
+-#include "Denoiser.h"
+-
+-#include <scene_rdl2/render/logging/logging.h>
+-
+-namespace moonray {
+-namespace denoiser {
+-
+-Denoiser::Denoiser(DenoiserMode mode,
+-                   int width,
+-                   int height,
+-                   bool useAlbedo,
+-                   bool useNormals,
+-                   std::string* errorMsg) :
+-    mMode(mode)
+-{
+-    switch (mode) {
+-    case OPTIX:
+-        *errorMsg = "Optix mode not supported in this build";
+-        scene_rdl2::logging::Logger::error("Denoiser: " + *errorMsg);
+-    break;
+-#ifdef PLATFORM_APPLE
+-    case METAL:
+-        mImpl.reset(new OIDNDenoiserImpl(OIDN_DEVICE_TYPE_METAL, width, height, useAlbedo,
+-                                             useNormals, errorMsg));
+-        if (!errorMsg->empty()) {
+-                // Something went wrong so free everything
+-                // Output the error to Logger::error so we are guaranteed to see it
+-                scene_rdl2::logging::Logger::error("Denoiser: " + *errorMsg);
+-                mImpl.reset();
+-        }
+-    break;
+-#endif
+-    case OPEN_IMAGE_DENOISE:
+-        mImpl.reset(new OIDNDenoiserImpl(OIDN_DEVICE_TYPE_DEFAULT, width, height, useAlbedo,
+-                                         useNormals, errorMsg));
+-        if (!errorMsg->empty()) {
+-            // Something went wrong so free everything
+-            // Output the error to Logger::error so we are guaranteed to see it
+-            scene_rdl2::logging::Logger::error("Denoiser: " + *errorMsg);
+-            mImpl.reset();
+-        }
+-    break;
+-    case OPEN_IMAGE_DENOISE_CPU:
+-        mImpl.reset(new OIDNDenoiserImpl(OIDN_DEVICE_TYPE_CPU, width, height, useAlbedo,
+-                                         useNormals, errorMsg));
+-        if (!errorMsg->empty()) {
+-            // Something went wrong so free everything
+-            // Output the error to Logger::error so we are guaranteed to see it
+-            scene_rdl2::logging::Logger::error("Denoiser: " + *errorMsg);
+-            mImpl.reset();
+-        }
+-    break;
+-    case OPEN_IMAGE_DENOISE_CUDA:
+-        *errorMsg = "Open Image Denoise CUDA mode not supported in this build";
+-        scene_rdl2::logging::Logger::error("Denoiser: " + *errorMsg);
+-    break;
+-    };
+-}
+-
+-Denoiser::~Denoiser()
+-{
+-}
+-
+-void
+-Denoiser::denoise(const float *inputBeauty,
+-                  const float *inputAlbedo,
+-                  const float *inputNormals,
+-                  float *output,
+-                  std::string* errorMsg)
+-{
+-    mImpl->denoise(inputBeauty, inputAlbedo, inputNormals, output, errorMsg);
+-}
+-
+-int
+-Denoiser::imageWidth() const
+-{
+-    return mImpl->imageWidth();
+-}
+-
+-int
+-Denoiser::imageHeight() const
+-{
+-    return mImpl->imageHeight();
+-}
+-
+-bool
+-Denoiser::useAlbedo() const
+-{
+-    return mImpl->useAlbedo();
+-}
+-
+-bool
+-Denoiser::useNormals() const
+-{
+-    return mImpl->useNormals();
+-}
+-
+-} // namespace denoiser
+-} // namespace moonray
+-
+-#endif // MOONRAY_USE_OPTIX
+diff --git a/include/mcrt_denoise/denoiser/Denoiser.h b/include/mcrt_denoise/denoiser/Denoiser.h
+deleted file mode 100644
+index f7b786a2eeed78496bd48c566df964cf17b8182e..0000000000000000000000000000000000000000
+--- a/include/mcrt_denoise/denoiser/Denoiser.h
++++ /dev/null
+@@ -1,60 +0,0 @@
+-// Copyright 2023-2024 DreamWorks Animation LLC
+-// SPDX-License-Identifier: Apache-2.0
+-
+-#pragma once
+-
+-#include <memory>
+-#include <string>
+-
+-namespace moonray {
+-namespace denoiser {
+-
+-// We hide the details of this class behind an impl because we don't want to expose
+-// all of the CUDA/Optix headers to the rest of Moonray.
+-
+-class DenoiserImpl;
+-
+-enum DenoiserMode
+-{
+-    OPTIX,
+-    METAL,
+-    OPEN_IMAGE_DENOISE,
+-    OPEN_IMAGE_DENOISE_CPU,
+-    OPEN_IMAGE_DENOISE_CUDA
+-};
+-
+-class Denoiser
+-{
+-public:
+-    Denoiser(DenoiserMode mode,
+-             int width,
+-             int height,
+-             bool useAlbedo,
+-             bool useNormals,
+-             std::string* errorMsg);
+-    ~Denoiser();
+-
+-    // Copy is disabled
+-    Denoiser(const Denoiser& other) = delete;
+-    Denoiser &operator=(const Denoiser& other) = delete;
+-
+-    void denoise(const float *inputBeauty,  // RGBA
+-                 const float *inputAlbedo,  // RGBA
+-                 const float *inputNormals, // RGBA
+-                 float *output,       // RGBA
+-                 std::string* errorMsg);
+-
+-    DenoiserMode mode() const { return mMode; }
+-    int imageWidth() const;
+-    int imageHeight() const;
+-    bool useAlbedo() const;
+-    bool useNormals() const;
+-
+-private:
+-    DenoiserMode mMode;
+-    std::unique_ptr<DenoiserImpl> mImpl;
+-};
+-
+-} // namespace denoiser
+-} // namespace moonray
+-
+diff --git a/include/mcrt_denoise/denoiser/DenoiserImpl.h b/include/mcrt_denoise/denoiser/DenoiserImpl.h
+deleted file mode 100644
+index 547aa9fe5304c4692ecb5bcc8fdce93e7d40a7bf..0000000000000000000000000000000000000000
+--- a/include/mcrt_denoise/denoiser/DenoiserImpl.h
++++ /dev/null
+@@ -1,46 +0,0 @@
+-// Copyright 2023-2024 DreamWorks Animation LLC
+-// SPDX-License-Identifier: Apache-2.0
+-
+-#pragma once
+-
+-#include <string>
+-
+-namespace moonray {
+-namespace denoiser {
+-
+-class DenoiserImpl
+-{
+-public:
+-    DenoiserImpl(int width,
+-                 int height,
+-                 bool useAlbedo,
+-                 bool useNormals) :
+-    mWidth(width),
+-    mHeight(height),
+-    mUseAlbedo(useAlbedo),
+-    mUseNormals(useNormals) 
+-    {}
+-
+-    virtual ~DenoiserImpl() {}
+-
+-    virtual void denoise(const float *inputBeauty,  // RGBA
+-                         const float *inputAlbedo,  // RGBA
+-                         const float *inputNormals, // RGBA
+-                         float *output,       // RGBA
+-                         std::string* errorMsg) = 0;
+-
+-    int imageWidth() const { return mWidth; }
+-    int imageHeight() const { return mHeight; }
+-    bool useAlbedo() const { return mUseAlbedo; }
+-    bool useNormals() const { return mUseNormals; }
+-
+-protected:
+-    int mWidth;
+-    int mHeight;
+-    bool mUseAlbedo;
+-    bool mUseNormals;
+-};
+-
+-} // namespace denoiser
+-} // namespace moonray
+-
+diff --git a/include/mcrt_denoise/denoiser/OIDNDenoiserImpl.cc b/include/mcrt_denoise/denoiser/OIDNDenoiserImpl.cc
+deleted file mode 100644
+index 144533d3337f1192331a0459be46076f7a3fa1d5..0000000000000000000000000000000000000000
+--- a/include/mcrt_denoise/denoiser/OIDNDenoiserImpl.cc
++++ /dev/null
+@@ -1,179 +0,0 @@
+-// Copyright 2023-2024 DreamWorks Animation LLC
+-// SPDX-License-Identifier: Apache-2.0
+-
+-#include "OIDNDenoiserImpl.h"
+-
+-#include <scene_rdl2/common/rec_time/RecTime.h>
+-#include <scene_rdl2/render/logging/logging.h>
+-
+-#include <iostream>
+-#include <string.h>
+-
+-namespace moonray {
+-namespace denoiser {
+-
+-OIDNDenoiserImpl::OIDNDenoiserImpl(OIDNDeviceType deviceType,
+-                                   int width,
+-                                   int height,
+-                                   bool useAlbedo,
+-                                   bool useNormals,
+-                                   std::string* errorMsg) :
+-    DenoiserImpl(width, height, useAlbedo, useNormals)
+-{
+-    mDeviceType = deviceType;
+-
+-    switch (deviceType) {
+-    case OIDN_DEVICE_TYPE_DEFAULT:
+-        scene_rdl2::logging::Logger::info("Creating Open Image Denoise denoiser (default/best device)");
+-        break;
+-     case OIDN_DEVICE_TYPE_CPU:
+-        scene_rdl2::logging::Logger::info("Creating Open Image Denoise denoiser (CPU device)");
+-        break;
+-    case OIDN_DEVICE_TYPE_CUDA:
+-        scene_rdl2::logging::Logger::info("Creating Open Image Denoise denoiser (CUDA device)");
+-        break;
+-#ifdef PLATFORM_APPLE
+-    case OIDN_DEVICE_TYPE_METAL:
+-        scene_rdl2::logging::Logger::info("Creating Open Image Denoise denoiser (METAL device)");
+-        break;
+-#endif
+-    default:
+-        scene_rdl2::logging::Logger::info("Creating Open Image Denoise denoiser (unknown device)");
+-    }
+-
+-    const char* oidnErrorMessage;
+-
+-    mFilter = nullptr;
+-    mDevice = oidnNewDevice(deviceType);
+-    if (!mDevice) {
+-        if (oidnGetDeviceError(mDevice, &oidnErrorMessage) != OIDN_ERROR_NONE) {
+-            *errorMsg = oidnErrorMessage;
+-        } else {
+-            *errorMsg = "Unable to create OIDN Device";
+-        }
+-        return;
+-    }
+-    oidnCommitDevice(mDevice);
+-
+-    mFilter = oidnNewFilter(mDevice, "RT");
+-    if (!mFilter) {
+-        *errorMsg = "Unable to create OIDN Filter";
+-        oidnReleaseDevice(mDevice);
+-        return;
+-    } 
+-    oidnSetFilter1b(mFilter, "hdr", true);
+-
+-    size_t bufferSize = mWidth * mHeight * 3 * sizeof(float);
+-
+-    mInputBeauty3 = oidnNewBuffer(mDevice, bufferSize);
+-    oidnSetFilterImage(mFilter, "color", mInputBeauty3, OIDN_FORMAT_FLOAT3, mWidth, mHeight, 0, 0, 0);
+-
+-    mOutput3 = oidnNewBuffer(mDevice, bufferSize);
+-    oidnSetFilterImage(mFilter, "output", mOutput3, OIDN_FORMAT_FLOAT3, mWidth, mHeight, 0, 0, 0);
+-    
+-    if (mUseAlbedo) {
+-        mInputAlbedo3 = oidnNewBuffer(mDevice, bufferSize);
+-        oidnSetFilterImage(mFilter, "albedo", mInputAlbedo3, OIDN_FORMAT_FLOAT3, mWidth, mHeight, 0, 0, 0);
+-    }
+-
+-    if (mUseNormals) {
+-        mInputNormals3 = oidnNewBuffer(mDevice, bufferSize);
+-        oidnSetFilterImage(mFilter, "normal", mInputNormals3, OIDN_FORMAT_FLOAT3, mWidth, mHeight, 0, 0, 0);
+-    }
+-    
+-    oidnCommitFilter(mFilter);
+-
+-    if (oidnGetDeviceError(mDevice, &oidnErrorMessage) != OIDN_ERROR_NONE) {
+-        *errorMsg = oidnErrorMessage;
+-        return;
+-    }
+-}
+-
+-OIDNDenoiserImpl::~OIDNDenoiserImpl()
+-{
+-    switch (mDeviceType) {
+-    case OIDN_DEVICE_TYPE_DEFAULT:
+-        scene_rdl2::logging::Logger::info("Freeing Open Image Denoise denoiser (default/best device)");
+-        break;
+-     case OIDN_DEVICE_TYPE_CPU:
+-        scene_rdl2::logging::Logger::info("Freeing Open Image Denoise denoiser (CPU device)");
+-        break;
+-    case OIDN_DEVICE_TYPE_CUDA:
+-        scene_rdl2::logging::Logger::info("Freeing Open Image Denoise denoiser (CUDA device)");
+-        break;
+-#ifdef PLATFORM_APPLE
+-    case OIDN_DEVICE_TYPE_METAL:
+-        scene_rdl2::logging::Logger::info("Creating Open Image Denoise denoiser (METAL device)");
+-        break;
+-#endif
+-    default:
+-        scene_rdl2::logging::Logger::info("Freeing Open Image Denoise denoiser (unknown device)");
+-    }
+-
+-    if (mInputBeauty3) oidnReleaseBuffer(mInputBeauty3);
+-    if (mUseAlbedo && mInputAlbedo3) oidnReleaseBuffer(mInputAlbedo3);
+-    if (mUseNormals && mInputNormals3) oidnReleaseBuffer(mInputNormals3);
+-    if (mOutput3) oidnReleaseBuffer(mOutput3);
+-
+-    if (mFilter) oidnReleaseFilter(mFilter);
+-    if (mDevice) oidnReleaseDevice(mDevice);
+-}
+-
+-void 
+-OIDNDenoiserImpl::denoise(const float *inputBeauty,
+-                          const float *inputAlbedo,
+-                          const float *inputNormals,
+-                          float *output,
+-                          std::string* errorMsg)
+-{
+-    float* mInputBeauty3Ptr = (float*)oidnGetBufferData(mInputBeauty3);
+-    for (int i = 0; i < mWidth * mHeight; i++) {
+-        mInputBeauty3Ptr[i * 3] = inputBeauty[i * 4];
+-        mInputBeauty3Ptr[i * 3 + 1] = inputBeauty[i * 4 + 1];
+-        mInputBeauty3Ptr[i * 3 + 2] = inputBeauty[i * 4 + 2];
+-    }
+-
+-
+-    if (mUseAlbedo) {
+-        float* mInputAlbedo3Ptr = (float*)oidnGetBufferData(mInputAlbedo3);
+-        for (int i = 0; i < mWidth * mHeight; i++) {
+-            mInputAlbedo3Ptr[i * 3] = inputAlbedo[i * 4];
+-            mInputAlbedo3Ptr[i * 3 + 1] = inputAlbedo[i * 4 + 1];
+-            mInputAlbedo3Ptr[i * 3 + 2] = inputAlbedo[i * 4 + 2];
+-        }
+-    }
+-
+-    if (mUseNormals) {
+-        float* mInputNormals3Ptr = (float*)oidnGetBufferData(mInputNormals3);
+-        for (int i = 0; i < mWidth * mHeight; i++) {
+-            mInputNormals3Ptr[i * 3] = inputNormals[i * 4];
+-            mInputNormals3Ptr[i * 3 + 1] = inputNormals[i * 4 + 1];
+-            mInputNormals3Ptr[i * 3 + 2] = inputNormals[i * 4 + 2];
+-        }
+-    }
+-
+-    // scene_rdl2::rec_time::RecTime denoiseTimer;
+-    // denoiseTimer.start();
+-
+-    oidnExecuteFilter(mFilter);
+-
+-    const char* oidnErrorMessage;
+-    if (oidnGetDeviceError(mDevice, &oidnErrorMessage) != OIDN_ERROR_NONE) {
+-        *errorMsg = oidnErrorMessage;
+-        return;
+-    }
+-
+-    // std::cerr << "OIDN denoise() elapsed time (s): " << denoiseTimer.end() << std::endl;
+-
+-    float* mOutput3Ptr = (float*)oidnGetBufferData(mOutput3);
+-    for (int i = 0; i < mWidth * mHeight; i++) {
+-        output[i * 4] = mOutput3Ptr[i * 3];
+-        output[i * 4 + 1] = mOutput3Ptr[i * 3 + 1];
+-        output[i * 4 + 2] = mOutput3Ptr[i * 3 + 2];
+-        output[i * 4 + 3] = inputBeauty[i * 4 + 3];
+-    }
+-}
+-
+-} // namespace denoiser
+-} // namespace moonray
+-
+diff --git a/include/mcrt_denoise/denoiser/OIDNDenoiserImpl.h b/include/mcrt_denoise/denoiser/OIDNDenoiserImpl.h
+deleted file mode 100644
+index 55c784111d759b02bb15867f10d98ef8a90bbd02..0000000000000000000000000000000000000000
+--- a/include/mcrt_denoise/denoiser/OIDNDenoiserImpl.h
++++ /dev/null
+@@ -1,44 +0,0 @@
+-// Copyright 2023-2024 DreamWorks Animation LLC
+-// SPDX-License-Identifier: Apache-2.0
+-
+-#pragma once
+-
+-#include "DenoiserImpl.h"
+-
+-#include <OpenImageDenoise/oidn.h>
+-#include <string>
+-#include <vector>
+-
+-namespace moonray {
+-namespace denoiser {
+-
+-class OIDNDenoiserImpl : public DenoiserImpl
+-{
+-public:
+-    OIDNDenoiserImpl(OIDNDeviceType deviceType,
+-                     int width,
+-                     int height,
+-                     bool useAlbedo,
+-                     bool useNormals,
+-                     std::string* errorMsg);
+-    ~OIDNDenoiserImpl();
+-
+-    void denoise(const float *inputBeauty,  // RGBA
+-                 const float *inputAlbedo,  // RGBA
+-                 const float *inputNormals, // RGBA
+-                 float *output,       // RGBA
+-                 std::string* errorMsg) override;
+-
+-private:
+-    OIDNDeviceType mDeviceType;
+-    OIDNDevice mDevice;
+-    OIDNFilter mFilter;
+-    OIDNBuffer mInputBeauty3;
+-    OIDNBuffer mInputAlbedo3;
+-    OIDNBuffer mInputNormals3;
+-    OIDNBuffer mOutput3; 
+-};
+-
+-} // namespace denoiser
+-} // namespace moonray
+-
+diff --git a/include/mcrt_denoise/denoiser/OptixDenoiserImpl.cc b/include/mcrt_denoise/denoiser/OptixDenoiserImpl.cc
+deleted file mode 100644
+index df8c82a849ab0c8bd32b6e18b0a5d23717b2fd13..0000000000000000000000000000000000000000
+--- a/include/mcrt_denoise/denoiser/OptixDenoiserImpl.cc
++++ /dev/null
+@@ -1,355 +0,0 @@
+-// Copyright 2023-2024 DreamWorks Animation LLC
+-// SPDX-License-Identifier: Apache-2.0
+-
+-#include "OptixDenoiserImpl.h"
+-
+-#include <scene_rdl2/common/rec_time/RecTime.h>
+-#include <scene_rdl2/render/logging/logging.h>
+-
+-#include <iostream>
+-#include <string.h>
+-
+-namespace moonray {
+-namespace denoiser {
+-
+-// Optix will call this callback for information / error messages.
+-static void denoiserMessageCallback(unsigned int /*level*/,
+-                                    const char * /*tag*/,
+-                                    const char *message,
+-                                    void *)
+-{
+-    scene_rdl2::logging::Logger::info("Denoiser: ", message);
+-}
+-
+-bool
+-getNVIDIADriverVersion(int* major, int* minor)
+-{
+-    *major = 0;
+-    *minor = 0;
+-    bool success = false;
+-    FILE *fp = fopen("/sys/module/nvidia/version", "r");
+-    if (fp != NULL) {
+-        if (fscanf(fp, "%d.%d", major, minor) == 2) {
+-            success = true;
+-        }
+-        fclose(fp);
+-    }
+-    return success;
+-}
+-
+-
+-OptixDenoiserImpl::OptixDenoiserImpl(int width,
+-                                     int height,
+-                                     bool useAlbedo,
+-                                     bool useNormals,
+-                                     std::string* errorMsg) :
+-    DenoiserImpl(width, height, useAlbedo, useNormals),
+-    mCudaStream {0},
+-    mContext {nullptr},
+-    mDenoiser {nullptr},
+-    mDenoiserState {nullptr},
+-    mScratch {nullptr},
+-    mDenoisedOutput {nullptr},
+-    mInputBeauty {nullptr},
+-    mInputAlbedo {nullptr},
+-    mInputNormals {nullptr}
+-{
+-    scene_rdl2::logging::Logger::info("Creating Optix denoiser");
+-
+-    if (!createOptixContext(denoiserMessageCallback,
+-                            &mCudaStream,
+-                            &mContext,
+-                            &mGPUDeviceName,
+-                            errorMsg)) {
+-        return;
+-    }
+-
+-    OptixDenoiserOptions optionsDenoiser = {};
+-    if (useAlbedo) optionsDenoiser.guideAlbedo = 1;
+-    if (useNormals) optionsDenoiser.guideNormal = 1;
+-
+-    if (optixDenoiserCreate(mContext,
+-                            OPTIX_DENOISER_MODEL_KIND_HDR,
+-                            &optionsDenoiser,
+-                            &mDenoiser) != OPTIX_SUCCESS) {
+-        *errorMsg = "Unable to create the Optix denoiser";
+-        return;
+-    }
+-
+-    mDenoiserSizes = {}; // zero initialize
+-    if (optixDenoiserComputeMemoryResources(mDenoiser,
+-                                            mWidth,
+-                                            mHeight,
+-                                            &mDenoiserSizes) != OPTIX_SUCCESS) {
+-        *errorMsg = "Unable to compute denoiser memory resources";
+-        return;
+-    }
+-
+-    if (cudaMalloc(&mDenoiserState, mDenoiserSizes.stateSizeInBytes) != cudaSuccess) {
+-         *errorMsg = "Unable to allocate denoiser state";
+-        return;
+-    }
+-
+-    if (cudaMalloc(&mScratch, mDenoiserSizes.withoutOverlapScratchSizeInBytes) != cudaSuccess) {
+-         *errorMsg = "Unable to allocate denoiser scratch buffer";
+-        return;       
+-    }
+-
+-    if (optixDenoiserSetup(mDenoiser,
+-                           mCudaStream, 
+-                           mWidth, mHeight, 
+-                           reinterpret_cast<CUdeviceptr>(mDenoiserState),
+-                           mDenoiserSizes.stateSizeInBytes,
+-                           reinterpret_cast<CUdeviceptr>(mScratch),
+-                           mDenoiserSizes.withoutOverlapScratchSizeInBytes) != OPTIX_SUCCESS) {
+-        *errorMsg = "Unable to setup denoiser";
+-        return;       
+-    }
+-
+-    mDenoiserParams = {};                 // zero initialize
+-    mDenoiserParams.denoiseAlpha = OPTIX_DENOISER_ALPHA_MODE_COPY; // don't denoise alpha
+-    mDenoiserParams.hdrIntensity = 0;     // optional average log intensity image of input image, 
+-                                          //  helps with very dark/bright images
+-    mDenoiserParams.blendFactor = 0.f;    // show the denoised image only
+-    mDenoiserParams.hdrAverageColor = 0;  // used with OPTIX_DENOISER_MODEL_KIND_AOV
+-
+-    if (cudaMalloc(&mDenoisedOutput, sizeof(float4) * mWidth * mHeight) != cudaSuccess) {
+-         *errorMsg = "Unable to allocate denoiser output buffer";
+-        return;
+-    }
+-
+-    if (cudaMalloc(&mInputBeauty, sizeof(float4) * mWidth * mHeight) != cudaSuccess) {
+-         *errorMsg = "Unable to allocate denoiser input beauty buffer";
+-        return;
+-    }
+-
+-    // The layer specifies the input/output buffers and their formats
+-    mLayer = {};
+-    mLayer.input.data                = reinterpret_cast<CUdeviceptr>(mInputBeauty);
+-    mLayer.input.width               = mWidth;
+-    mLayer.input.height              = mHeight;
+-    mLayer.input.rowStrideInBytes    = mWidth * sizeof(float4);
+-    mLayer.input.pixelStrideInBytes  = sizeof(float4);
+-    mLayer.input.format              = OPTIX_PIXEL_FORMAT_FLOAT4;
+-    mLayer.output.data               = reinterpret_cast<CUdeviceptr>(mDenoisedOutput);
+-    mLayer.output.width              = mWidth;
+-    mLayer.output.height             = mHeight;
+-    mLayer.output.rowStrideInBytes   = mWidth * sizeof(float4);
+-    mLayer.output.pixelStrideInBytes = sizeof(float4);
+-    mLayer.output.format             = OPTIX_PIXEL_FORMAT_FLOAT4;
+-
+-    // The guide layer specifies the albedo/normal buffers and their formats
+-    mGuideLayer = {};
+-
+-    if (useAlbedo) {
+-        if (cudaMalloc(&mInputAlbedo, sizeof(float4) * mWidth * mHeight) != cudaSuccess) {
+-            *errorMsg = "Unable to allocate denoiser input albedo buffer";
+-            return;
+-        }
+-        mGuideLayer.albedo.data               = reinterpret_cast<CUdeviceptr>(mInputAlbedo);
+-        mGuideLayer.albedo.width              = mWidth;
+-        mGuideLayer.albedo.height             = mHeight;
+-        mGuideLayer.albedo.rowStrideInBytes   = mWidth * sizeof(float4);
+-        mGuideLayer.albedo.pixelStrideInBytes = sizeof(float4);
+-        mGuideLayer.albedo.format             = OPTIX_PIXEL_FORMAT_FLOAT4;
+-    }
+-    if (useNormals) {
+-        if (cudaMalloc(&mInputNormals, sizeof(float4) * mWidth * mHeight) != cudaSuccess) {
+-            *errorMsg = "Unable to allocate denoiser input normals buffer";
+-            return;
+-        }
+-        mGuideLayer.normal.data               = reinterpret_cast<CUdeviceptr>(mInputNormals);
+-        mGuideLayer.normal.width              = mWidth;
+-        mGuideLayer.normal.height             = mHeight;
+-        mGuideLayer.normal.rowStrideInBytes   = mWidth * sizeof(float4);
+-        mGuideLayer.normal.pixelStrideInBytes = sizeof(float4);
+-        mGuideLayer.normal.format             = OPTIX_PIXEL_FORMAT_FLOAT4;
+-    }
+-}
+-
+-OptixDenoiserImpl::~OptixDenoiserImpl()
+-{
+-    scene_rdl2::logging::Logger::info("Freeing Optix denoiser");
+-
+-    if (mInputNormals != 0) {
+-        cudaFree(mInputNormals);
+-    }
+-
+-    if (mInputAlbedo != 0) {
+-        cudaFree(mInputAlbedo);
+-    }
+-
+-    if (mInputBeauty != 0) {
+-        cudaFree(mInputBeauty);
+-    }
+-
+-    if (mDenoisedOutput != 0) {
+-        cudaFree(mDenoisedOutput);
+-    }
+-
+-    if (mScratch != 0) {
+-        cudaFree(mScratch);
+-    }
+-
+-    if (mDenoiserState != 0) {
+-        cudaFree(mDenoiserState);
+-    }
+-
+-    if (mDenoiser != nullptr) {
+-        optixDenoiserDestroy(mDenoiser);
+-    }
+-
+-    if (mContext != nullptr) {
+-        optixDeviceContextDestroy(mContext);
+-    }
+-
+-    if (mCudaStream != 0) {
+-        cudaStreamDestroy(mCudaStream);
+-    }
+-}
+-
+-void 
+-OptixDenoiserImpl::denoise(const float *inputBeauty,
+-                           const float *inputAlbedo,
+-                           const float *inputNormals,
+-                           float *output,
+-                           std::string* errorMsg)
+-{
+-    // scene_rdl2::rec_time::RecTime denoiseTimer;
+-    // denoiseTimer.start();
+-
+-    // Copy the noisy input beauty to the GPU
+-    if (cudaMemcpy((void*)mInputBeauty,
+-                   inputBeauty,
+-                   mWidth * mHeight * sizeof(float4),
+-                   cudaMemcpyHostToDevice) != cudaSuccess) {
+-        *errorMsg = "Denoiser failure copying input beauty";
+-        return;
+-    }
+- 
+-    if (mInputAlbedo) {
+-        // Copy the input albedo to the GPU
+-        if (cudaMemcpy((void*)mInputAlbedo,
+-                       inputAlbedo,
+-                       mWidth * mHeight * sizeof(float4),
+-                       cudaMemcpyHostToDevice) != cudaSuccess) {
+-            *errorMsg = "Denoiser failure copying input albedo";
+-            return;
+-        }
+-    }
+-
+-    if (mInputNormals) {
+-        // Copy the noisy input normals to the GPU
+-        if (cudaMemcpy((void*)mInputNormals,
+-                       inputNormals,
+-                       mWidth * mHeight * sizeof(float4),
+-                       cudaMemcpyHostToDevice) != cudaSuccess) {
+-            *errorMsg = "Denoiser failure copying input normals";
+-            return;            
+-        }
+-    }
+-
+-    if (optixDenoiserInvoke(mDenoiser, mCudaStream, &mDenoiserParams,
+-                            reinterpret_cast<CUdeviceptr>(mDenoiserState),
+-                            mDenoiserSizes.stateSizeInBytes,
+-                            &mGuideLayer,
+-                            &mLayer,
+-                            1,  // numLayers 
+-                            0,  // inputOffsetX
+-                            0,  // inputOffsetY
+-                            reinterpret_cast<CUdeviceptr>(mScratch),
+-                            mDenoiserSizes.withoutOverlapScratchSizeInBytes) != OPTIX_SUCCESS) {
+-        *errorMsg = "Denoiser failure in optixDenoiserInvoke()";
+-        return;
+-    }
+-
+-    // Copy the denoised output from the GPU to *output
+-    if (cudaMemcpy(output,
+-                   (void*)mDenoisedOutput,
+-                   mWidth * mHeight * sizeof(float4),
+-                   cudaMemcpyDeviceToHost) != cudaSuccess) { 
+-        *errorMsg = "Denoiser failure copying output";
+-        return;         
+-    }
+-
+-    // std::cerr << "Optix denoise() elapsed time (s): " << denoiseTimer.end() << std::endl;
+-}
+-
+-bool
+-OptixDenoiserImpl::createOptixContext(OptixLogCallback logCallback,
+-                                      CUstream *cudaStream,
+-                                      OptixDeviceContext *ctx,
+-                                      std::string *deviceName,
+-                                      std::string *errorMsg)
+-{
+-    *errorMsg = "";
+-
+-    int major, minor;
+-    if (!getNVIDIADriverVersion(&major, &minor)) {
+-        *errorMsg = "Unable to query NVIDIA driver version";
+-        return false;
+-    }
+-    if (major < 525) {
+-        *errorMsg = "NVIDIA driver too old, must be >= 525";
+-        return false;
+-    }
+-
+-    cudaFree(0);    // init CUDA
+-
+-    int numDevices = 0;
+-    cudaGetDeviceCount(&numDevices);
+-    if (numDevices == 0) {
+-        *errorMsg = "No CUDA capable devices found";
+-        return false;
+-    }
+-
+-    const int deviceID = 0;
+-    if (cudaSetDevice(deviceID) != cudaSuccess) {
+-        *errorMsg = "Unable to set the CUDA device";
+-        return false;
+-    }
+-
+-    cudaDeviceProp cudaDeviceProps;
+-    if (cudaGetDeviceProperties(&cudaDeviceProps, deviceID) != cudaSuccess) {
+-        *errorMsg = "Unable to get the CUDA device properties";
+-        return false;
+-    }
+-    *deviceName = cudaDeviceProps.name;
+-
+-    if (cudaDeviceProps.major < 6) {
+-        *errorMsg = "GPU too old, must be compute capability 6 or greater";
+-        return false;
+-    }
+-
+-    if (cudaStreamCreate(cudaStream) != cudaSuccess) {
+-        *errorMsg = "Unable to create the CUDA stream";
+-        return false;
+-    }
+-
+-    if (optixInit() != OPTIX_SUCCESS) {
+-        *errorMsg = "Unable to initialize the Optix API";
+-        return false;
+-    }
+-
+-    CUcontext cudaContext = 0;  // zero means take the current context
+-    OptixDeviceContextOptions options = {};
+-    if (optixDeviceContextCreate(cudaContext, &options, ctx) != OPTIX_SUCCESS) {
+-        cudaStreamDestroy(*cudaStream);
+-        *errorMsg = "Unable to create the Optix device context";
+-        return false;
+-    }
+-
+-    // Log all messages, they can be filtered by level in the log callback function
+-    if (optixDeviceContextSetLogCallback(*ctx, logCallback, nullptr, 4) != OPTIX_SUCCESS) {
+-        optixDeviceContextDestroy(*ctx);
+-        cudaStreamDestroy(*cudaStream);
+-        *errorMsg = "Unable to set the Optix logging callback";
+-        return false;
+-    }
+-
+-    return true;
+-}
+-
+-} // namespace denoiser
+-} // namespace moonray
+-
+diff --git a/include/mcrt_denoise/denoiser/OptixDenoiserImpl.h b/include/mcrt_denoise/denoiser/OptixDenoiserImpl.h
+deleted file mode 100644
+index 042ae5390b3c18f6bc8bdbd21dbc8c8492374189..0000000000000000000000000000000000000000
+--- a/include/mcrt_denoise/denoiser/OptixDenoiserImpl.h
++++ /dev/null
+@@ -1,59 +0,0 @@
+-// Copyright 2023-2024 DreamWorks Animation LLC
+-// SPDX-License-Identifier: Apache-2.0
+-
+-#pragma once
+-
+-#include "DenoiserImpl.h"
+-
+-#include <cuda.h>
+-#include <cuda_runtime.h>
+-#include <optix.h>
+-#include <optix_stubs.h>
+-
+-#include <string>
+-
+-namespace moonray {
+-namespace denoiser {
+-
+-class OptixDenoiserImpl : public DenoiserImpl
+-{
+-public:
+-    OptixDenoiserImpl(int width,
+-                      int height,
+-                      bool useAlbedo,
+-                      bool useNormals,
+-                      std::string* errorMsg);
+-    ~OptixDenoiserImpl();
+-
+-    void denoise(const float *inputBeauty,  // RGBA
+-                 const float *inputAlbedo,  // RGBA
+-                 const float *inputNormals, // RGBA
+-                 float *output,       // RGBA
+-                 std::string* errorMsg) override;
+-
+-private:
+-    bool createOptixContext(OptixLogCallback logCallback,
+-                            CUstream* cudaStream,
+-                            OptixDeviceContext* ctx,
+-                            std::string* deviceName,
+-                            std::string* errorMsg);
+-
+-    CUstream mCudaStream;
+-    std::string mGPUDeviceName;
+-    OptixDeviceContext mContext;
+-    OptixDenoiser mDenoiser;
+-    OptixDenoiserSizes mDenoiserSizes;
+-    unsigned char* mDenoiserState;
+-    unsigned char* mScratch;
+-    OptixDenoiserParams mDenoiserParams;
+-    float* mDenoisedOutput;
+-    float* mInputBeauty;
+-    OptixDenoiserLayer mLayer;
+-    OptixDenoiserGuideLayer mGuideLayer;
+-    float* mInputAlbedo;
+-    float* mInputNormals;
+-};
+-
+-} // namespace denoiser
+-} // namespace moonray
+-
+diff --git a/lib/denoiser/CMakeLists.txt b/lib/denoiser/CMakeLists.txt
+index d350ed43f9fda2022b687af4b0e2f2ba642986f2..c95e9902dbfd4140d897016136f833d2aa2687e6 100644
+--- a/lib/denoiser/CMakeLists.txt
++++ b/lib/denoiser/CMakeLists.txt
+@@ -43,7 +43,7 @@ target_link_libraries(${component}
+ if(MOONRAY_USE_OPTIX)
+     target_link_libraries(${component}
+         PUBLIC
+-            CUDA::cudart
++            $<IF:$<PLATFORM_ID:Windows>,CUDA::cudart_static,CUDA::cudart>  # no cudart DLL to ship on Windows
+             OptiX::OptiX
+     )
+ endif()
+diff --git a/lib/denoiser/OptixDenoiserImpl.cc b/lib/denoiser/OptixDenoiserImpl.cc
+index df8c82a849ab0c8bd32b6e18b0a5d23717b2fd13..b9a62af68063199cd0076ae9b1ab7fd888168eeb 100644
+--- a/lib/denoiser/OptixDenoiserImpl.cc
++++ b/lib/denoiser/OptixDenoiserImpl.cc
+@@ -67,6 +67,9 @@ OptixDenoiserImpl::OptixDenoiserImpl(int width,
+     OptixDenoiserOptions optionsDenoiser = {};
+     if (useAlbedo) optionsDenoiser.guideAlbedo = 1;
+     if (useNormals) optionsDenoiser.guideNormal = 1;
++#if OPTIX_VERSION >= 80000
++    optionsDenoiser.denoiseAlpha = OPTIX_DENOISER_ALPHA_MODE_COPY; // don't denoise alpha (moved here in OptiX 8)
++#endif
+ 
+     if (optixDenoiserCreate(mContext,
+                             OPTIX_DENOISER_MODEL_KIND_HDR,
+@@ -107,7 +110,9 @@ OptixDenoiserImpl::OptixDenoiserImpl(int width,
+     }
+ 
+     mDenoiserParams = {};                 // zero initialize
++#if OPTIX_VERSION < 80000
+     mDenoiserParams.denoiseAlpha = OPTIX_DENOISER_ALPHA_MODE_COPY; // don't denoise alpha
++#endif
+     mDenoiserParams.hdrIntensity = 0;     // optional average log intensity image of input image, 
+                                           //  helps with very dark/bright images
+     mDenoiserParams.blendFactor = 0.f;    // show the denoised image only
+@@ -284,6 +289,18 @@ OptixDenoiserImpl::createOptixContext(OptixLogCallback logCallback,
+ {
+     *errorMsg = "";
+ 
++#ifdef _WIN32
++    // No /sys/module on Windows. Driver API version 12000 (CUDA 12.0) means driver >= 525.
++    int cudaDriverVersion = 0;
++    if (cudaDriverGetVersion(&cudaDriverVersion) != cudaSuccess || cudaDriverVersion == 0) {
++        *errorMsg = "No NVIDIA driver found";
++        return false;
++    }
++    if (cudaDriverVersion < 12000) {
++        *errorMsg = "NVIDIA driver too old, must be >= 525";
++        return false;
++    }
++#else
+     int major, minor;
+     if (!getNVIDIADriverVersion(&major, &minor)) {
+         *errorMsg = "Unable to query NVIDIA driver version";
+@@ -293,6 +310,7 @@ OptixDenoiserImpl::createOptixContext(OptixLogCallback logCallback,
+         *errorMsg = "NVIDIA driver too old, must be >= 525";
+         return false;
+     }
++#endif
+ 
+     cudaFree(0);    // init CUDA
+ 

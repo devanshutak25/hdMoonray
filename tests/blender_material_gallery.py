@@ -1,6 +1,6 @@
 # Gallery of every MoonRay material node (plus BaseVolume): one labelled sample each, in rows of Surface, Layering
 # and Hair materials, rendered with MoonRay and saved for opening in Blender:
-#   blender.exe -b --factory-startup --python D:\hdMoonray\tests\blender_material_gallery.py -- <addon_parent> <out_dir>
+#   blender.exe -b --factory-startup --python tests\blender_material_gallery.py -- <addon_parent> <out_dir>
 # Writes <out_dir>/material_gallery.png and material_gallery.blend. Fails if a material node has no sample.
 import math
 import sys

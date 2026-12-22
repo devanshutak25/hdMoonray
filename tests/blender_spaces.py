@@ -1,7 +1,7 @@
 # Coordinate-space parity, MoonRay vs Cycles: normals, positions, view vectors and normal maps seen from a camera far
 # from the origin and turned (with roll), on a rotated object off the origin. MoonRay's render space is the camera's
 # frame, Cycles' shader space is world space, so any translator path that mixes the two shows here.
-#   blender.exe -b --factory-startup --python D:\hdMoonray\tests\blender_spaces.py -- <addon_parent> <out_dir> [case...]
+#   blender.exe -b --factory-startup --python tests\blender_spaces.py -- <addon_parent> <out_dir> [case...]
 # Every case renders one sphere that fills the frame (no silhouette), as EXR, and compares per pixel:
 #   E:* emission cases: the value (vector * 0.5 + 0.5, or a float) as emission.
 #   L:* lit cases: a white Diffuse BSDF under a sun with its Normal from a normal map / bump; MoonRay is scaled by the

@@ -1,6 +1,6 @@
 # Translator check, per Blender Math / Vector Math operation and texture node: an emission plane rendered by MoonRay
 # (scalar and vectorized) and Cycles, compared by min/max/trimmed mean of |value|.
-#   blender.exe -b --factory-startup --python D:\hdMoonray\tests\blender_node_sweep.py -- <addon_parent> <out_prefix> [op...]
+#   blender.exe -b --factory-startup --python tests\blender_node_sweep.py -- <addon_parent> <out_prefix> [op...]
 # Writes <out_prefix>_sweep.txt. Fails if scalar and vectorized MoonRay disagree, or a trimmed mean is off Cycles' by more
 # than 2% + 0.02 (12% for ops with singularities; Gabor is approximated and only reported). Voronoi features use MoonRay's
 # own random points, so only their statistics can match (Scale 40: about 1600 cells in view).

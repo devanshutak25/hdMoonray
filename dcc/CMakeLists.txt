@@ -1,5 +1,5 @@
 # Builds hdMoonray (the MoonRay Hydra delegate) against one DCC's USD.
-#   cmake -S D:/hdMoonray/dcc -B D:/hdMoonray/build/hd-<dcc> -G Ninja -DDCC=<houdini|blender|maya> ...
+#   cd dcc; cmake --preset <houdini|blender>; cmake --build --preset <houdini|blender>
 # MoonRay core comes from the installed win-core build (CMAKE_PREFIX_PATH); USD, Python and TBB headers come
 # from the DCC, so the delegate is ABI-compatible with the host application.
 cmake_minimum_required(VERSION 3.23.1)
@@ -33,9 +33,13 @@ set(HDMOONRAY_FIND_VULKAN OFF CACHE BOOL "" FORCE)
 
 add_subdirectory("${OMR_SRC}/moonray/hydra/hdMoonray" hdMoonray)
 
-if(DCC STREQUAL "blender")
+get_filename_component(MOONRAY_CORE "${Moonray_DIR}/../../.." ABSOLUTE)
+if(DCC STREQUAL "houdini")
+    # Houdini package file with this build's absolute runtime paths.
+    configure_file(houdini_package/moonray.json.in "${CMAKE_BINARY_DIR}/moonray.json" @ONLY)
+    install(FILES "${CMAKE_BINARY_DIR}/moonray.json" DESTINATION packages)
+elseif(DCC STREQUAL "blender")
     # Blender extension folder, plus this build's absolute runtime paths for it to load MoonRay from.
-    get_filename_component(MOONRAY_CORE "${Moonray_DIR}/../../.." ABSOLUTE)
     configure_file(blender/paths.json.in "${CMAKE_BINARY_DIR}/paths.json" @ONLY)
     install(DIRECTORY blender/moonray_hydra DESTINATION addon)
     install(FILES "${CMAKE_BINARY_DIR}/paths.json" DESTINATION addon/moonray_hydra)

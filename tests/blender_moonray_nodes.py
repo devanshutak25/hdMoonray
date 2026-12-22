@@ -1,6 +1,6 @@
 # MoonRay shader nodes: creates and exports every one, then renders a material built from them (noise into a
 # DwaBaseMaterial, mixed with a DwaMetalMaterial):
-#   blender.exe -b --factory-startup --python D:\hdMoonray\tests\blender_moonray_nodes.py -- <addon_parent> <out.png>
+#   blender.exe -b --factory-startup --python tests\blender_moonray_nodes.py -- <addon_parent> <out.png>
 import sys, json, bpy
 addon_parent, out = sys.argv[sys.argv.index('--') + 1:]
 sys.path.insert(0, addon_parent)
