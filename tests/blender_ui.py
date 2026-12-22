@@ -18,7 +18,8 @@ from moonray_hydra import settings  # noqa: E402
 shown = {n for p in settings.PANELS if not callable(p[3]) for n in p[3]} | {  # and the draw functions' own
     'sampling_mode', 'pixel_samples', 'target_adaptive_error', 'min_adaptive_samples', 'max_adaptive_samples',
     'pixel_filter', 'pixel_filter_width', 'slerp_xforms', 'texture_cache_size', 'texture_file_handles', 'texture_blur',
-    'cryptomatte_multi_presence'}
+    'cryptomatte_multi_presence', 'deep_format', 'deep_curvature_tolerance', 'deep_z_tolerance',
+    'deep_vol_compression_res'}
 print('MISSING FROM THE PANELS', sorted(settings.SCENE_VARIABLES.keys() - shown))
 
 ours = [c for c in (*moonray_hydra._classes, *settings.CLASSES) if issubclass(c, bpy.types.Panel)]

@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Mon, 7 Apr 2025 00:17:21 +1000
-Subject: [PATCH 1/4] Explicit casts needed for recent ISPC versions.
+Subject: [PATCH 1/5] Explicit casts needed for recent ISPC versions.
 
 (cherry picked from commit ac496e24295a3f4c52a7967d09a90ec3952d0b70)
 ---
@@ -29,7 +29,7 @@ index b8be118aa09c9c7537c260ceb2893f006083dd02..42d6b7d08100389766ba09f920993066
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sat, 5 Apr 2025 13:32:29 +1100
-Subject: [PATCH 2/4] CMake: Make sure to not use ISPC code in CMake with a
+Subject: [PATCH 2/5] CMake: Make sure to not use ISPC code in CMake with a
  build system that doesn't support it
 
 (cherry picked from commit 6846ac49ad7d924fa99664ff7d47d7141afec803)
@@ -54,7 +54,7 @@ index 8779b667b3b5a11b1c43d20517b941a81d8f633e..1eb11b7c6b60f9d5cabaef1c2b2bb677
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 03:29:41 +0530
-Subject: [PATCH 3/4] Windows: junction include link and absolute ISPC header
+Subject: [PATCH 3/5] Windows: junction include link and absolute ISPC header
  dir
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -135,7 +135,7 @@ index 474a62cad3d9ebee62e3fb0edd34ec034acf18cb..522d3343d5e1d5885ad43458b68020fb
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 21 Dec 2026 01:31:21 +0530
-Subject: [PATCH 4/4] NoiseMap_v2: rebuild noise tables when color or a
+Subject: [PATCH 4/5] NoiseMap_v2: rebuild noise tables when color or a
  distortion map changes
 
 Turning on color alone left the green and blue tables unset, and a map on
@@ -185,3 +185,42 @@ index e4c5668ffd3547184f46b3d21a7f383aad175238..4eb2da402288678d6901565dd5cf892e
              }
          }
  
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Wed, 23 Dec 2026 01:16:53 +0530
+Subject: [PATCH 5/5] DofDisplayFilter: a camera without depth of field no
+ longer stops the render
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../DofDisplayFilter/DofDisplayFilter.cc         | 16 +++++++++++-----
+ 1 file changed, 11 insertions(+), 5 deletions(-)
+
+diff --git a/dso/displayfilter/DofDisplayFilter/DofDisplayFilter.cc b/dso/displayfilter/DofDisplayFilter/DofDisplayFilter.cc
+index 49f1d7595e3db55c6f3ecd7f3d57f1bbe3227410..bdbf840b9af49bd6a909205c6b89b6454c94fdb4 100644
+--- a/dso/displayfilter/DofDisplayFilter/DofDisplayFilter.cc
++++ b/dso/displayfilter/DofDisplayFilter/DofDisplayFilter.cc
+@@ -70,11 +70,17 @@ DofDisplayFilter::update()
+     if (get(attrUseCameraAttributes)) {
+         const Camera* camera = ctx->getPrimaryCamera();
+         MNRY_ASSERT_REQUIRE(camera);
+-        // This assumes the existence of these attributes
+-        // An exception will be thrown if they don't exist
+-        mIspc.mAperture = camera->get<Float>(std::string("dof_aperture")) / rsToMm;
+-        mIspc.mFocalLength = camera->get<Float>(std::string("focal")) / rsToMm;
+-        mIspc.mFocusDistance = camera->get<Float>(std::string("dof_focus_distance"));
++        try {
++            mIspc.mAperture = camera->get<Float>(std::string("dof_aperture")) / rsToMm;
++            mIspc.mFocalLength = camera->get<Float>(std::string("focal")) / rsToMm;
++            mIspc.mFocusDistance = camera->get<Float>(std::string("dof_focus_distance"));
++        } catch (const std::exception& e) {
++            // Hosts change the camera while a filter stays: an exception from here would stop the whole render.
++            error("The camera has no depth of field, so the filter doesn't blur: ", e.what());
++            mIspc.mAperture = 0.0f;
++            mIspc.mFocalLength = 50.0f / rsToMm;
++            mIspc.mFocusDistance = 1.0f;
++        }
+     } else {
+         mIspc.mAperture = get(attrAperture) / rsToMm;
+         mIspc.mFocalLength = get(attrFocalLength) / rsToMm;

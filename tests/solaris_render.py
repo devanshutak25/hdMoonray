@@ -11,6 +11,18 @@ vop = [t for t in hou.vopNodeTypeCategory().nodeTypes() if "MOONRAY" in t.upper(
 print("moonray VOP types:", len(vop), sorted(vop)[:3])
 
 stage = hou.node("/stage")
+library = stage.createNode("materiallibrary")
+closed = [n for n in vop if "DW_MOONRAY" in n and not library.createNode(n).outputNames()]
+assert vop and not closed, f"shaders without outputs: {closed}"  # see fix_hda() in scripts/stage_houdini.py
+material = library.createNode("Vop::DW_MOONRAY::DwaBaseMaterial::1")
+assert material.isMaterialFlagSet()
+library.destroy()
+point = stage.createNode("light::2.0")
+assert point.parm("xn__moonrayclass_nva").eval() == "SphereLight"  # its default type is Point
+emitter = stage.createNode("geometrylight")
+emitter.setInput(0, stage.createNode("cube", "emitter"))
+emitter.parm("primpattern").set("/emitter")
+emitter.cook()  # raises if the default of moonray:class fails
 sphere = stage.createNode("sphere")
 grid = stage.createNode("cube")
 grid.parmTuple("s").set((10, 0.01, 10))

@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<!DOCTYPE renderer SYSTEM "renderer.dtd">
+<!-- Flags of "Render -r moonray". moonray.mod puts this folder on MAYA_RENDER_DESC_PATH. -->
+<renderer desc="MoonRay renderer">
+	<!-- With the variable set, a failed render gives Render a non-zero exit code. -->
+	<melheader s='string $rl=""; string $rp=""; float $resize=-1.; putenv "MAYA_BATCH_RENDERING_STOPS_ON_ERROR" "1"; loadPlugin -quiet moonrayForMaya; python("import moonray_maya; moonray_maya.ensure_settings()");'/>
+	<meltrailer s='setMayaSoftwareLayers($rl, $rp); setImageSizePercent($resize); mayaBatchRenderProcedure(0, "", "", "moonray", "");'/>
+	<sep/>
+	<sep desc="General purpose flags:"/>
+	<mel n="rd" p="1" s='workspace -fr "images" "%1";' t="path" h="Directory in which to store image files"/>
+	<attrString n="im" s="defaultRenderGlobals.imageFilePrefix" t="filename" h="Image file output name (always written as EXR)"/>
+	<mel n="fnc" s='setMayaSoftwareFrameExt("%1", 1)' p="1" t="int" h="File Name Convention: any of name, name.ext, ... See the\n\tRender Settings window to find available options"/>
+	<mel n="s" p="1" t="float" s="removeRenderLayerAdjustmentAndUnlock defaultRenderGlobals.animation; setAttr defaultRenderGlobals.animation 1; removeRenderLayerAdjustmentAndUnlock defaultRenderGlobals.startFrame; setAttr defaultRenderGlobals.startFrame %1" h="Starting frame for an animation sequence"/>
+	<mel n="e" p="1" t="float" s="removeRenderLayerAdjustmentAndUnlock defaultRenderGlobals.animation; setAttr defaultRenderGlobals.animation 1; removeRenderLayerAdjustmentAndUnlock defaultRenderGlobals.endFrame; setAttr defaultRenderGlobals.endFrame %1" h="End frame for an animation sequence"/>
+	<attr n="b" s="defaultRenderGlobals.byFrameStep" t="float" h="By frame (or step) for an animation sequence"/>
+	<attr n="skipExistingFrames" s="defaultRenderGlobals.skipExistingFrames" t="boolean" h="Skip frames that are already rendered"/>
+	<attr n="pad" s="defaultRenderGlobals.extensionPadding" t="int" h="Number of digits in the output image frame file name\n\textension"/>
+	<mel n="cam" s='makeCameraRenderable("%1")' p="1" t="name" h="Specify which camera to be rendered"/>
+	<attr n="x" s="defaultResolution.width" t="int" h="Set X resolution of the final image"/>
+	<attr n="y" s="defaultResolution.height" t="int" h="Set Y resolution of the final image"/>
+	<mel n="percentRes" s="$resize=%1" p="1" t="float" h="Renders the image using percent of the resolution"/>
+	<mel n="rl" s='$rl="%1"' p="1" t="boolean|name(s)" h="Render each render layer separately"/>
+	<sep/>
+	<sep desc="MoonRay flags:"/>
+	<attr n="samples" s="defaultRenderGlobals.moonray_pixel_samples" t="int" h="Square root of the samples per pixel"/>
+	<attr n="depth" s="defaultRenderGlobals.moonray_max_depth" t="int" h="Maximum ray depth"/>
+	<attr n="motionBlur" s="defaultRenderGlobals.moonray_motion_blur" t="boolean" h="Blur by the camera's Shutter Angle"/>
+	<attr n="depthAov" s="defaultRenderGlobals.moonray_aov_depth" t="boolean" h="Add the depth to the image (channel Z)"/>
+	<attr n="normalAov" s="defaultRenderGlobals.moonray_aov_normal" t="boolean" h="Add the normals to the image (channels N.X, N.Y, N.Z)"/>
+	<attr n="execMode" s="defaultRenderGlobals.moonray_exec_mode" t="int" h="0: auto, 1: vectorized, 2: scalar, 3: xpu (GPU)"/>
+	<attr n="threads" s="defaultRenderGlobals.moonray_threads" t="int" h="Render threads, 0 for all"/>
+</renderer>

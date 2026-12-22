@@ -25,16 +25,19 @@ _HYDRA_NAMES = {'rdlOutput', 'executionMode'}  # 'render' settings without the "
 # Always sent: Camera.cc goes back to an attribute's default only when it is given it.
 _CAMERA = {'class': None, 'bokeh': False, 'bokeh_sides': 0, 'bokeh_angle': 0.0,
            'min_latitude': -90.0, 'max_latitude': 90.0, 'min_longitude': -180.0, 'max_longitude': 180.0,
-           'mapping': 'equidistant', 'format': 'circular', 'fov': 180.0, 'zoom': 1.0, 'xform1': None}
+           'mapping': 'equidistant', 'format': 'circular', 'fov': 180.0, 'zoom': 1.0, 'xform1': None,
+           'bokeh_image': '', 'pixel_sample_map': '', 'stereo_view': 'center view',
+           'stereo_interocular_distance': 0.065, 'stereo_convergence_distance': 1.95}
 
 # What puts a setting back when it is no longer asked for. "" for all others: hdMoonray's readers take it as not set
 # (the Cryptomatte ids' and depth's readers skip anything but a number), but a camera's float attribute logs an error.
 _RESETS = {'moonray:camera:dof_aperture': 8.0, 'moonray:camera:mb_shutter_open': -0.25,
            'moonray:camera:mb_shutter_close': 0.25}
 
-# Never put back, "" would be misread: as an AOV's name, as the name of an id channel, as a mesh that is missing (while
+# Never put back, "" would be misread: as an AOV's name, as the name of an id channel, as a mesh that is missing or a number (while
 # the camera is still a BakeCamera). Left behind they do nothing: only what is sent with them uses them.
-_KEPT = ('moonray:aov:', 'aovToken:', 'moonray:sceneVariable:deep_id_attribute_names', 'moonray:camera:bakeGeometry')
+_KEPT = ('moonray:aov:', 'aovToken:', 'moonray:sceneVariable:deep_id_attribute_names', 'moonray:camera:bakeGeometry',
+         'moonray:camera:bias', 'moonray:camera:use_relative_bias')
 
 
 def address(block, submesh=None, instanced=False):
@@ -106,8 +109,12 @@ class Host:
         result.update({f'moonray:camera:{name}': _plain(v) for name, v in {**_CAMERA, **wanted['camera']}.items()})
         for kind in ('material', 'light'):
             for block, override in wanted[kind].items():
-                text = _json(override, address(block))
-                result.update({f'moonray:{kind}:{path}': text for path in addresses(block)})
+                path = address(block)
+                result[f'moonray:{kind}:{path}'] = _json(override, path)
+                if block in instances:
+                    # The source's transform at shutter close would drag every instance of a light to the source.
+                    override = {k: v for k, v in (override or {}).items() if k != 'xform1'} or None
+                    result[f'moonray:{kind}:{address(block, instanced=True)}'] = _json(override, path)
         for ob, overrides in wanted['object'].items():
             for submesh, override in overrides.items():
                 path = address(ob, submesh)

@@ -2,6 +2,7 @@
   dcc/blender/moonray_hydra/scene_variables.json: the SceneVariables shown in the Render tab.
   dcc/blender/moonray_hydra/shader_nodes.json: every material, map, normal map, displacement and volume shader,
   and EnvLight (as a world node), turned into shader nodes by the extension.
+  dcc/blender/moonray_hydra/display_filters.json: every display filter, for the View Layer tab.
 
 Types, defaults, enums, labels and tooltips follow MoonRay. Rerun after MoonRay's shaders or SceneVariables change,
 from a shell with the runtime env:
@@ -17,6 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "dcc/blender/moonray_hydra/scene_variables.json"
 NODES_OUT = ROOT / "dcc/blender/moonray_hydra/shader_nodes.json"
+FILTERS_OUT = ROOT / "dcc/blender/moonray_hydra/display_filters.json"
 
 # Panels in Render tab order: (title, attributes listed first, MoonRay group to take the rest from).
 # Sampling adds the adaptive/light-sampling attributes MoonRay leaves ungrouped; Light Paths splits the path
@@ -33,6 +35,7 @@ GROUPS = [
     ("Global Toggles", []),
     ("Caching", []),
     ("Motion and Scale", []),
+    ("Deep Images", []),
 ]
 # Set by the extension from Blender's own settings (film transparency, unit scale), or ignored by hdMoonray.
 SKIP = {"lights_visible_in_camera", "enable_motion_blur", "motion_steps", "scene_scale"}
@@ -41,10 +44,11 @@ TYPES = {"Int", "Float", "Bool"}
 
 # Shader node kinds by MoonRay class type, and the interfaces of SceneObject attributes that become node sockets.
 KINDS = {"DwaBaseLayerable": "material", "DwaBaseHairLayerable": "material", "Material": "material",
-         "Map": "map", "NormalMap": "normal", "Displacement": "displacement", "Volume": "volume"}
+         "Map": "map", "NormalMap": "normal", "Displacement": "displacement", "Volume": "volume",
+         "DisplayFilter": "filter"}
 SOCKET_INTERFACES = {"DwaBaseLayerable": "material", "DwaBaseHairLayerable": "material", "DwaBase": "material",
                      "Material": "material", "Volume": "volume", "Map": "map", "NormalMap": "normal",
-                     "Displacement": "displacement"}
+                     "Displacement": "displacement", "RenderOutput": "aov"}
 # Vec3d goes to hdMoonray as a GfVec3f, which ValueConverter accepts for Vec3d attributes.
 VALUE_TYPES = {"Bool", "Int", "Float", "Rgb", "Rgba", "Vec2f", "Vec3f", "Vec3d", "Vec4f", "String", "FloatVector",
                "IntVector", "RgbVector", "Vec2fVector", "Vec3fVector", "StringVector"}
@@ -131,9 +135,11 @@ def main():
         path = Path(tmp) / "dsos.json"
         subprocess.run(["rdl2_json_exporter.exe", "--dso_path", os.environ["RDL2_DSO_PATH"], "--out", str(path)],
                        check=True)
-        nodes = shader_nodes(json.loads(path.read_text())["scene_classes"])
-    NODES_OUT.write_text(json.dumps(nodes, indent=None, separators=(",", ":")) + "\n")
-    print(f"{NODES_OUT}: {len(nodes)} shader nodes")
+        classes = shader_nodes(json.loads(path.read_text())["scene_classes"])
+    for out, filters in ((NODES_OUT, False), (FILTERS_OUT, True)):
+        found = [c for c in classes if (c["kind"] == "filter") == filters]
+        out.write_text(json.dumps(found, indent=None, separators=(",", ":")) + "\n")
+        print(f"{out}: {len(found)} classes")
     attrs, groups = sv["attributes"], sv["grouping"]["groups"]
 
     owner = {n: title for title, extra in GROUPS for n in extra}  # explicit lists win over MoonRay's grouping

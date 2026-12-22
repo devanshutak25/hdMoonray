@@ -1,5 +1,5 @@
 # Builds hdMoonray (the MoonRay Hydra delegate) against one DCC's USD.
-#   cd dcc; cmake --preset <houdini|blender>; cmake --build --preset <houdini|blender>
+#   cd dcc; cmake --preset <houdini|blender|maya>; cmake --build --preset <houdini|blender|maya>
 # MoonRay core comes from the installed win-core build (CMAKE_PREFIX_PATH); USD, Python and TBB headers come
 # from the DCC, so the delegate is ABI-compatible with the host application.
 cmake_minimum_required(VERSION 3.23.1)
@@ -43,4 +43,12 @@ elseif(DCC STREQUAL "blender")
     configure_file(blender/paths.json.in "${CMAKE_BINARY_DIR}/paths.json" @ONLY)
     install(DIRECTORY blender/moonray_hydra DESTINATION addon)
     install(FILES "${CMAKE_BINARY_DIR}/paths.json" DESTINATION addon/moonray_hydra)
+elseif(DCC STREQUAL "maya")
+    # Maya module: its file (add install/maya/modules to MAYA_MODULE_PATH), the plug-in, and this build's absolute
+    # runtime paths for the render processes.
+    configure_file(maya/moonray.mod.in "${CMAKE_BINARY_DIR}/moonray.mod" @ONLY)
+    configure_file(maya/paths.json.in "${CMAKE_BINARY_DIR}/paths.json" @ONLY)
+    install(FILES "${CMAKE_BINARY_DIR}/moonray.mod" DESTINATION modules)
+    install(DIRECTORY maya/plug-ins maya/scripts maya/renderDesc DESTINATION . PATTERN __pycache__ EXCLUDE)
+    install(FILES "${CMAKE_BINARY_DIR}/paths.json" DESTINATION scripts)
 endif()

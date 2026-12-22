@@ -1,0 +1,206 @@
+#usda 1.0
+(
+    doc = "What husk_checks.py looks for in MoonRay's scene: motion of every kind, links, light classes, displacement"
+    startTimeCode = 1
+    endTimeCode = 20
+    timeCodesPerSecond = 30
+    framesPerSecond = 30
+    upAxis = "Y"
+)
+
+def Camera "centered"
+{
+    float2 clippingRange = (0.1, 1000)
+    double shutter:open = -0.25
+    double shutter:close = 0.25
+    double3 xformOp:translate = (0, 0, 20)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+}
+
+def Camera "forward"
+{
+    float2 clippingRange = (0.1, 1000)
+    double shutter:open = 0
+    double shutter:close = 1
+    double3 xformOp:translate = (0, 0, 20)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+}
+
+def Scope "lights"
+{
+    def SphereLight "moving" (prepend apiSchemas = ["CollectionAPI:lightLink"])
+    {
+        token moonray:class = "PointLight"
+        uniform bool collection:lightLink:includeRoot = 0
+        rel collection:lightLink:includes = </bend>
+        double3 xformOp:translate.timeSamples = { 9: (-1, 5, 5), 10: (0, 5, 5), 11: (1, 5, 5) }
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def SphereLight "spot" (prepend apiSchemas = ["ShapingAPI"])
+    {
+        token moonray:class = "SphereLight"
+        float inputs:shaping:cone:angle = 30
+        double3 xformOp:translate = (0, 0, 9)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def DistantLight "sun"
+    {
+        float inputs:angle = 0
+        float inputs:intensity = 3
+    }
+
+    def DistantLight "wideSun"
+    {
+        float inputs:angle = 10
+        float inputs:intensity = 3
+    }
+}
+
+def Mesh "bend" (prepend apiSchemas = ["MaterialBindingAPI"])
+{
+    int[] faceVertexCounts = [4]
+    int[] faceVertexIndices = [0, 1, 2, 3]
+    point3f[] points.timeSamples = {
+        9.75: [(-1.5, 0, 0), (-0.5, 0, 0), (-0.5, 1, 0), (-1.5, 1, 0)],
+        10: [(-1, 0, 0), (0, 0, 0), (0, 1, 0), (-1, 1, 0)],
+        10.25: [(-0.5, 0, 0), (0.5, 0, 0), (0.5, 1, 0), (-0.5, 1, 0)],
+        11: [(5, 5, 0), (6, 5, 0), (6, 6, 0), (5, 6, 0)],
+    }
+    rel material:binding = </bumpy>
+}
+
+def Material "bumpy"
+{
+    token outputs:displacement.connect = </bumpy/preview.outputs:displacement>
+    token outputs:surface.connect = </bumpy/preview.outputs:surface>
+
+    def Shader "preview"
+    {
+        uniform token info:id = "UsdPreviewSurface"
+        float inputs:displacement = 0.125
+        token outputs:displacement
+        token outputs:surface
+    }
+}
+
+def PointInstancer "keyed"
+{
+    int[] protoIndices = [0]
+    point3f[] positions.timeSamples = { 9: [(-1, 0, 0)], 10: [(0, 0, 0)], 11: [(1, 0, 0)] }
+    rel prototypes = </keyed/cube>
+
+    def Cube "cube"
+    {
+    }
+}
+
+def PointInstancer "velocity"
+{
+    int[] protoIndices = [0]
+    point3f[] positions = [(0, 2, 0)]
+    vector3f[] velocities = [(30, 0, 0)]
+    rel prototypes = </velocity/cube>
+
+    def Cube "cube"
+    {
+    }
+}
+
+def PointInstancer "turning"
+{
+    int[] protoIndices = [0]
+    quath[] orientations = [(1, 0, 0, 0)]
+    point3f[] positions = [(0, 4, 0)]
+    vector3f[] angularVelocities = [(0, 0, 2700)]
+    rel prototypes = </turning/cube>
+
+    def Cube "cube"
+    {
+    }
+}
+
+def PointInstancer "carried"
+{
+    int[] protoIndices = [0]
+    point3f[] positions = [(0, 6, 0)]
+    rel prototypes = </carried/ball>
+    double3 xformOp:translate.timeSamples = { 9: (-1, 0, 0), 10: (0, 0, 0), 11: (1, 0, 0) }
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+
+    def Sphere "ball"
+    {
+    }
+}
+
+def Scope "Render"
+{
+    def RenderSettings "settings"
+    {
+        string[] moonray:sceneVariable:deep_id_attribute_names = ["prim_id"]
+        int moonray:sceneVariable:pixel_samples = 3
+        rel camera = </forward>
+        rel products = </Render/product>
+        uniform int2 resolution = (64, 48)
+    }
+
+    def RenderProduct "product"
+    {
+        rel orderedVars = [</Render/beauty>, </Render/normals>, </Render/sun>, </Render/shades>, </Render/ids>,
+            </Render/allIds>]
+        token productName = "aovs.exr"
+    }
+
+    # As Houdini's Render Var LOP writes them: the AOV has the name of the node. Some formats don't fit the data.
+    def RenderVar "beauty"
+    {
+        uniform token dataType = "color4f"
+        token driver:parameters:aov:husk:format = "color4f"
+        string driver:parameters:aov:husk:name = "rendervar1"
+        uniform string sourceName = "C.*[LO]"
+        uniform token sourceType = "lpe"
+    }
+
+    def RenderVar "normals"
+    {
+        uniform token dataType = "color3f"
+        token driver:parameters:aov:husk:format = "color3f"
+        string driver:parameters:aov:husk:name = "rendervar2"
+        uniform string sourceName = "N"
+    }
+
+    def RenderVar "sun"
+    {
+        uniform token dataType = "color3f"
+        token driver:parameters:aov:husk:format = "color4f"
+        string driver:parameters:aov:husk:name = "rendervar3"
+        uniform string sourceName = "C<RD>L"
+        uniform token sourceType = "lpe"
+    }
+
+    def RenderVar "shades"
+    {
+        uniform token dataType = "color3f"
+        token driver:parameters:aov:husk:format = "float"
+        string driver:parameters:aov:husk:name = "rendervar4"
+        uniform string sourceName = "displayColor"
+        uniform token sourceType = "primvar"
+    }
+
+    def RenderVar "ids"
+    {
+        uniform token dataType = "color4f"
+        token driver:parameters:aov:husk:format = "color4f"
+        string driver:parameters:aov:husk:name = "rendervar5"
+        uniform string sourceName = "cryptomatte:0"
+    }
+
+    def RenderVar "allIds"
+    {
+        uniform token dataType = "color4f"
+        token driver:parameters:aov:husk:format = "color4f"
+        string driver:parameters:aov:husk:name = "rendervar6"
+        uniform string sourceName = "cryptomatte"
+    }
+}

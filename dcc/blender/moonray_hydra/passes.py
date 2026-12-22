@@ -1,8 +1,9 @@
 # Render passes: which ones a view layer registers and the overrides (host.py) that fill them (built-in passes, light
-# groups, Cryptomatte and custom AOVs). No bpy here: tests/test_passes.py runs in plain Python.
+# groups, Cryptomatte, custom AOVs and display filters). No bpy here: tests/test_passes.py runs in plain Python.
 import json
 import struct
 
+from . import display_filters
 from .host import WORLD
 
 LIGHTS = '[<L.>O]'  # end of a light path: any light or emissive surface
@@ -70,6 +71,15 @@ def crypto_id(name):
 # Material and Asset mattes the first one enabled is rendered.
 CRYPTO_TYPES = (('use_pass_cryptomatte_object', 'CryptoObject'), ('use_pass_cryptomatte_material', 'CryptoMaterial'),
                 ('use_pass_cryptomatte_asset', 'CryptoAsset'))
+# What MoonRay can keep with each id, averaged over the part of the pixel the id covers: identifier, name (of the pass
+# too: "Crypto<name>00" is the id with the most coverage), hdMoonray's name, channels, channel ids, pass type,
+# description. MoonRay's p0, refp and refn need geometry attributes that Blender's export doesn't have.
+CRYPTO_DATA = (('POSITION', 'Position', 'positions', 3, 'XYZ', 'VECTOR',
+                "Position of the surface, in the space of the Position pass"),
+               ('NORMAL', 'Normal', 'normals', 3, 'XYZ', 'VECTOR', "Shading normal, in the space of the Normal pass"),
+               ('UV', 'UV', 'uv', 2, 'UV', 'VECTOR', "UV coordinates of the surface"),
+               ('COLOR', 'Color', 'beauty', 4, 'RGBA', 'COLOR', "Colour of the surface in the image, without what is "
+                                                                "around it in the pixel"))
 
 
 def crypto_type(layer, warn=False):
@@ -116,24 +126,56 @@ def _lpe_label(name):
     return f"lpe:C.*[<L.'{name}'><O.'{name}'>]"
 
 
-def enabled_passes(layer):
-    """(pass name, hdMoonray AOV, channels, channel ids, pass type) for every pass enabled on a view layer."""
-    out = [p[1:6] for p in BUILTIN_PASSES if getattr(layer, p[0])]
-    # Light groups, named like Cycles' passes.
-    out += [(f'Combined_{g.name}', _lpe_label(g.name), 3, 'RGB', 'COLOR') for g in layer.lightgroups]
-    # Cryptomatte layers like Cycles': <type>00, 01, ... each two (id, coverage) pairs.
-    kind = crypto_type(layer)
-    if kind:
-        out += [(f'{kind}{i:02d}', f'cryptomatte:{i}', 4, 'rgba', 'COLOR')
-                for i in range((min(16, layer.pass_cryptomatte_depth) + 1) // 2)]
+def _lightgroup_passes(layer):
+    """Named like Cycles' passes."""
+    return [(f'Combined_{g.name}', _lpe_label(g.name), 3, 'RGB', 'COLOR') for g in layer.lightgroups]
+
+
+def _aov_passes(layer):
+    out = []
     for aov in layer.moonray_aovs:
         if not aov.name or (aov.kind != 'state' and not aov.expression):
             continue
         if aov.kind == 'state':
             channels, token = STATE_VARIABLES[aov.state_variable], aov.state_variable
         else:
-            channels, token = 3, f'{aov.kind}:{aov.expression}'
+            channels, token = 1 if aov.kind == 'visibility' else 3, f'{aov.kind}:{aov.expression}'
         out.append((aov.name, token, channels, *_CHANNEL_IDS[channels]))
+    return out
+
+
+def filter_sources(layer):
+    """{name: (hdMoonray AOV, channels)} of the passes display filters can take, enabled or not."""
+    known = [p[1:4] for p in BUILTIN_PASSES] + [('Alpha', 'alpha', 1), ('Combined', 'beauty', 3)]
+    known += [p[:3] for p in _lightgroup_passes(layer) + _aov_passes(layer)]
+    return {name: (aov, channels) for name, aov, channels in known}
+
+
+def filters(layer, scene=None):
+    """display_filters.resolve() for a view layer. scene: needed for the copy Blender gives a render engine, which
+    doesn't know its own."""
+    camera = (scene or layer.id_data).camera
+    return display_filters.resolve(layer.moonray_filters, filter_sources(layer), camera and camera.data)
+
+
+def enabled_passes(layer, scene=None):
+    """(pass name, hdMoonray AOV, channels, channel ids, pass type) for every pass enabled on a view layer."""
+    out = [p[1:6] for p in BUILTIN_PASSES if getattr(layer, p[0])]
+    out += _lightgroup_passes(layer)
+    # Cryptomatte layers like Cycles': <type>00, 01, ... each two (id, coverage) pairs.
+    kind = crypto_type(layer)
+    if kind:
+        depth = min(16, layer.pass_cryptomatte_depth)
+        out += [(f'{kind}{i:02d}', f'cryptomatte:{i}', 4, 'rgba', 'COLOR') for i in range((depth + 1) // 2)]
+        # Not named after the kind: the compositor takes every pass that starts with it for a layer of ids.
+        out += [(f'Crypto{name}{i:02d}', f'cryptomatte:{data}:{i}', channels, ids, type_)
+                for key, name, data, channels, ids, type_, _ in CRYPTO_DATA if key in layer.moonray_crypto_data
+                for i in range(depth)]
+    out += _aov_passes(layer)
+    if layer.moonray_use_filters:
+        # The whole filter is the AOV's name: RenderBuffer::filterOutput() builds it from that.
+        out += [(f.name, 'displayFilter:' + json.dumps(spec), 3, 'RGB', 'COLOR')
+                for f, spec, _ in filters(layer, scene) if spec]
     return out
 
 
@@ -145,7 +187,7 @@ def attributes_read(layer):
 def pass_overrides(depsgraph):
     """(overrides, cryptomatte metadata for the render result) for the view layer being rendered."""
     overrides, meta = _cryptomatte(depsgraph)
-    return {**overrides, 'aov': {name: aov for name, aov, *_ in enabled_passes(depsgraph.view_layer)}}, meta
+    return {**overrides, 'aov': {name: aov for name, aov, *_ in enabled_passes(depsgraph.view_layer, depsgraph.scene)}}, meta
 
 
 def lightgroup_labels(depsgraph):

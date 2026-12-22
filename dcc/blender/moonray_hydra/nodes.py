@@ -76,14 +76,11 @@ def _prop_value(a, v):
             return None
         return {'asset': bpy.path.abspath(v)} if a.get('filename') else v
     if t in catalogue.ARRAY_TYPES:
-        kind, n = catalogue.ARRAY_TYPES[t]
-        parse = str if kind == 'string[]' else (int if kind == 'int[]' else float)
         try:
-            items = [[parse(x) for x in g.split()] for g in v.split(';')] if n > 1 else [parse(x) for x in v.split()]
+            return catalogue.read_array(t, v)
         except ValueError:
             print(f"MoonRay: can't read '{v}' as {t} for {a['name']}")
             return None
-        return {'t': kind, 'v': items} if items else None
     return v  # bool, int, enum key (hdMoonray sets enums by name)
 
 

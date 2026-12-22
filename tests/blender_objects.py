@@ -4,6 +4,7 @@
 # Prints MOONRAY_TEST_OK n/n, or a line per failure.
 import sys
 import functools
+import math
 import traceback
 from pathlib import Path
 
@@ -119,6 +120,34 @@ def visibility():
     assert at(render('vis_on'), 0, 0)[3] > 0.95
     bpy.context.object.visible_camera = False
     close(at(render('vis_off'), 0, 0), [0, 0, 0, 0])
+
+
+@test
+def mirrored():
+    """A negative scale, of an object, of an instance and of what is instanced, doesn't turn smooth surfaces black."""
+    scene = reset()
+    sun()
+    source = bpy.data.collections.new('Source')
+    for x, scale in ((-0.75, 1), (-0.25, -1), (0, 1), (0, -1)):
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.2, location=(x, 0.5 if x else 0, 0))
+        ob = bpy.context.object
+        bpy.ops.object.shade_smooth()
+        ob.data.materials.append(diffuse())
+        ob.scale.x = scale
+        if not x:
+            ob.users_collection[0].objects.unlink(ob)
+            source.objects.link(ob)
+            ob.location.x = 0.25 * scale
+    for y, scale in ((-0.1, 1), (-0.7, -1)):
+        empty = bpy.data.objects.new('Instance', None)
+        empty.instance_type, empty.instance_collection = 'COLLECTION', source
+        empty.location.y, empty.scale.x = y, scale
+        scene.collection.objects.link(empty)
+    img = render('mirrored')
+    lit = at(img, -0.75, 0.5)[0]
+    assert lit > 0.5, f'unlit sphere ({lit})'
+    for x, y in ((-0.25, 0.5), (-0.25, -0.1), (0.25, -0.1), (-0.25, -0.7), (0.25, -0.7)):
+        close(at(img, x, y)[0], lit)
 
 
 @test
@@ -290,6 +319,68 @@ def motion_deform():
     scene.frame_set(10)
     img = render('mb_deform')
     close([at(img, x, 0)[3] for x in (-0.8, -0.5, 0, 0.5, 0.8)], [0, 0.2, 0.4, 0.2, 0], 0.08)
+
+
+@test
+def motion_instances():
+    scene, ob = _motion_scene()
+    c = bpy.data.collections.new('Src')
+    scene.collection.objects.unlink(ob)
+    c.objects.link(ob)
+    inst, still = bpy.data.objects.new('Inst', None), bpy.data.objects.new('Still', None)
+    for o in (inst, still):
+        o.instance_type, o.instance_collection = 'COLLECTION', c
+        scene.collection.objects.link(o)
+    still.location.y = -0.7
+    for frame, x in ((9, -1.0), (11, 1.0)):
+        inst.location.x = x
+        inst.keyframe_insert('location', frame=frame)
+    _linear(inst)
+    scene.frame_set(10)
+    img = render('mb_instances')
+    close([at(img, x, 0)[3] for x in (-0.8, -0.5, 0, 0.5, 0.8)], [0, 0.2, 0.4, 0.2, 0], 0.08)
+    close([at(img, x, -0.7)[3] for x in (-0.4, 0, 0.4)], [0, 1, 0], 0.02)
+    inst.moonray.motion_blur = False
+    close(at(render('mb_instances_off'), 0.35, 0)[3], 0, 0.02)
+    inst.moonray.motion_blur = True
+
+    # A quarter turn about the empty, 0.6 away: from two samples, along the chord (through x = 0.42), not the arc.
+    inst.animation_data_clear()
+    inst.location.x, ob.location.x, still.hide_render = 0, 0.6, True
+    for frame, angle in ((9, -math.pi / 2), (11, math.pi / 2)):
+        inst.rotation_euler.z = angle
+        inst.keyframe_insert('rotation_euler', frame=frame)
+    _linear(inst)
+    scene.frame_set(10)
+    img = render('mb_instances_turn')
+    near, far = (at(img, x, 0)[3] for x in (0.28, 0.6))
+    assert min(near, far) > 0.15 and abs(near - far) < 0.1, (near, far)
+
+
+@test
+def motion_hair():
+    """A thick hair along Y, its root on a tiny plane that a shape key moves."""
+    scene, ob = _motion_scene()
+    for v in ob.data.vertices:
+        v.co *= 0.01
+    ob.rotation_euler.x = -math.pi / 2
+    ob.shape_key_add(name='Basis')
+    key = ob.shape_key_add(name='Move')
+    for d in key.data:
+        d.co.x += 2
+    key.slider_min = -1
+    for frame, v in ((9, -0.5), (11, 0.5)):
+        key.value = v
+        key.keyframe_insert('value', frame=frame)
+    _linear(ob.data.shape_keys)
+    bpy.ops.object.particle_system_add()
+    part = ob.particle_systems[0].settings
+    part.type, part.count, part.hair_length, part.render_type = 'HAIR', 1, 0.8, 'PATH'
+    part.radius_scale, part.root_radius, part.tip_radius, part.use_close_tip = 1, 0.4, 0.4, False
+    scene.frame_set(10)
+    img = render('mb_hair')
+    print('MB hair profile', img[int(0.3 * SIZE), ::8, 3].round(2).tolist())
+    close([at(img, x, 0.4)[3] for x in (-0.8, -0.5, 0, 0.5, 0.8)], [0, 0.2, 0.4, 0.2, 0], 0.08)
 
 
 @test

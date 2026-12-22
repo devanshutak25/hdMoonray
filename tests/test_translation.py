@@ -202,8 +202,8 @@ assert result['material'][broken] is None and result['material'][one]
 assert reads == {id(broken): {('Second', 'vec2')}, id(one): {('one', 'color')}}, reads
 
 # Generated: the texture space of the first mesh showing each material, also under an override; looked up only if read
-def shown(material, location, size):
-    data = NS(texspace_location=location, texspace_size=size)
+def shown(material, location=(0, 0, 0), size=(1, 1, 1), uv='UVMap'):
+    data = NS(texspace_location=location, texspace_size=size, uv_layers=NS(active=NS(name=uv)))
     return NS(object=NS(type='MESH', data=data, material_slots=[NS(material=None), NS(material=material)]))
 
 
@@ -240,6 +240,15 @@ assert transforms(None, one, two, unused) == ({**want, unused: (None, None)}, 1)
 clay = generated()
 assert transforms(clay, one, two) == (want, 1), transforms(clay, one, two)
 assert transforms(reading('x'), one, two)[1] == 0
+
+# A UV map every mesh has active: MoonRay's own coordinates, which bumps can follow; else a primvar
+for uvs, primvar in ((('Second', 'Second'), False), (('Second', 'UVMap'), True), (('UVMap',), True)):
+    e = emitter()
+    link(node('ShaderNodeUVMap', outputs=[('UV', 'VECTOR')], uv_map='Second'), e, 'Color')
+    m = material(e)
+    found = settings(None, m, instances=Instances([shown(m, uv=uv) for uv in uvs]))[0]['material'][m]
+    types = {n['type'].split('_')[1] for n in found['surface']['nodes'] if n['type'].startswith('ND_')}
+    assert (types & {'geompropvalue', 'texcoord'}) == {'geompropvalue' if primvar else 'texcoord'}, (uvs, types)
 
 # --- presence of a shared material: other uses keep it, whichever comes first --------------------------------
 for swap in (False, True):
@@ -304,4 +313,36 @@ assert b.binop('power', export.V('vector3', (0.0, 2.0, -1.0)), f(-1)).const == (
 assert b.unary('exp', f(1e4)).const == b.unary('exp', f(100)).const == FLT_MAX and b.unary('exp', f(0)).const == 1
 assert [b.unary('round', f(x)).const for x in (0.5, 1.5, 2.5, -0.5, -1.5, 2.4)] == [1, 2, 3, 0, -1, 2]
 assert export._math(b, 'TANH', f(1e4), f(0), f(0)).const == 1
+
+# --- Color Ramp: other ramps than linear and constant ones are sampled, with few knots ----------------------------
+def ramp(mode, interpolation, evaluate, *stops):
+    return NS(color_mode=mode, interpolation=interpolation, elements=[NS(position=x, color=c) for x, c in stops],
+              evaluate=evaluate)
+
+
+RED, HALF = (1.0, 0.0, 0.0, 1.0), (0.0, 1.0, 0.0, 0.5)
+stops = (0.75, HALF), (0.25, RED)
+for kind, interp in (('LINEAR', 1), ('CONSTANT', 0)):
+    assert export._ramp_knots(ramp('RGB', kind, None, *stops)) == ([0.25, 0.75], [RED[:3], HALF[:3]], interp)
+    assert export._ramp_knots(ramp('HSV', kind, None, *stops), True) == ([0.25, 0.75], [(1.0,) * 3, (0.5,) * 3], 1)
+bent = lambda x: (abs(x - 0.3), 0.0 if x < 0.75 else 1.0, x * x, 1 - x)  # a corner, a step, a curve
+for mode, kind in (('HSV', 'LINEAR'), ('RGB', 'EASE')):
+    xs, colors, interp = export._ramp_knots(ramp(mode, kind, bent, *stops))
+    assert interp == 1 and xs == sorted(xs) and (xs[0], xs[-1]) == (0, 1) and len(xs) < 20, xs
+    i = xs.index(0.75)
+    assert xs[i + 1] == 0.75 and (colors[i][1], colors[i + 1][1]) == (0, 1), (xs, colors)
+    for x in (0.01, 0.29, 0.31, 0.5, 0.74, 0.76, 0.99):
+        k = next(k for k in range(len(xs) - 1) if xs[k] <= x < xs[k + 1])
+        t = (x - xs[k]) / (xs[k + 1] - xs[k])
+        got = [p + (q - p) * t for p, q in zip(colors[k], colors[k + 1])]
+        assert max(abs(p - q) for p, q in zip(got, bent(x))) < 0.006, (x, got, bent(x))
+xs, alphas, _ = export._ramp_knots(ramp('RGB', 'EASE', bent, *stops), True)
+assert xs == [0, 1] and max(abs(p - q) for p, q in zip(alphas[1], (0, 0, 0))) < 1e-4, (xs, alphas)
+
+# --- Pointiness: a primvar objects.py computes, 0.5 on geometry without it -------------------------------------
+b, n = export.Builder('/m'), node('ShaderNodeNewGeometry', outputs=[('Pointiness',)])
+v = b.emit(n, n.outputs[0])
+assert v.t == 'float' and b.reads == {(export.POINTINESS, 'float')} and not b.warnings, (v, b.reads, b.warnings)
+x = b.network(v)['nodes'][-1]
+assert (x['type'], x['params']) == ('ND_geompropvalue_float', {'geomprop': export.POINTINESS, 'default': 0.5}), x
 print('MOONRAY_TEST_OK')
