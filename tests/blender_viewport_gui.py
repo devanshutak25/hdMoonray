@@ -3,7 +3,7 @@
 #   blender.exe --factory-startup --python tests\blender_viewport_gui.py -- <addon_parent> <out_dir>
 # Switches the 3D viewport to Rendered shading, then edits materials (Blender and MoonRay nodes), the world (colour,
 # HDRI, procedural dome), objects, the light, the camera and a MoonRay setting, screenshotting the viewport after each
-# edit. Each check compares a screenshot with the one before the edit. Prints MOONRAY_GUI_OK or MOONRAY_GUI_FAIL,
+# edit. Each check compares a screenshot with the one before the edit. Prints MOONRAY_TEST_OK or MOONRAY_TEST_FAIL,
 # writes <out_dir>/results.json, then quits Blender (exit code 1 if a check failed).
 import json
 import math
@@ -372,7 +372,7 @@ def tick():
         check('script', False, error=traceback.format_exc())
     ok = all(r['ok'] for r in results)
     (out_dir / 'results.json').write_text(json.dumps(results, indent=1))
-    log('MOONRAY_GUI_OK' if ok else 'MOONRAY_GUI_FAIL', sum(r['ok'] for r in results), '/', len(results))
+    log('MOONRAY_TEST_OK' if ok else 'MOONRAY_TEST_FAIL', sum(r['ok'] for r in results), '/', len(results))
     if not ok:
         harness.failed()
     bpy.ops.wm.quit_blender()

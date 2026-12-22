@@ -1,6 +1,6 @@
 # Cornell box with a spread of materials, rendered with MoonRay through the moonray_hydra extension:
-#   blender.exe -b --factory-startup --python tests\blender_cornell.py -- <addon_parent_dir> <out.png>
-# Also saves <out>.blend next to the image.
+#   blender.exe -b --factory-startup --python tests\blender_cornell.py -- <addon_parent> <out_dir>
+# Writes <out_dir>/cornell.png and cornell.blend.
 import math
 import sys
 from pathlib import Path
@@ -10,7 +10,7 @@ import bpy
 sys.path.insert(0, str(Path(__file__).parent))
 import harness  # noqa: E402
 
-out, = harness.start()
+out_dir, = harness.start_in_dir()
 
 scene = bpy.context.scene
 bpy.ops.object.select_all(action='SELECT')
@@ -56,7 +56,7 @@ plane("Right", (1, 0, 1), (0, -math.pi / 2, 0), green)
 # The color grid is written to a real file next to the output.
 grid = bpy.data.images.new("ColorGridGen", 512, 512)
 grid.generated_type = 'COLOR_GRID'
-grid_path = Path(out).with_name('color_grid.png')
+grid_path = out_dir / 'color_grid.png'
 grid.save_render(str(grid_path))
 checker = bpy.data.images.load(str(grid_path))
 tex_mat = material("Checker", roughness=0.6)
@@ -105,6 +105,6 @@ s.pixel_samples, s.light_samples, s.bsdf_samples = 10, 2, 2
 s.max_depth, s.max_diffuse_depth, s.max_glossy_depth, s.max_mirror_depth = 8, 4, 4, 6
 
 scene.render.image_settings.color_mode = 'RGB'  # black outside the box, not transparent
-harness.render(out)
-bpy.ops.wm.save_as_mainfile(filepath=str(Path(out).with_suffix('.blend')))
-print("MOONRAY_TEST_OK", out)
+harness.render(out_dir / 'cornell.png')
+bpy.ops.wm.save_as_mainfile(filepath=str(out_dir / 'cornell.blend'))
+print("MOONRAY_TEST_OK")

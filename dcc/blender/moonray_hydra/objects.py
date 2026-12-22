@@ -16,7 +16,7 @@ from typing import NamedTuple
 import bpy
 import numpy as np
 
-from . import export
+from . import export, images, passes
 
 MESH_TYPES = {'MESH', 'SURFACE', 'FONT', 'CURVE', 'META'}  # exported as meshes, one prim per material slot
 GEOMETRY_TYPES = MESH_TYPES | {'CURVES', 'VOLUME'}
@@ -25,6 +25,21 @@ GEOMETRY_TYPES = MESH_TYPES | {'CURVES', 'VOLUME'}
 def matrix(m):
     """A Blender matrix as 16 numbers, the way USD and MoonRay store it (row vectors)."""
     return [m[r][c] for c in range(4) for r in range(4)]
+
+
+def tagged(group):
+    """For property groups on IDs: makes Blender copy the ID again (the evaluated one, which renders read and animation
+    changes) when Python assigns a property. It does so for properties with an update callback, whatever that does."""
+    for p in group.__annotations__.values():
+        if p.function is not bpy.props.CollectionProperty:
+            p.keywords.setdefault('update', lambda self, context: None)
+    return group
+
+
+def _custom(block):
+    """The copy of an evaluated ID to read custom properties from, which have no callback (see tagged): animation only
+    reaches the evaluated copy; an assignment in Python only the original."""
+    return block if block.animation_data else block.original
 
 
 # --- mesh layout ---------------------------------------------------------------------------------------------
@@ -42,14 +57,22 @@ def _get(coll, attr, dtype, width=1):
     return out.reshape(-1, width) if width > 1 else out
 
 
+def submesh_slots(mesh, slots):
+    """(material slot of each prim, prim index of each face) in Blender's Hydra export of a mesh with that many slots
+    (io/usd/hydra/mesh.cc, build_submeshes): one prim per slot that has faces, in order; faces of slots that don't
+    exist go to the nearest one."""
+    return np.unique(np.clip(_get(mesh.polygons, 'material_index', np.int32), 0, max(slots - 1, 0)),
+                     return_inverse=True)
+
+
 def submeshes(mesh, slots, polygons):
-    """The prims Blender's Hydra export makes of a mesh (io/usd/hydra/mesh.cc, build_submeshes): one per material slot
-    that has faces, with only the vertices they use, numbered by first use; all vertices in order if one prim uses
-    them all. Triangles as exported, or whole polygons (polygons=True) for data that replaces the topology."""
+    """The prims of a mesh (submesh_slots), with only the vertices they use, numbered by first use; all vertices in
+    order if one prim uses them all. Triangles as exported, or whole polygons (polygons=True) for data that replaces
+    the topology."""
     if not len(mesh.polygons):
         return []
     corner_verts = _get(mesh.loops, 'vertex_index', np.int32)
-    materials = np.clip(_get(mesh.polygons, 'material_index', np.int32), 0, max(slots - 1, 0))
+    used_slots, prims = submesh_slots(mesh, slots)
     if polygons:
         totals = _get(mesh.polygons, 'loop_total', np.int32)
         faces = np.arange(len(totals))
@@ -60,17 +83,15 @@ def submeshes(mesh, slots, polygons):
         faces = _get(tris, 'polygon_index', np.int32)
         corner_faces = np.repeat(faces, 3)
     out = []
-    for slot in range(max(slots, 1)):
-        pick = materials[corner_faces] == slot
-        if not pick.any():
-            continue
+    for i in range(len(used_slots)):
+        pick = prims[corner_faces] == i
         c = corners[pick]
         used, first = np.unique(corner_verts[c], return_index=True)
         if pick.all() and len(used) == len(mesh.vertices):
             verts = np.arange(len(mesh.vertices))
         else:
             verts = used[np.argsort(first)]
-        out.append(SubMesh(verts, c, faces[materials[faces] == slot], corner_faces[pick]))
+        out.append(SubMesh(verts, c, faces[prims[faces] == i], corner_faces[pick]))
     return out
 
 
@@ -176,7 +197,11 @@ def _constants(ob, depsgraph, wanted):
         scope, _, path = name.partition(':')
         if scope not in ('object', 'layer') or not path:
             continue
-        owners = (ob, ob.data) if scope == 'object' else (depsgraph.view_layer, depsgraph.scene, depsgraph.scene.world)
+        owners = ob, ob.data
+        if scope == 'layer':
+            scene, world = depsgraph.scene_eval, depsgraph.scene_eval.world
+            owners = (depsgraph.view_layer_eval if scene.animation_data else depsgraph.view_layer, _custom(scene),
+                      world and _custom(world))
         v = _path_value([o for o in owners if o is not None], path)
         if v is not None:
             out.append({**_primvar(name, kind), 'rate': 'constant', 'value': [float(x) for x in _convert(v, kind)[0]]})
@@ -219,7 +244,7 @@ def _points(ob):
 def _geometry(store, ob, wanted, closed):
     """{submesh index, None for curves: override} of an object's geometry: primvars, subdivision, points at shutter
     close."""
-    s, out = ob.original.moonray, {}
+    s, out = ob.moonray, {}
     varying = {w for w in wanted if not w[0].startswith(('object:', 'layer:'))}
     if ob.type == 'CURVES':
         o = out.setdefault(None, {})
@@ -259,7 +284,7 @@ def _visibility(ob):
 
 
 def _object_params(ob):
-    s = ob.original.moonray
+    s = ob.moonray
     params = {**_visibility(ob), 'visible_in_camera': ob.visible_camera, 'visible_shadow': ob.visible_shadow,
               'visible_volume': ob.visible_volume_scatter, 'ray_epsilon': s.ray_epsilon,
               'shadow_ray_epsilon': s.shadow_ray_epsilon}
@@ -340,22 +365,22 @@ def _filter(ob, f, depsgraph):
         return {'type': 'RodLightFilter', 'xform': matrix(target.matrix_world),
                 'params': {'width': f.width, 'height': f.height, 'depth': f.depth, 'radius': f.radius, 'edge': f.edge,
                            'color': list(f.color), 'density': f.density, 'invert': f.invert}}
-    path = export._image_path(f.image)
-    if not path:
+    texture = f.image and images.texture(f.image, lambda m: _warn_once(f"light '{ob.name}', filter '{f.name}': {m}"))
+    if not texture:
         return None
     angle = ob.data.spot_size if ob.data.type == 'SPOT' else f.angle
     film = 24.0
     # Never 0: MoonRay then leaves the blur's random numbers unset, and its vectorized filter turns them into NaN.
     blur = max(f.blur, 1e-4)
     return {'type': 'CookieLightFilter_v2', 'xform': matrix(target.matrix_world.normalized()),
-            'params': {'texture': {'asset': path}, 'projector_film_width_aperture': film,
+            'params': {'texture': texture, 'projector_film_width_aperture': film,
                        'projector_focal': film / 2 / math.tan(min(angle, 3.1) / 2), 'density': f.density,
                        'invert': f.invert, 'blur_near_value': blur, 'blur_mid_value': blur,
                        'blur_far_value': blur, 'outside_projection': 'black'}}
 
 
 def _light(ob, link, closed, depsgraph):
-    light, s = ob.data, ob.data.original.moonray
+    light, s = ob.data, ob.data.moonray
     params = _visibility(ob)
     params['visible_in_camera'] = 'use default' if ob.visible_camera else 'force off'
     for factor, lobes in ((light.diffuse_factor, 'diffuse'), (light.specular_factor, ('glossy', 'mirror'))):
@@ -371,8 +396,8 @@ def _light(ob, link, closed, depsgraph):
         if light.shape in ('SQUARE', 'RECTANGLE'):
             params['spread'] = light.spread / math.pi
     if light.type != 'SUN':
-        path = export._image_path(s.texture) if s.texture else ''
-        params['texture'] = {'asset': path}
+        texture = s.texture and images.texture(s.texture, lambda m: _warn_once(f"light '{ob.name}': {m}"))
+        params['texture'] = texture or {'asset': ''}
     group = getattr(ob, 'lightgroup', '')
     out = {'params': {**params, 'label': group}, **link}
     filters = [f for f in (_filter(ob, f, depsgraph) for f in s.filters if f.enabled) if f]
@@ -393,8 +418,7 @@ def object_overrides(depsgraph, store, reads, motion=None, updated=None):
         i.type in GEOMETRY_TYPES or i.type == 'LIGHT')]
     links, tests = light_links(objects)
     lights, geometries, cache = {}, {}, {}
-    # Primvar AOVs show attributes no material may read.
-    aovs = {(a.expression, 'color') for a in depsgraph.view_layer.moonray_aovs if a.kind == 'primvars' and a.expression}
+    aovs = passes.attributes_read(depsgraph.view_layer)  # no material may read them
 
     for ob in objects:
         ptr = ob.as_pointer()
@@ -407,7 +431,7 @@ def object_overrides(depsgraph, store, reads, motion=None, updated=None):
         for slot in ob.material_slots:
             if slot.material:
                 names |= reads.get(slot.material.as_pointer(), set())
-        s = ob.original.moonray
+        s = ob.moonray
         key = (frozenset(names), s.subdivision, len(ob.material_slots))
         old = store.cache.get(ptr)
         if old and old[0] == key and updated is not None and not (
@@ -460,7 +484,9 @@ def motion_overrides(motion):
 
 def sample_motion(engine, depsgraph):
     """The Motion of a render, None without motion blur. Leaves the depsgraph at shutter open."""
-    interval, frame = shutter(depsgraph.scene), depsgraph.scene.frame_current_final
+    scene = depsgraph.scene_eval
+    # Not frame_current_final: frame_set() applies Time Stretching itself.
+    interval, frame = shutter(scene), scene.frame_current + scene.frame_subframe
     if interval is None:
         return None
     try:
@@ -477,7 +503,7 @@ def _sample(engine, depsgraph, frame, interval):
     for ob in depsgraph.ids:
         if not isinstance(ob, bpy.types.Object) or not (ob.type in GEOMETRY_TYPES or ob.type == 'LIGHT'):
             continue
-        if not ob.original.moonray.motion_blur:
+        if not ob.moonray.motion_blur:
             continue
         data = ob.data
         deforms = ob.type in ('MESH', 'CURVES') and (ob.modifiers or getattr(data, 'shape_keys', None) or
@@ -512,6 +538,7 @@ def _geometry_changed(self, context):
         ob.data.update_tag()
 
 
+@tagged
 class MoonRayObjectSettings(bpy.types.PropertyGroup):
     subdivision: P.EnumProperty(
         name="Subdivision", default='NONE', update=_geometry_changed,
@@ -559,6 +586,7 @@ def _filter_type_changed(self, context):
         setattr(self, field, value)
 
 
+@tagged
 class MoonRayLightFilter(bpy.types.PropertyGroup):
     name: P.StringProperty(name="Name", default="Filter")
     enabled: P.BoolProperty(name="Enabled", default=True)
@@ -592,6 +620,7 @@ class MoonRayLightFilter(bpy.types.PropertyGroup):
         ('3', "Indirect Diffuse", ""), ('5', "Indirect Specular", "")])
 
 
+@tagged
 class MoonRayLightSettings(bpy.types.PropertyGroup):
     max_shadow_distance: P.FloatProperty(
         name="Max Shadow Distance", default=0.0, min=0.0, subtype='DISTANCE',

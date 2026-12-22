@@ -9,6 +9,7 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, St
 
 from . import bake
 from .catalogue import nice
+from .objects import tagged
 from .panels import ENGINE_ID, Panel
 
 SCENE_VARIABLES = {a['name']: a for g in json.loads((Path(__file__).parent / 'scene_variables.json').read_text())
@@ -133,7 +134,7 @@ def _annotations():
     return ann
 
 
-MoonRaySettings = type('MoonRaySettings', (bpy.types.PropertyGroup,), {'__annotations__': _annotations()})
+MoonRaySettings = tagged(type('MoonRaySettings', (bpy.types.PropertyGroup,), {'__annotations__': _annotations()}))
 
 
 # --- panels --------------------------------------------------------------------------------------------------

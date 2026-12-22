@@ -1,6 +1,7 @@
 # Shared by tests/blender_*.py: start-up, rendering, reading EXRs, and an exit code that tells failure from success.
 # Importing it is enough for that last part: `blender -b --python` ignores exceptions, so a hook ends Blender with exit
 # code 1. Only a script that doesn't get as far as the import (a syntax error) needs Blender's --python-exit-code 1.
+# tests/run.py runs the scripts; it takes one as passed when it also prints MOONRAY_TEST_OK.
 import atexit
 import os
 import sys
@@ -31,22 +32,18 @@ def _excepthook(kind, value, tb):
 sys.excepthook = _excepthook
 
 
-def start(register=True):
-    """Registers the extension in the folder given first after `--`; returns the arguments after it."""
-    addon_parent, *rest = sys.argv[sys.argv.index('--') + 1:]
+def start_in_dir(register=True):
+    """Every script's command line is `-- <addon_parent> <out_dir> [extra...]`: registers the extension found in the
+    first folder, creates the second. Returns it as a Path, then the extra arguments."""
+    addon_parent, out_dir, *extra = sys.argv[sys.argv.index('--') + 1:]
     sys.path.insert(0, addon_parent)
+    sys.dont_write_bytecode = True  # it may be an installed copy: leave it as it is
     import moonray_hydra
     if register:
         moonray_hydra.register()
-    return rest
-
-
-def start_in_dir(register=True):
-    """start() for scripts that write to a folder: it is created, and comes first, as a Path."""
-    out_dir, *rest = start(register)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    return out_dir, *rest
+    return out_dir, *extra
 
 
 def render(path):

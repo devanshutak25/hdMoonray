@@ -5,7 +5,11 @@ import types
 from pathlib import Path
 
 
-def load(*names, addon_parent=Path(__file__).resolve().parent.parent / 'dcc/blender'):
+# The extension's folder: the first argument (tests/run.py gives one), or the working tree.
+ADDON_PARENT = sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / 'dcc/blender'
+
+
+def load(*names, addon_parent=ADDON_PARENT):
     package = types.ModuleType('moonray_hydra')  # a stand-in: its real __init__.py registers with Blender
     package.__path__ = [str(Path(addon_parent) / 'moonray_hydra')]
     sys.modules['moonray_hydra'] = package

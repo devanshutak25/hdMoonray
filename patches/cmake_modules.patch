@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Thu, 22 Aug 2024 00:19:05 +1000
-Subject: [PATCH 01/37] Initial windows support
+Subject: [PATCH 01/38] Initial windows support
 
 (cherry picked from commit 9cbdac70f1f3d5be0cc2abc17d0ea177343bca68)
 ---
@@ -226,7 +226,7 @@ index 6a38c8f30c664ef9b4210423876314cebbfe2088..dab96efb82d125145ec3dc20865129d2
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sun, 22 Dec 2024 21:54:30 +1100
-Subject: [PATCH 02/37] Bring the cmake modifications from scene_rdl2 that gets
+Subject: [PATCH 02/38] Bring the cmake modifications from scene_rdl2 that gets
  rdl2_json_exporter to work at build-time on windows
 
 (cherry picked from commit 0203e0f0fa4518680b28ad45d7aaa2cf1e77f381)
@@ -281,7 +281,7 @@ index 247233d11da9091816d1172cb51868f1d97391ee..8ecc9e65b9d3cb0660a65be3bb545c08
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sun, 22 Dec 2024 22:04:37 +1100
-Subject: [PATCH 03/37] MSVC - Prevent naming collisions of lib/pdbs with
+Subject: [PATCH 03/38] MSVC - Prevent naming collisions of lib/pdbs with
  proxied DSOs
 
 (cherry picked from commit 8bd78b2c3ad91fa8f492ee17a9155a00af4d8dfd)
@@ -308,7 +308,7 @@ index 8ecc9e65b9d3cb0660a65be3bb545c082b8901c9..a99e85f97bc58f177aefa929af1365de
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Tue, 1 Apr 2025 22:12:52 +1100
-Subject: [PATCH 04/37] Microhttpd has include/microhttpd as an include
+Subject: [PATCH 04/38] Microhttpd has include/microhttpd as an include
  directory on windows
 
 (cherry picked from commit 83e002ff2aabbcbdfdfd3cc064f994a25ae8ccc7)
@@ -333,7 +333,7 @@ index 2ac634acc5b37b508ee22fcb6269303d64fdaa62..82a739528737f7e20d265b0968efab61
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sat, 5 Jul 2025 23:13:44 -0600
-Subject: [PATCH 05/37] NUMA_SUPPORT definition
+Subject: [PATCH 05/38] NUMA_SUPPORT definition
 
 (cherry picked from commit 40b548ad573d40770bb7c31ea24a038b18d142e4)
 ---
@@ -356,7 +356,7 @@ index dab96efb82d125145ec3dc20865129d2b0a2d855..5a64ea6e306f2fc58091a12713e1ac3c
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sun, 6 Jul 2025 14:51:52 -0600
-Subject: [PATCH 06/37] Remove OPENVDB_USE_LOG4CPLUS for now on Windows until
+Subject: [PATCH 06/38] Remove OPENVDB_USE_LOG4CPLUS for now on Windows until
  OpenVDB is updated
 
 (cherry picked from commit 28a850d699015530b63b0d1e4f64318357bf1a66)
@@ -381,7 +381,7 @@ index a99e85f97bc58f177aefa929af1365de32ce51bd..7fb2b6ca42e1e17094d3eea070e4269f
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Mon, 7 Jul 2025 00:34:02 -0600
-Subject: [PATCH 07/37] Ensures jsoncpp and log4cplus copies over to
+Subject: [PATCH 07/38] Ensures jsoncpp and log4cplus copies over to
  executables like rdl2_json_exporter so it runs correctly during the build
  process
 
@@ -463,7 +463,7 @@ index bd38b254340a34d38e699b6c7c20a220e51e0706..a30398cc01b43e295bbeca4b1332727d
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Tue, 8 Jul 2025 13:56:01 -0600
-Subject: [PATCH 08/37] RDL2_DSO_EXPORT for AttributeKey (might not be needed
+Subject: [PATCH 08/38] RDL2_DSO_EXPORT for AttributeKey (might not be needed
  with EXPORT_ALL_SYMBOLS) and extern "C" for ISPC attribute structs so ISPC
  can find those
 
@@ -497,7 +497,7 @@ index 17008e69349c55e2bdb902563fc8c3d30acd2903..401331fddc3e797df64c0be677489db5
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Mon, 28 Jul 2025 14:19:23 -0600
-Subject: [PATCH 09/37] Fixups to DSO generation on windows
+Subject: [PATCH 09/38] Fixups to DSO generation on windows
 
 (cherry picked from commit 9d8134aac50917c359672e51807f17f619f4a835)
 ---
@@ -523,7 +523,7 @@ index 7fb2b6ca42e1e17094d3eea070e4269f7ec6a121..b3b4ce8745730064c3bf4600c43f1900
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sat, 2 Aug 2025 23:40:11 -0600
-Subject: [PATCH 10/37] Install dso into the proper directory rdl2dso on
+Subject: [PATCH 10/38] Install dso into the proper directory rdl2dso on
  windows
 
 (cherry picked from commit b4b9441eae887035357d166f06cf2130fc0a6db9)
@@ -659,7 +659,7 @@ index b3b4ce8745730064c3bf4600c43f19001318be59..e4c5a3182faeacea77e097c85ba0f312
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Fri, 17 Oct 2025 11:33:34 +1100
-Subject: [PATCH 11/37] Get the Ninja generator to work by ensuring filenames
+Subject: [PATCH 11/38] Get the Ninja generator to work by ensuring filenames
  are unique and not overlapping in targets
 
 (cherry picked from commit 64dc2aeb18d6251ea94838947d5c0907ccd777a1)
@@ -803,7 +803,7 @@ index 5a64ea6e306f2fc58091a12713e1ac3c27a065b8..aeb4bf3c5e837b985dd1403f9659a259
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Fri, 17 Oct 2025 11:34:22 +1100
-Subject: [PATCH 12/37] Allow builds of jsoncpp and log4cplus to be static
+Subject: [PATCH 12/38] Allow builds of jsoncpp and log4cplus to be static
  (needs testing)
 
 (cherry picked from commit 21ee60d41dc119433bcc0f1528dab1dd01ca7082)
@@ -927,7 +927,7 @@ index a30398cc01b43e295bbeca4b1332727d64979985..6d7541641cfbf06b250d1ab4d8cda791
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Fri, 17 Oct 2025 22:40:17 +1100
-Subject: [PATCH 13/37] Ninja compile fix
+Subject: [PATCH 13/38] Ninja compile fix
 
 (cherry picked from commit e48458d2a3b5b030ebc57d1d15cf85ff1b440733)
 ---
@@ -950,7 +950,7 @@ index aeb4bf3c5e837b985dd1403f9659a259466b1599..1191f6443ca0dd6360fdfdeae62880d8
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sun, 16 Nov 2025 09:10:50 +1100
-Subject: [PATCH 14/37] FindTBB.cmake seems to not be re-entrant and fails to
+Subject: [PATCH 14/38] FindTBB.cmake seems to not be re-entrant and fails to
  find tbb in multiple invocations, so there is a simple skip if TBB_FOUND is
  true
 
@@ -983,7 +983,7 @@ index 292203fdbfb97c57a20145ddb5cded3fefea4e83..2762b2c0bd8b1cc2ef24a879bed02b1a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sun, 16 Nov 2025 09:20:06 +1100
-Subject: [PATCH 15/37] Remove CMAKE_CXX_STANDARD from OMR_Platform, we want to
+Subject: [PATCH 15/38] Remove CMAKE_CXX_STANDARD from OMR_Platform, we want to
  eventually use C++20 in vfxplatform-2026 builds
 
 (cherry picked from commit 636b215aab970bedf6bdc2ff251da7ac029e2b30)
@@ -1007,7 +1007,7 @@ index 1191f6443ca0dd6360fdfdeae62880d859255346..a90981162c623de7705f454930f86e28
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sat, 27 Dec 2025 23:00:56 -0700
-Subject: [PATCH 16/37] Find OpenVDB with a version suffix as well
+Subject: [PATCH 16/38] Find OpenVDB with a version suffix as well
 
 (cherry picked from commit dfe5ae147aa683409bc017dcb0d4d2888722bd62)
 ---
@@ -1042,7 +1042,7 @@ index f7f1b4f4578de17e37fa569e730923f0c79a39ed..36fdaa6eda70752bed032f601123b749
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sat, 27 Dec 2025 23:10:58 -0700
-Subject: [PATCH 17/37] Remove generator expression for finding
+Subject: [PATCH 17/38] Remove generator expression for finding
  rdl2_json_exporter, this can be used outside of building rdl2_json_exporter
 
 (cherry picked from commit 29d4a1ea3061d041d5d3efa13089374c52521cec)
@@ -1160,7 +1160,7 @@ index 7d9d1df38a7a1c4357819bb8835789f7bbc7b6a2..c332f9aaafec9c176988bee4689fbff1
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Fri, 2 Jan 2026 22:52:20 -0700
-Subject: [PATCH 18/37] Fixup to finding jsoncpp and log4cplus on linux
+Subject: [PATCH 18/38] Fixup to finding jsoncpp and log4cplus on linux
 
 (cherry picked from commit c9891e49fd8ecf11126deb713c95bc8dbfd36dc3)
 ---
@@ -1243,7 +1243,7 @@ index 6d7541641cfbf06b250d1ab4d8cda791f600b4fa..7712f3322368a64047a6f5878c35405b
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sun, 4 Jan 2026 12:35:54 -0700
-Subject: [PATCH 19/37] Fixups to jsoncpp_static priority
+Subject: [PATCH 19/38] Fixups to jsoncpp_static priority
 
 (cherry picked from commit c940ec1fcf5521a12e6d0d07245ea33fbdbb9777)
 ---
@@ -1279,7 +1279,7 @@ index 45ff66363c2f16e4981ebcd4ce9101e23cf7e620..10ea2bdfd13eb95234706e95ae78629a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Santo <jackloom@gmail.com>
 Date: Thu, 4 Jun 2026 16:24:07 +0200
-Subject: [PATCH 20/37] WIP: preserve local Windows changes before upstream
+Subject: [PATCH 20/38] WIP: preserve local Windows changes before upstream
  sync (20260604_162407)
 
 (cherry picked from commit cba65f562d23413bc7633369ea8d99a584eba9e3)
@@ -1778,7 +1778,7 @@ index a90981162c623de7705f454930f86e28847b1ca7..37dbcb4c11b26b5ed881be005affe129
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Mon, 26 Jan 2026 17:36:14 -0700
-Subject: [PATCH 21/37] Minor fixes to uuid, linux ispc in alternative build
+Subject: [PATCH 21/38] Minor fixes to uuid, linux ispc in alternative build
  systems (ninja)
 
 (cherry picked from commit 09eb772965d711db6a2a119eeaf4c90d0ee6707a)
@@ -1837,7 +1837,7 @@ index 37dbcb4c11b26b5ed881be005affe12903ca6506..ff2dd0d84c9f5147803b6b1b525abc00
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Tue, 27 Jan 2026 16:56:50 -0700
-Subject: [PATCH 22/37] Added _DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR workaround
+Subject: [PATCH 22/38] Added _DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR workaround
  to address breaking change in MSVC that isn't compatible with
  vfxplatform-matching software.
 
@@ -1885,7 +1885,7 @@ index ff2dd0d84c9f5147803b6b1b525abc00062c6b3d..88fddeac28c0de3dfc08da9ff97fbc8c
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Santo <jackloom@gmail.com>
 Date: Thu, 4 Jun 2026 20:22:40 +0200
-Subject: [PATCH 23/37] Avoid duplicate DSO JSON outputs for Ninja
+Subject: [PATCH 23/38] Avoid duplicate DSO JSON outputs for Ninja
 
 (cherry picked from commit 7804bc3bc1611350fdd8bf8169f184655c35ccc8)
 ---
@@ -1916,7 +1916,7 @@ index 282c307ff694f04047f063d71a1806a8b9760319..980779729cc082c407afc64f95b0e2fa
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Santo <jackloom@gmail.com>
 Date: Thu, 4 Jun 2026 21:05:35 +0200
-Subject: [PATCH 24/37] Resolve Python interpreter for ISPC DSO generator
+Subject: [PATCH 24/38] Resolve Python interpreter for ISPC DSO generator
 
 (cherry picked from commit b741d8ba52ccc465da2764c1c18b1425e4cb9112)
 ---
@@ -1973,7 +1973,7 @@ index 980779729cc082c407afc64f95b0e2fa712a630f..fff61ce903d9481e89aefe84ddb001e0
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Santo <jackloom@gmail.com>
 Date: Thu, 4 Jun 2026 21:22:25 +0200
-Subject: [PATCH 25/37] Run ISPC DSO generator through Python on Windows
+Subject: [PATCH 25/38] Run ISPC DSO generator through Python on Windows
 
 (cherry picked from commit c2f0333dd221e4aba6c79e5c034f3fad225a504e)
 ---
@@ -2023,7 +2023,7 @@ index fff61ce903d9481e89aefe84ddb001e07cdac482..7615fcc6b40141f6a70aa2b50d736ab6
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Santo <jackloom@gmail.com>
 Date: Thu, 4 Jun 2026 21:38:40 +0200
-Subject: [PATCH 26/37] Run ISPC DSO generation through Python on Windows
+Subject: [PATCH 26/38] Run ISPC DSO generation through Python on Windows
 
 (cherry picked from commit 228e366d10b5dc09649eb5dd113305f0026a84e6)
 ---
@@ -2044,7 +2044,7 @@ index 7615fcc6b40141f6a70aa2b50d736ab65649d32b..182985d0195b9b59fb81468693abbff2
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Santo <jackloom@gmail.com>
 Date: Thu, 4 Jun 2026 21:32:25 +0200
-Subject: [PATCH 27/37] Run ISPC DSO generator through Python on Windows
+Subject: [PATCH 27/38] Run ISPC DSO generator through Python on Windows
 
 (cherry picked from commit 7742814210b3345c1be1594ba9093da967f0cf8b)
 ---
@@ -2208,7 +2208,7 @@ index 182985d0195b9b59fb81468693abbff23b02061e..74fd2599ca0ea3d2f5baa6a82902205a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Santo <jackloom@gmail.com>
 Date: Sat, 6 Jun 2026 14:25:38 +0200
-Subject: [PATCH 28/37] Fix Windows custom ISPC DSO compilation
+Subject: [PATCH 28/38] Fix Windows custom ISPC DSO compilation
 
 (cherry picked from commit 060ae997183527918d76f8e346ac1038d544adab)
 ---
@@ -2252,7 +2252,7 @@ index 74fd2599ca0ea3d2f5baa6a82902205a9abe4df8..cd3592e7272e4a9b533fb32406fb2155
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Santo <jackloom@gmail.com>
 Date: Sun, 7 Jun 2026 12:12:14 +0200
-Subject: [PATCH 29/37] Fix Windows incremental ISPC builds
+Subject: [PATCH 29/38] Fix Windows incremental ISPC builds
 
 (cherry picked from commit 71e146185d45fb26989d5a77b3555c6adaec124c)
 ---
@@ -2299,7 +2299,7 @@ index cd3592e7272e4a9b533fb32406fb215562d72754..3049126901410cb6b55a02da9bf16ed5
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Santo <jackloom@gmail.com>
 Date: Mon, 8 Jun 2026 11:16:25 +0200
-Subject: [PATCH 30/37] Clean up Windows DSO helper logic
+Subject: [PATCH 30/38] Clean up Windows DSO helper logic
 
 (cherry picked from commit 03493a8192c8e7ac22e758877db60f123cd0e0ec)
 ---
@@ -2455,7 +2455,7 @@ index 3049126901410cb6b55a02da9bf16ed554266929..9d6a1691b9fcda384bdd21f2c0932c5e
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Santo <jackloom@gmail.com>
 Date: Mon, 8 Jun 2026 17:39:15 +0200
-Subject: [PATCH 31/37] Clean up Windows ISPC platform settings
+Subject: [PATCH 31/38] Clean up Windows ISPC platform settings
 
 (cherry picked from commit 9b72c192f6146dd93276177669c31e207fdce7ca)
 ---
@@ -2492,7 +2492,7 @@ index 88fddeac28c0de3dfc08da9ff97fbc8c53a418c8..c4ee25e2512476264138277629200b3d
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Santo <jackloom@gmail.com>
 Date: Mon, 8 Jun 2026 19:26:52 +0200
-Subject: [PATCH 32/37] Update dependency finder modules for Windows
+Subject: [PATCH 32/38] Update dependency finder modules for Windows
 
 (cherry picked from commit 06a734e8e1080c3f00df544ee5091cb8de5c121d)
 ---
@@ -2542,7 +2542,7 @@ index d1735c0477a2d3a54aad0e31b6664fd154a22f79..7d8c4af347d8432d0ad032ac1c1401e4
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Santo <jackloom@gmail.com>
 Date: Wed, 15 Jul 2026 14:40:20 +0200
-Subject: [PATCH 33/37] Export generated ISPC attribute symbols on Windows
+Subject: [PATCH 33/38] Export generated ISPC attribute symbols on Windows
 
 Signed-off-by: Alex Santo <jackloom@gmail.com>
 (cherry picked from commit 933ec1f8569c4f696293bce297fac0bdae797b7b)
@@ -2567,7 +2567,7 @@ index 17008e69349c55e2bdb902563fc8c3d30acd2903..3e07963046567e0712531a4637f005f4
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Santo <jackloom@gmail.com>
 Date: Wed, 15 Jul 2026 14:40:25 +0200
-Subject: [PATCH 34/37] Fix Windows RDL2 JSON exporter integration
+Subject: [PATCH 34/38] Fix Windows RDL2 JSON exporter integration
 
 Signed-off-by: Alex Santo <jackloom@gmail.com>
 (cherry picked from commit c79d7cdf13826a62907a3c9ce6aa47db22ce1873)
@@ -2645,7 +2645,7 @@ index 9d6a1691b9fcda384bdd21f2c0932c5e8f657f87..098defba9380fc8123bba778a0d720b2
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Santo <jackloom@gmail.com>
 Date: Sun, 9 Aug 2026 10:35:49 -0700
-Subject: [PATCH 35/37] Limit deferred RDL2 exporter dependency to Windows
+Subject: [PATCH 35/38] Limit deferred RDL2 exporter dependency to Windows
 
 (cherry picked from commit e1fb8413a6adb01a94c0fb86507b0807e391e106)
 ---
@@ -2674,7 +2674,7 @@ index 098defba9380fc8123bba778a0d720b2e47b96b0..9514975050590857c3de52c8f6a7d0aa
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 03:29:04 +0530
-Subject: [PATCH 36/37] Windows: MSVC build fixes for the vcpkg toolchain
+Subject: [PATCH 36/38] Windows: MSVC build fixes for the vcpkg toolchain
 
 - omr_link_dir(): junctions on Windows (symlinks need admin/Developer Mode)
 - OMR_ISPC_HEADER_ROOT: absolute ISPC header dir on Windows
@@ -2876,7 +2876,7 @@ index c4ee25e2512476264138277629200b3dd6f8d199..ee297d70598e78cdad540a12af4a7bd7
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 05:00:29 +0530
-Subject: [PATCH 37/37] Windows: find renamed openvdb_omr library
+Subject: [PATCH 37/38] Windows: find renamed openvdb_omr library
 
 The Windows vcpkg build renames OpenVDB's DLL so it can't collide with a
 host application's own openvdb.dll (Blender 5.2, Maya).
@@ -2900,3 +2900,28 @@ index 36fdaa6eda70752bed032f601123b749cfb75c8a..767baa6b90a7eec5a73f67bb13e6a694
    HINTS $ENV{OPENVDB_ROOT}/lib $ENV{OpenVDB_ROOT}/lib /usr/local/lib)
  mark_as_advanced(OpenVDB_INCLUDE_DIR OpenVDB_INCLUDE_DIRS OpenVDB_LIBRARIES)
  
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Tue, 22 Dec 2026 13:27:30 +0530
+Subject: [PATCH 38/38] MSVC prelude: the keywords not, and, or
+
+Lets upstream sources keep them, instead of an edit at every use.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ cmake/OMR_MsvcPrelude.h | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/cmake/OMR_MsvcPrelude.h b/cmake/OMR_MsvcPrelude.h
+index 75191f17d8d3c87f77e15b61ca30d28b20fd2339..fa6f29fa34bc7fcb1a2213e83289b06ca7126e38 100644
+--- a/cmake/OMR_MsvcPrelude.h
++++ b/cmake/OMR_MsvcPrelude.h
+@@ -17,6 +17,7 @@
+ #include <array>
+ #include <cstring>
+ #include <functional>
++#include <iso646.h> // `not`, `and`, `or`: MSVC has these keywords only with /permissive-
+ #include <iterator>
+ #include <numeric>
+ #endif

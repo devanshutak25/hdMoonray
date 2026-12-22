@@ -34,7 +34,7 @@ _warned = set()
 
 
 def camera_overrides(scene, engine_type, context):
-    """What the scene's camera asks for beyond MoonRay's defaults."""
+    """What the camera of the (evaluated) scene asks for beyond MoonRay's defaults."""
     s = {}
     obj = scene.camera
     in_camera = engine_type != 'VIEWPORT' or (

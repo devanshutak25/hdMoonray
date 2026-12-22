@@ -1,0 +1,42 @@
+# The recordings of tests/run.py: what normalise() removes and keeps, and how differences() pairs the renders:
+#   python tests/test_run.py
+import tempfile
+from pathlib import Path
+
+from run import differences, normalise, unique
+
+
+def settings(address, folder, alias):
+    """What the extension might send, with the parts that change from run to run."""
+    return {f'moonray:object:/scene/O_{address}': '{"primvars": [{"file": "%s/0.bin"}, "b"], "level": 2}' % folder,
+            f'moonray:light:/scene/O_{address}': f'{{"lightLink": "lightLink_{address.lstrip("0")}"}}',
+            f'moonray:aov:mr_Depth_{alias}': 'state', 'expression': "{'a' CD[<L.>O]"}
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    folders = [Path(tmp, name) for name in ('a', 'b', 'c')]
+    for folder, data in zip(folders, (b'same', b'same', b'other')):
+        folder.mkdir()
+        (folder / '0.bin').write_bytes(data)
+    A, B = '00000212AB34CD5E', '000001F0AB34CD50'
+    a, b, c = (normalise(settings(address, folder.as_posix(), alias), {address: '<Object Cube>'}, [tmp])
+               for address, folder, alias in zip((A, B, B), folders, ('0123abcd', '89abcdef', '89abcdef')))
+    assert a == b and 'moonray:object:/scene/O_<Object Cube>' in a and 'moonray:aov:mr_Depth' in a, (a, b)
+    assert a['expression'] == "{'a' CD[<L.>O]"  # looks like JSON, isn't
+    assert len(differences(a, c)) == 1, differences(a, c)  # the contents of the file
+    assert normalise(f'{tmp}/x.exr', {}, [tmp]) == '<no file x.exr>'
+    assert normalise('D:/elsewhere/x.exr', {}, [tmp]) == 'D:/elsewhere/x.exr'
+
+# Two prims whose IDs have the same name (linked libraries) stay two; only lists without an order are sorted.
+assert normalise({A: 1, B: 2}, {A: '<Object X>', B: '<Object X>'}, []) == {'<Object X>': 1, '<Object X>#2': 2}
+assert normalise({'categories': ['b', 'a'], 'points': [2, 1]}, {}, []) == {'categories': ['a', 'b'], 'points': [2, 1]}
+assert unique('x', ('x', 'x#2')) == 'x#3'
+
+# Renders are paired by file name: one more is one difference, wherever it comes.
+one = {'a.exr': {'samples': 1}, 'c.exr': {'samples': 3, 'xform': [1, 2]}}
+two = {'a.exr': {'samples': 1}, 'b.exr': {'samples': 2}, 'c.exr': {'samples': 3, 'xform': [1, 2]}}
+assert differences(one, one) == []
+assert differences(one, two) == ['b.exr: only in the second: {"samples": 2}']
+assert differences({'c.exr': {'xform': [1, 2]}}, {'c.exr': {'xform': [1, 5]}}) == ['c.exr xform[1]: 2 -> 5']
+assert len(differences({'x': [1]}, {'x': [1, 2]})) == 1
+print('RUN_OK')

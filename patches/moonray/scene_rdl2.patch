@@ -1,21 +1,21 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Mon, 7 Apr 2025 00:13:51 +1000
-Subject: [PATCH 01/26] microhttpd needs to link with DL
+Subject: [PATCH 01/27] microhttpd needs to link with DL
 
 (cherry picked from commit 4486ba1af38dfc30810b00ce1047637d7ea860d2)
 
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Mon, 7 Apr 2025 00:14:31 +1000
-Subject: [PATCH 02/26] Explicit casting needed in recent ISPC versions
+Subject: [PATCH 02/27] Explicit casting needed in recent ISPC versions
 
 (cherry picked from commit 3b09e1e0fb16eeeb71ef571486670037c169a842)
 
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:23:43 +1000
-Subject: [PATCH 03/26] Initial CMake changes to build on windows/MSVC
+Subject: [PATCH 03/27] Initial CMake changes to build on windows/MSVC
 
 (cherry picked from commit c58098fecae9bfa441eee85fdab69eca8129c937)
 ---
@@ -488,7 +488,7 @@ index b15a1fc38e862905680456683c14634b6fb80a4d..9e29cd8ca66739450ff99e6a427f6e53
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:23:57 +1000
-Subject: [PATCH 04/26] Separate endian handling into its own file to better
+Subject: [PATCH 04/27] Separate endian handling into its own file to better
  abstract for OSes, and remove platform header to avoid conflicts bringing in
  winsock2 into everything
 
@@ -686,7 +686,7 @@ index 9572a4648db6a9689182e812fb21b30e65c5ca7a..a6af9823ba9726bdef263dfe1e627f6a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:23:59 +1000
-Subject: [PATCH 05/26] Set text writing to binary to avoid CRLF line endings
+Subject: [PATCH 05/27] Set text writing to binary to avoid CRLF line endings
  on windows
 
 (cherry picked from commit fef527ee222e9a3887c0d6f55a8dc9e03af60ef1)
@@ -750,7 +750,7 @@ index b9979d1f65bb2712894aafc0fcfd86229ea2ad50..1812bd1155cf0f11e54b4c83657cb42b
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:02 +1000
-Subject: [PATCH 06/26] Log4cplus windows unicode abstraction (wchar)
+Subject: [PATCH 06/27] Log4cplus windows unicode abstraction (wchar)
 
 (cherry picked from commit f2f05f7192695e5ea3501309c9dc549b5f680cfb)
 ---
@@ -902,7 +902,7 @@ index c70797c50c0129746a1d586f9a237bb5350b2aa0..ac4c55686d1d0b1d3e21a2f1dde004c6
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:06 +1000
-Subject: [PATCH 07/26] Rename DECLARE_HANDLE to RDL2_DECLARE_HANDLE, to avoid
+Subject: [PATCH 07/27] Rename DECLARE_HANDLE to RDL2_DECLARE_HANDLE, to avoid
  windows.h conflicts
 
 (cherry picked from commit 1621997bf9ab01a5c2f00e0a07f6e90268c80d9f)
@@ -986,7 +986,7 @@ index 14d874b44891ac2f10377c89299e4f1835e1dad0..e3c6f4f76af4cea80824cb64251bce72
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:08 +1000
-Subject: [PATCH 08/26] Adding RDL2_DSO_BUILTIN_API which abstracts
+Subject: [PATCH 08/27] Adding RDL2_DSO_BUILTIN_API which abstracts
  dllimport/dllexport for windows - on other platforms it just sets default
  visbility
 
@@ -1972,7 +1972,7 @@ index 473c97bd143fa8241d2222b383cb9dcae42df35e..ad93ffd8a6c196dfd106155ad5cb4ac7
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:10 +1000
-Subject: [PATCH 09/26] Windows support for common/platform
+Subject: [PATCH 09/27] Windows support for common/platform
 
 (cherry picked from commit 55fa8697bc02cf34ec51b934c31fa1b83bba8062)
 ---
@@ -2320,7 +2320,7 @@ index aabb83a420713115c48c2441c55afccaf2ed2afb..e8ddabd4115251e6be79d97101b14580
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:13 +1000
-Subject: [PATCH 10/26] Windows support for math library (todo: proper sincos
+Subject: [PATCH 10/27] Windows support for math library (todo: proper sincos
  fused function)
 
 (cherry picked from commit b747396d93298f02528df7167e75cce02ed9513b)
@@ -2455,7 +2455,7 @@ index 369da195e593b3a1c0a47551977593780a4b0f25..9daf43b6b63697dfdcc1ab7096f5746d
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:15 +1000
-Subject: [PATCH 11/26] Windows common/rec_time support
+Subject: [PATCH 11/27] Windows common/rec_time support
 
 (cherry picked from commit 787242a47981535cad9a9f8a30767063f0e7a822)
 ---
@@ -2661,7 +2661,7 @@ index 2e97307fee95ff0ce257059d72ec44d45caa6522..d9b0725aac48fd28dd1e380cd1dd47cd
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:17 +1000
-Subject: [PATCH 12/26] Windows support for common/fb_util
+Subject: [PATCH 12/27] Windows support for common/fb_util
 
 (cherry picked from commit 6c86a6c188a916b5d8b24de243d8ee48aa77cf20)
 ---
@@ -2751,7 +2751,7 @@ index 024c07ba5761471bb01f3c572d588829f5742a44..f809758eb399fad1d68a12a34f02b91b
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:19 +1000
-Subject: [PATCH 13/26] Windows support for common/grid_util - winsock2
+Subject: [PATCH 13/27] Windows support for common/grid_util - winsock2
  implementation for sockets, ShmFootmark is commented out
 
 (cherry picked from commit 8d41bda6cafab9fc48014d2977a001449b9404b0)
@@ -3209,7 +3209,7 @@ index 6b7b2720d378ac6977b8bca9a24bc46a0a8b5c54..0b419f240fb26e4edce20b9d8cd54366
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:21 +1000
-Subject: [PATCH 14/26] Windows pdevunit
+Subject: [PATCH 14/27] Windows pdevunit
 
 (cherry picked from commit bc00ca52ff823dd25d32a820c357aa3292600e02)
 ---
@@ -3237,7 +3237,7 @@ index c71418f6d5a7aebe64ff6c952d8dc2a9067f4176..05217fbe71a5732c68a4de159be479c6
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:23 +1000
-Subject: [PATCH 15/26] Windows render/util support - CPU affinity/mask not
+Subject: [PATCH 15/27] Windows render/util support - CPU affinity/mask not
  supported - zero-copy files not supported - floating-point exceptions needs
  testing
 
@@ -4429,7 +4429,7 @@ index 82c67c5adabb2f52787e40936cddb99aa14a2db8..c4f1d8e96ffaab7a8a8837eb616ba2d8
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:25 +1000
-Subject: [PATCH 16/26] Small fix for ValueContainerDequeue MSVC
+Subject: [PATCH 16/27] Small fix for ValueContainerDequeue MSVC
 
 (cherry picked from commit 2e876fdf4fbc868db734217068804f58bc405ead)
 ---
@@ -4455,7 +4455,7 @@ index 542e224f8276ed84b6e3c11c5a21f6fc2d686970..b404ae5f4512f9f3b9c233c37d2339c1
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:27 +1000
-Subject: [PATCH 17/26] Windows scene/rdl2 support - DSO loading abstraction
+Subject: [PATCH 17/27] Windows scene/rdl2 support - DSO loading abstraction
 
 (cherry picked from commit c1593e52d0be660efec9698d1f42e6325a03f301)
 ---
@@ -4717,7 +4717,7 @@ index e19a544a21fc7f29996244868effbaca0dfdaa0d..d19eac2d1d411b0f79e08de5d425a898
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:29 +1000
-Subject: [PATCH 18/26] Small fixes for rdl2_cmd - windows
+Subject: [PATCH 18/27] Small fixes for rdl2_cmd - windows
 
 (cherry picked from commit e081ef8d89c722f376622c2e1ce5024841384e3d)
 ---
@@ -4762,7 +4762,7 @@ index 57517e48e1b75b0dd1257d70a9e481a3c2369daa..6b07520cf068e4efe809e8b0c14c61f1
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:31 +1000
-Subject: [PATCH 19/26] Warning removals of bool tests - windows
+Subject: [PATCH 19/27] Warning removals of bool tests - windows
 
 (cherry picked from commit 7ac6a090b99046256f76fcc5a04613474b11daf8)
 ---
@@ -4954,7 +4954,7 @@ index 13822588c08f5b19f8a4152e75d54fecdab0b9a8..5179dcbd7d4a4f80a3d2f8725fe8c47f
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:35 +1000
-Subject: [PATCH 20/26] Unit-test fixups for windows - some commented out for
+Subject: [PATCH 20/27] Unit-test fixups for windows - some commented out for
  now
 
 (cherry picked from commit 79a9840dc1db7dffefe7f6111af9c4590986ad80)
@@ -5583,7 +5583,7 @@ index 1ed4941debc57555a9776b7ea24e157a688ae786..c71791cd67d4a64588172f3311e5cee5
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 03:29:39 +0530
-Subject: [PATCH 21/26] Windows: port grid_util, rec_time, Files and fix
+Subject: [PATCH 21/27] Windows: port grid_util, rec_time, Files and fix
  PixelBuffer deleter
 
 - grid_util: PosixCompatWin.h shim (SysV shm/sem fail with ENOSYS), NumaUtil takes the
@@ -6578,7 +6578,7 @@ index bb9e349b17e464bd81245a04ce04f00bb1ad454f..ae92f7b63dbb07c37412b4ed5c753d77
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 04:05:17 +0530
-Subject: [PATCH 22/26] SceneRdl2Config: find Lua with find_package and an
+Subject: [PATCH 22/27] SceneRdl2Config: find Lua with find_package and an
  INTERFACE target
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -6611,7 +6611,7 @@ index 541d3197728002192af0937027397eb1dd54cc32..9a9654c2f84a1e0b6667f4edf793d7bc
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 21:00:03 +0530
-Subject: [PATCH 23/26] findFile: ';' separates search paths on Windows
+Subject: [PATCH 23/27] findFile: ';' separates search paths on Windows
 
 Splitting on ':' turned "D:/dsos" into "D" and "/dsos", which only resolved
 while the current drive was D:. Blender started from its own folder on C: found
@@ -6652,7 +6652,7 @@ index 59959ba4d0726d351e84084cce91eaac53d4dc13..c2284da76d8bcc393a9c6d38b2e7eff1
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 29 Nov 2026 22:20:13 +0530
-Subject: [PATCH 24/26] AsciiWriter: escape strings as Lua literals
+Subject: [PATCH 24/27] AsciiWriter: escape strings as Lua literals
 
 Windows paths in RDLA dumps had unescaped backslashes and didn't re-read.
 
@@ -6717,7 +6717,7 @@ index 1812bd1155cf0f11e54b4c83657cb42b3808158a..d944621759e1be6d6e3e6603956c8811
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 21 Dec 2026 01:31:21 +0530
-Subject: [PATCH 25/26] ThreadExecutor: 8 MB stacks on Windows
+Subject: [PATCH 25/27] ThreadExecutor: 8 MB stacks on Windows
 
 Threads got the host's stack size, 2 MB in Blender. Glitter's
 StochasticFlakesBsdfLobe_sample has a 2.8 MB frame, so it overflowed the
@@ -6802,7 +6802,7 @@ index ec4bde04b78d732dfab287bedd275cba31b38c1f..303c572552362801a07751ec15e83976
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 21 Dec 2026 01:31:31 +0530
-Subject: [PATCH 26/26] DsoFinder, SceneContext: skip unreadable directories on
+Subject: [PATCH 26/27] DsoFinder, SceneContext: skip unreadable directories on
  search paths
 
 PATH can hold directories the process may not read (the SYSTEM profile's
@@ -6861,3 +6861,29 @@ index bc8f948b29077acd75076f88c1f710f2f2b8d75b..40afce259d9a4bf00e2b9c81b309d20f
                  // If the file is a valid DSO, then create a SceneClass from it.
                  if (Dso::isValidDso(dirEntry.path().string(), mProxyModeEnabled)) {
                      // Class name is the file name without ".so" (or
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Tue, 22 Dec 2026 14:54:51 +0530
+Subject: [PATCH 27/27] Windows: createDirectories skips the drive
+
+_mkdir("D:") fails unless D: is the current drive, so RDLA files were
+silently not written.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ lib/render/util/Files.cc | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/lib/render/util/Files.cc b/lib/render/util/Files.cc
+index c2284da76d8bcc393a9c6d38b2e7eff1a3fbf088..9aecb6fd43454044b3e91aed09243a7e5c05d92f 100644
+--- a/lib/render/util/Files.cc
++++ b/lib/render/util/Files.cc
+@@ -323,6 +323,7 @@ createDirectories(const std::string& path)
+     while ((pos = path.find_first_of("/\\", pos + 1)) != std::string::npos) {
+         std::string dir = path.substr(0, pos);
+         #if defined(_WIN32)
++            if (dir.back() == ':') continue; // a drive: _mkdir fails unless it is the current one
+             if (_mkdir(dir.c_str()) != 0 && errno != EEXIST) {
+         #else
+             if (mkdir(dir.c_str(), 0777) != 0 && errno != EEXIST) {

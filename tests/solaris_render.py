@@ -1,3 +1,4 @@
+# Renders a small Solaris stage with MoonRay, from hython, to $MOONRAY_TEST_OUT. Fails if no image was written.
 import os
 import hou
 
@@ -42,5 +43,8 @@ rop.setInput(0, settings)
 rop.parm("renderer").set("HdMoonrayRendererPlugin")
 rop.parm("outputimage").set(out)
 rop.parm("husk_all_aovs").set(0) if rop.parm("husk_all_aovs") else None
+if os.path.exists(out):
+    os.remove(out)  # an earlier run's image would pass for this one's
 rop.render(verbose=True, output_progress=True)
-print("rendered:", out, os.path.exists(out))
+assert os.path.exists(out), f"no image written to {out}"
+print("MOONRAY_TEST_OK", out)

@@ -1,7 +1,7 @@
 # Light group passes: two lights, an emissive cube and the world, each in its own light group, rendered by MoonRay
 # into a multilayer EXR. Checks each Combined_<group> pass has the right channels, isn't empty, that the groups sum
 # to the Combined pass, and that the compositor's Render Layers node offers the passes:
-#   blender.exe -b --factory-startup --python tests\blender_lightgroups.py -- <addon_parent> <out.exr> [auto|vectorized|scalar|xpu]
+#   blender.exe -b --factory-startup --python tests\blender_lightgroups.py -- <addon_parent> <out_dir> [auto|vectorized|scalar|xpu]
 import sys
 from pathlib import Path
 
@@ -11,7 +11,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import harness  # noqa: E402
 
-out, *mode = harness.start()
+out_dir, *mode = harness.start_in_dir()
+out = out_dir / 'lightgroups.exr'
 import moonray_hydra  # noqa: E402
 
 scene = bpy.context.scene
@@ -81,4 +82,4 @@ err = np.abs(total - combined).mean() / combined.mean()
 print(f'MRLG combined mean {combined.mean(axis=(0, 1)).round(4).tolist()}, sum of groups '
       f'{total.mean(axis=(0, 1)).round(4).tolist()}, relative error {err:.4f}')
 assert err < 0.02, f"light groups don't add up to Combined (relative error {err:.4f})"
-print("MOONRAY_TEST_OK", out)
+print("MOONRAY_TEST_OK")

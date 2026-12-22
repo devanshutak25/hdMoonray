@@ -1,7 +1,7 @@
 # Translator check, per Blender Math / Vector Math operation and texture node: an emission plane rendered by MoonRay
 # (scalar and vectorized) and Cycles, compared by min/max/trimmed mean of |value|.
-#   blender.exe -b --factory-startup --python tests\blender_node_sweep.py -- <addon_parent> <out_prefix> [op...]
-# Writes <out_prefix>_sweep.txt. Fails if scalar and vectorized MoonRay disagree, or a trimmed mean is off Cycles' by more
+#   blender.exe -b --factory-startup --python tests\blender_node_sweep.py -- <addon_parent> <out_dir> [op...]
+# Writes <out_dir>/sweep.txt. Fails if scalar and vectorized MoonRay disagree, or a trimmed mean is off Cycles' by more
 # than 2% + 0.02 (12% for ops with singularities; Gabor is approximated and only reported). Voronoi features use MoonRay's
 # own random points, so only their statistics can match (Scale 40: about 1600 cells in view).
 import sys, bpy
@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import harness  # noqa: E402
 
-out, *only = harness.start()
+out_dir, *only = harness.start_in_dir()
 s = bpy.context.scene
 bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete()
 bpy.ops.mesh.primitive_plane_add(size=2); plane = bpy.context.object
@@ -109,7 +109,7 @@ for kind, op in cases:
     for eng, mode in (('HYDRA_MOONRAY', 'scalar'), ('HYDRA_MOONRAY', 'vectorized'), ('CYCLES', 'cycles')):
         s.render.engine = eng
         if eng == 'HYDRA_MOONRAY': s.moonray.execution_mode = mode
-        f = f'{out}_{mode}.exr'; harness.render(f)
+        f = str(out_dir / f"{kind}_{op.replace(':', '_')}_{mode}.exr"); harness.render(f)
         r[mode] = stats(f)
     tol = lambda a, b: all(abs(x - y) <= 0.02 * max(1.0, abs(y)) + 0.02 for x, y in zip(a, b))
     flag = ('OK ' if tol(r['scalar'], r['vectorized']) else 'VEC') + (' ' if tol(r['scalar'], r['cycles']) else ' CYC')
@@ -120,6 +120,6 @@ for kind, op in cases:
     mean_off = abs(r['scalar'][2] - r['cycles'][2]) > rel * max(1.0, abs(r['cycles'][2])) + 0.02
     if flag.startswith('VEC') or (mean_off and op not in APPROX):
         bad.append(line)
-open(out + '_sweep.txt', 'w').write('\n'.join(lines))
+(out_dir / 'sweep.txt').write_text('\n'.join(lines))
 print('SWEEP_DONE', len(lines), 'cases,', len(bad), 'failing')
 harness.finish(bad)

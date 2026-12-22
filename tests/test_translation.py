@@ -178,10 +178,10 @@ for name, attr in [('AttributeMap', 'primitive_attribute_name')] + [
     assert b.reads == {('Mask', k) for k in ANY}, (name, b.reads)
 
 # every material of the scene: with an override, all of them read what the override reads
-def settings(override, *materials):
+def settings(override, *materials, instances=()):
     scene = NS(render=NS(resolution_x=2, resolution_y=1, pixel_aspect_x=1, pixel_aspect_y=1))
-    return export.material_overrides(NS(view_layer=NS(material_override=override), ids=materials, object_instances=[],
-                                        scene=scene))
+    return export.material_overrides(NS(view_layer_eval=NS(material_override=override), ids=materials,
+                                        object_instances=instances, scene_eval=scene))
 
 
 def reading(name):
@@ -200,6 +200,46 @@ broken.node_tree.get_output_node = lambda engine: 1 / 0
 result, reads = settings(None, broken, one)
 assert result['material'][broken] is None and result['material'][one]
 assert reads == {id(broken): {('Second', 'vec2')}, id(one): {('one', 'color')}}, reads
+
+# Generated: the texture space of the first mesh showing each material, also under an override; looked up only if read
+def shown(material, location, size):
+    data = NS(texspace_location=location, texspace_size=size)
+    return NS(object=NS(type='MESH', data=data, material_slots=[NS(material=None), NS(material=material)]))
+
+
+class Instances(list):
+    scans = 0
+
+    def __iter__(self):
+        self.scans += 1
+        return super().__iter__()
+
+
+def generated():
+    e = emitter()
+    link(node('ShaderNodeTexCoord', outputs=[('Generated', 'VECTOR')]), e, 'Color')
+    return material(e)
+
+
+def transforms(override, *materials):
+    """({material: (scale, offset) of its Generated coordinates}, number of scans of the instances)"""
+    # one: a box from -1 to 1 (scale 1/2, offset 1/2). two: 0 to 8 (1/8, 0). The last mesh comes too late to count.
+    instances = Instances([NS(object=NS(type='LIGHT')), shown(one, (0, 0, 0), (1, 1, 1)),
+                           shown(two, (4, 4, 4), (4, 4, 4)), shown(one, (9, 9, 9), (9, 9, 9))])
+    found = settings(override, *materials, instances=instances)[0]['material']
+    out = {}
+    for m, networks in found.items():
+        params = {n['type']: n['params'] for n in networks['surface']['nodes']}
+        out[m] = params.get('ND_multiply_vector3', {}).get('in2'), params.get('ND_add_vector3', {}).get('in2')
+    return out, instances.scans
+
+
+one, two, unused = generated(), generated(), generated()
+want = {one: ([0.5] * 3, [0.5] * 3), two: ([0.125] * 3, [0.0] * 3)}
+assert transforms(None, one, two, unused) == ({**want, unused: (None, None)}, 1)
+clay = generated()
+assert transforms(clay, one, two) == (want, 1), transforms(clay, one, two)
+assert transforms(reading('x'), one, two)[1] == 0
 
 # --- presence of a shared material: other uses keep it, whichever comes first --------------------------------
 for swap in (False, True):

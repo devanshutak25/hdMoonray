@@ -1,10 +1,11 @@
 # Panels and operators for objects, lights, cameras and passes. The Render tab's are in settings.py.
 import re
+from itertools import groupby
 
 import bpy
-from bpy.props import EnumProperty
+from bpy.props import EnumProperty, StringProperty
 
-from . import bake, objects
+from . import bake, objects, passes
 from .passes import LIGHTS
 
 ENGINE_ID = 'HYDRA_MOONRAY'
@@ -47,6 +48,127 @@ class MOONRAY_OT_reload_textures(bpy.types.Operator):
 
 
 # --- view layer ----------------------------------------------------------------------------------------------
+
+class MoonRayAOV(bpy.types.PropertyGroup):
+    name: StringProperty(name="Name", default="AOV", description="Render pass name")
+    kind: EnumProperty(name="Type", default='lpe', items=[
+        ('lpe', "Light Path", "Light path expression (OSL syntax), e.g. C<RD>L or CG[<L.>O]"),
+        ('shader', "Material", "Material AOV, e.g. albedo, D.color, R.albedo, emission"),
+        ('primvars', "Primvar", "Primitive attribute (geometry primvar) by name, as color"),
+        ('state', "State Variable", "Shading state: position, normals, UVs, derivatives, depth, motion")])
+    expression: StringProperty(name="Expression")
+    state_variable: EnumProperty(name="Variable", items=[(k, k, f"{v} channel(s)")
+                                                         for k, v in passes.STATE_VARIABLES.items()])
+
+
+class MOONRAY_RENDER_PT_passes(Panel):
+    bl_label = "Passes"
+    bl_context = 'view_layer'
+
+    def draw(self, context):
+        layout, layer = self.setup(), context.view_layer
+        for heading, group in groupby(passes.BUILTIN_PASSES, key=lambda p: p[-1]):
+            col = layout.column(heading=heading, align=True)
+            for flag, *_ in group:
+                col.prop(layer, flag)
+
+
+class MOONRAY_RENDER_PT_cryptomatte(Panel):
+    bl_label = "Cryptomatte"
+    bl_parent_id = 'MOONRAY_RENDER_PT_passes'
+    bl_context = 'view_layer'
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        layout, layer = self.setup(), context.view_layer
+        col = layout.column(heading="Include", align=True)
+        for flag, name in passes.CRYPTO_TYPES:
+            col.prop(layer, flag, text=name.removeprefix('Crypto'))
+        kind = passes.crypto_type(layer)
+        if sum(getattr(layer, flag) for flag, _ in passes.CRYPTO_TYPES) > 1:
+            layout.label(text=f"MoonRay renders one type: {kind.removeprefix('Crypto')}", icon='INFO')
+        col = layout.column()
+        col.active = kind is not None
+        col.prop(layer, 'pass_cryptomatte_depth', text="Levels")
+        col.prop(context.scene.moonray, 'cryptomatte_multi_presence')
+
+
+class MOONRAY_RENDER_PT_override(Panel):
+    bl_label = "Override"
+    bl_context = 'view_layer'
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        self.setup().prop(context.view_layer, 'material_override')
+
+
+class MOONRAY_UL_aovs(bpy.types.UIList):
+    def draw_item(self, context, layout, data, item, icon, active_data, active_propname):
+        row = layout.row(align=True)
+        row.prop(item, 'name', text="", emboss=False)
+        row.label(text=item.bl_rna.properties['kind'].enum_items[item.kind].name)
+
+
+class MOONRAY_OT_aov_add(bpy.types.Operator):
+    bl_idname = 'moonray.aov_add'
+    bl_label = "Add AOV"
+    bl_options = {'UNDO'}
+
+    def execute(self, context):
+        layer = context.view_layer
+        layer.moonray_aovs.add().name = f"AOV{len(layer.moonray_aovs)}"
+        layer.moonray_aov_index = len(layer.moonray_aovs) - 1
+        return {'FINISHED'}
+
+
+class MOONRAY_OT_aov_remove(bpy.types.Operator):
+    bl_idname = 'moonray.aov_remove'
+    bl_label = "Remove AOV"
+    bl_options = {'UNDO'}
+
+    def execute(self, context):
+        layer = context.view_layer
+        if layer.moonray_aovs:
+            layer.moonray_aovs.remove(layer.moonray_aov_index)
+            layer.moonray_aov_index = max(0, min(layer.moonray_aov_index, len(layer.moonray_aovs) - 1))
+        return {'FINISHED'}
+
+
+class MOONRAY_RENDER_PT_aovs(Panel):
+    bl_label = "MoonRay AOVs"
+    bl_parent_id = 'MOONRAY_RENDER_PT_passes'
+    bl_context = 'view_layer'
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        layout, layer = self.layout, context.view_layer
+        row = layout.row()
+        row.template_list('MOONRAY_UL_aovs', "", layer, 'moonray_aovs', layer, 'moonray_aov_index', rows=3)
+        col = row.column(align=True)
+        col.operator('moonray.aov_add', icon='ADD', text="")
+        col.operator('moonray.aov_remove', icon='REMOVE', text="")
+        col.operator_menu_enum('moonray.aov_preset', 'preset', icon='PRESET', text="")
+        if 0 <= layer.moonray_aov_index < len(layer.moonray_aovs):
+            aov = layer.moonray_aovs[layer.moonray_aov_index]
+            col = self.setup().column()
+            col.prop(aov, 'kind')
+            col.prop(aov, 'state_variable' if aov.kind == 'state' else 'expression')
+
+
+class MOONRAY_RENDER_PT_lightgroups(Panel):
+    bl_label = "Light Groups"
+    bl_parent_id = 'MOONRAY_RENDER_PT_passes'
+    bl_context = 'view_layer'
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        layer, row = context.view_layer, self.layout.row()
+        row.template_list('UI_UL_list', 'lightgroups', layer, 'lightgroups', layer, 'active_lightgroup_index', rows=3)
+        col = row.column(align=True)
+        col.operator('scene.view_layer_add_lightgroup', icon='ADD', text="")
+        col.operator('scene.view_layer_remove_lightgroup', icon='REMOVE', text="")
+        self.layout.operator('moonray.lightgroup_per_light')
+
 
 # Ready-made AOVs: name, kind, expression or state variable.
 AOV_PRESETS = {
@@ -92,6 +214,16 @@ class MOONRAY_OT_lightgroup_per_light(bpy.types.Operator):
         return {'FINISHED'}
 
 
+def _lightgroup_panel(context_name, data):
+    def draw(self, context):
+        self.setup().prop_search(getattr(context, data), 'lightgroup', context.view_layer, 'lightgroups',
+                                 text="Light Group")
+
+    return type(f'MOONRAY_{context_name.upper()}_PT_lightgroup', (Panel,), {
+        'bl_label': "Light Group", 'bl_context': context_name, 'bl_options': {'DEFAULT_CLOSED'}, 'draw': draw,
+        'poll': classmethod(lambda cls, context: Panel.poll.__func__(cls, context) and getattr(context, data))})
+
+
 # --- lights --------------------------------------------------------------------------------------------------
 
 class _LightPanel(Panel):
@@ -100,6 +232,48 @@ class _LightPanel(Panel):
     @classmethod
     def poll(cls, context):
         return super().poll(context) and context.light
+
+
+class MOONRAY_LIGHT_PT_light(_LightPanel):
+    bl_label = "Light"
+
+    def draw(self, context):
+        light = context.light
+        self.layout.prop(light, 'type', expand=True)
+        col = self.setup().column()
+        row = col.row(align=True, heading="Temperature")
+        row.prop(light, 'use_temperature', text="")
+        sub = row.row()
+        sub.active = light.use_temperature
+        sub.prop(light, 'temperature', text="")
+        col.prop(light, 'color', text="Tint" if light.use_temperature else "Color")
+        col.prop(light, 'energy')
+        col.prop(light, 'exposure')
+        col.prop(light, 'normalize')
+        if light.type != 'SUN':
+            col.template_ID(light.moonray, 'texture', open='image.open', text="Texture")
+        col.separator()
+        if light.type == 'POINT':
+            col.prop(light, 'shadow_soft_size', text="Radius")
+        elif light.type == 'SPOT':
+            col.prop(light, 'shadow_soft_size', text="Radius")
+            sub = col.column(align=True)
+            sub.prop(light, 'spot_size', text="Angle", slider=True)
+            sub.prop(light, 'spot_blend', slider=True)
+            col.prop(light, 'show_cone')
+        elif light.type == 'SUN':
+            col.prop(light, 'angle')
+        elif light.type == 'AREA':
+            col.prop(light, 'shape')
+            sub = col.column(align=True)
+            if light.shape in {'RECTANGLE', 'ELLIPSE'}:
+                sub.prop(light, 'size', text="Size X")
+                sub.prop(light, 'size_y', text="Y")
+            else:
+                sub.prop(light, 'size')
+            if light.shape in {'SQUARE', 'RECTANGLE'}:
+                col.prop(light, 'spread')
+            col.prop(light.moonray, 'two_sided')
 
 
 class MOONRAY_LIGHT_PT_shadow(_LightPanel):
@@ -155,6 +329,7 @@ class MOONRAY_OT_light_filter_remove(bpy.types.Operator):
     def execute(self, context):
         s = context.light.moonray
         s.filters.remove(s.filter_index)
+        context.light.update_tag()  # removing doesn't
         s.filter_index = max(0, min(s.filter_index, len(s.filters) - 1))
         return {'FINISHED'}
 
@@ -309,8 +484,12 @@ class MOONRAY_CAMERA_PT_aperture(_CameraPanel):
         col.prop(dof, 'aperture_rotation')
 
 
-CLASSES = (MOONRAY_OT_reload_textures, bake.MOONRAY_OT_bake, MOONRAY_OT_aov_preset, MOONRAY_OT_lightgroup_per_light,
+CLASSES = (MoonRayAOV, MOONRAY_RENDER_PT_passes, MOONRAY_UL_aovs, MOONRAY_OT_aov_add, MOONRAY_OT_aov_remove,
+           MOONRAY_RENDER_PT_cryptomatte, MOONRAY_RENDER_PT_lightgroups, MOONRAY_RENDER_PT_aovs,
+           MOONRAY_RENDER_PT_override, MOONRAY_LIGHT_PT_light,
+           MOONRAY_OT_reload_textures, bake.MOONRAY_OT_bake, MOONRAY_OT_aov_preset, MOONRAY_OT_lightgroup_per_light,
            MOONRAY_LIGHT_PT_shadow, MOONRAY_UL_light_filters, MOONRAY_OT_light_filter_add,
            MOONRAY_OT_light_filter_remove, MOONRAY_LIGHT_PT_filters, MOONRAY_OBJECT_PT_visibility,
            MOONRAY_OBJECT_PT_subdivision, MOONRAY_OBJECT_PT_curves, MOONRAY_OBJECT_PT_motion_blur,
-           MOONRAY_OBJECT_PT_offsets, MOONRAY_CAMERA_PT_panorama, MOONRAY_CAMERA_PT_aperture)
+           MOONRAY_OBJECT_PT_offsets, MOONRAY_CAMERA_PT_panorama, MOONRAY_CAMERA_PT_aperture,
+           _lightgroup_panel('object', 'object'), _lightgroup_panel('world', 'world'))

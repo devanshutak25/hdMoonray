@@ -9,8 +9,8 @@ import math
 
 import mathutils
 
-from . import host, nodes
-from .export import C3, FLOAT, TRANSLATORS, V, V3, Builder, _image_path, _image_srgb
+from . import host, images, nodes
+from .export import C3, FLOAT, TRANSLATORS, V, V3, Builder
 
 
 class WorldBuilder(Builder):
@@ -46,15 +46,13 @@ def _equirect_uv(b, d):
 
 def _environment(b, n, out):
     """Environment Texture on the dome: an ImageMap looked up by direction."""
-    path = _image_path(n.image)
-    if not path:
-        b.warn(f"Image '{n.image.name if n.image else '(none)'}' isn't saved to a file")
+    image = images.image_map(n.image, b.warn)
+    if not image:
         return V(C3, (1.0, 0.0, 1.0))
     d = b.inp(n, 'Vector', V3, default=b.direction)
     if getattr(n, 'projection', 'EQUIRECTANGULAR') != 'EQUIRECTANGULAR':
         b.warn("Mirror ball environments are approximated as equirectangular")
-    return b.node('ImageMap', C3, {'texture': {'asset': path}, 'gamma': 'on' if _image_srgb(n.image) else 'off',
-                                    'texture_coordinates': 'input texture coordinates',
+    return b.node('ImageMap', C3, {**image, 'texture_coordinates': 'input texture coordinates',
                                     'input_texture_coordinates': _equirect_uv(b, d)})
 
 
@@ -186,11 +184,14 @@ def _override(world):
             params.update(texture="", color=list(color_in.default_value)[:3], intensity=strength_in.default_value)
             return result
         if not strength_in.is_linked and src is not None and src.bl_idname == 'ShaderNodeTexEnvironment' \
-                and _image_path(src.image) and src.projection == 'EQUIRECTANGULAR':
+                and src.projection == 'EQUIRECTANGULAR':
             vec = _linked_node(src.inputs['Vector'])
-            if vec is None or vec.bl_idname == 'ShaderNodeTexCoord' or (
-                    vec.bl_idname == 'ShaderNodeMapping' and _rotation_only(vec)):
-                params.update(texture={'asset': _image_path(src.image)}, color=[1.0, 1.0, 1.0],
+            plain = vec is None or vec.bl_idname == 'ShaderNodeTexCoord' or (
+                vec.bl_idname == 'ShaderNodeMapping' and _rotation_only(vec))
+            # Without a warning: an image the EnvLight can't take goes on to the ImageMap below, which gives its own.
+            texture = plain and images.texture(src.image, lambda message: None)
+            if texture:
+                params.update(texture=texture, color=[1.0, 1.0, 1.0],
                               intensity=strength_in.default_value)
                 return result
         # Anything else: a procedural environment on a MeshLight dome.
@@ -199,6 +200,8 @@ def _override(world):
         if color.const is not None:
             params.update(texture="", color=list(color.const), intensity=1.0)
             return result
+        for name in sorted({name for name, _ in b.reads}):
+            b.warn(f"attribute '{name}' isn't available in a world; using its default")
         # texture="": Blender's export puts a placeholder colour image on the dome, which would tint the map.
         params.update(texture="", color=[1.0, 1.0, 1.0], intensity=1.0)
         result['map'] = b.network(color)
@@ -210,7 +213,7 @@ def _override(world):
 
 def world_overrides(depsgraph):
     try:
-        override = _override(depsgraph.scene.world)
+        override = _override(depsgraph.scene_eval.world)
     except Exception as e:  # never lose the render over the world: fall back to Blender's export
         print(f"MoonRay: the world couldn't be translated ({e!r}); using Blender's export")
         override = None

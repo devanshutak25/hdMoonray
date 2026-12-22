@@ -80,9 +80,11 @@ def crypto_type(layer, warn=False):
 
 
 def _crypto_names(depsgraph, kind):
-    """{object or material: name} whose hashes are the cryptomatte ids; like in Cycles, an instance has its source's."""
+    """{object or material: name} whose hashes are the cryptomatte ids; like in Cycles, an instance has its source's,
+    and a material the name of the one that overrides it."""
     if kind == 'CryptoMaterial':
-        return {idb: idb.name for idb in depsgraph.ids if idb.id_type == 'MATERIAL'}
+        override = depsgraph.view_layer_eval.material_override
+        return {idb: (override or idb).name for idb in depsgraph.ids if idb.id_type == 'MATERIAL'}
     names = {}
     for ob in (*depsgraph.objects, *{i.instance_object for i in depsgraph.object_instances if i.is_instance}):
         top = ob
@@ -133,6 +135,11 @@ def enabled_passes(layer):
             channels, token = 3, f'{aov.kind}:{aov.expression}'
         out.append((aov.name, token, channels, *_CHANNEL_IDS[channels]))
     return out
+
+
+def attributes_read(layer):
+    """The attributes the view layer's primvar AOVs show, as (name, primvar kind) like Builder.reads (export.py)."""
+    return {(aov.expression, 'color') for aov in layer.moonray_aovs if aov.kind == 'primvars' and aov.expression}
 
 
 def pass_overrides(depsgraph):

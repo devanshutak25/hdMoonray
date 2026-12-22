@@ -1,9 +1,10 @@
 r"""Zip self-contained Blender and Houdini builds of the MoonRay plugin for testers.
 
-Each zip carries the delegate, MoonRay core (bin, rdl2dso, coredata) and only the vcpkg/OIDN DLLs those binaries
-import, with relative paths instead of this machine's build paths.
+Each zip carries the delegate, MoonRay core (bin, rdl2dso, coredata, shaders) and only the vcpkg/OIDN DLLs those
+binaries import, with relative paths instead of this machine's build paths. Stops if a piece is missing.
 
-Run from a shell with the MSVC environment (dumpbin), after `ninja install` in build\core, hd-blender, hd-houdini:
+Run from a shell with the MSVC environment (dumpbin), after `ninja install` in build\core, hd-blender, hd-houdini
+and scripts\stage_houdini.py:
   . scripts\env.ps1; python scripts\package.py [--out build\dist]
 
 Writes moonray_blender_<version>.zip (Blender: Preferences > Get Extensions > Install from Disk) and
@@ -49,7 +50,7 @@ def lib_index():
 
 def dependents(path):
     # Not dll_clash_check.imports: that drops DLLs imported only by ordinal (jpeg62, libexpat).
-    out = subprocess.run(['dumpbin', '/nologo', '/dependents', path], capture_output=True, text=True).stdout
+    out = subprocess.run(['dumpbin', '/nologo', '/dependents', path], capture_output=True, text=True, check=True).stdout
     return {m.lower() for m in re.findall(r'^\s+(\S+\.dll)\s*$', out, re.M | re.I)}
 
 
@@ -65,11 +66,18 @@ def closure(seeds, idx):
 
 
 def stage(dcc, dst, idx):
-    """Copy delegate + core into dst as bin/, plugin/, rdl2dso/, coredata/."""
+    """Copy delegate + core into dst as bin/, plugin/, rdl2dso/, coredata/, shaders/."""
     src = os.path.join(INSTALL, dcc)
     shutil.copytree(os.path.join(src, 'plugin'), os.path.join(dst, 'plugin'))
-    shutil.copytree(os.path.join(CORE, 'rdl2dso'), os.path.join(dst, 'rdl2dso'))
-    shutil.copytree(os.path.join(CORE, 'coredata'), os.path.join(dst, 'coredata'))
+    for d in ('rdl2dso', 'coredata', 'shaders'):
+        shutil.copytree(os.path.join(CORE, d), os.path.join(dst, d))
+    # Without these MoonRay renders on the CPU, and Houdini has no MoonRay nodes: nobody would see an error.
+    need = [os.path.join(dst, 'shaders', 'OptixGPUPrograms.ptx')]
+    if dcc == 'houdini':
+        need.append(os.path.join(dst, 'plugin', 'houdini', 'otls'))
+    for path in need:
+        if not os.path.exists(path):
+            raise SystemExit(f'{path} is missing: see the steps at the top of package.py')
     bindir = os.path.join(dst, 'bin')
     os.makedirs(bindir)
     seeds = [os.path.join(src, 'bin', 'hydramoonray.dll')]
@@ -100,11 +108,13 @@ def main():
     ext_src = os.path.join(INSTALL, 'blender', 'addon', 'moonray_hydra')
     with open(os.path.join(ext_src, 'blender_manifest.toml'), 'rb') as f:
         version = tomllib.load(f)['version']
-    shutil.rmtree(args.out, ignore_errors=True)
+    work = os.path.join(args.out, 'stage')
+    if os.path.exists(work):  # only what this script made: --out may hold other things
+        shutil.rmtree(work)
     idx = lib_index()
 
     # Blender: everything inside the extension, so "Install from Disk" works as is. paths.json is relative to it.
-    ext = os.path.join(args.out, 'stage', 'moonray_hydra')
+    ext = os.path.join(work, 'moonray_hydra')
     shutil.copytree(ext_src, ext, ignore=shutil.ignore_patterns('__pycache__', 'paths.json'))
     stage('blender', ext, idx)
     with open(os.path.join(ext, 'paths.json'), 'w') as f:
@@ -113,7 +123,7 @@ def main():
     zip_dir(ext, os.path.join(args.out, f'moonray_blender_{version}.zip'))
 
     # Houdini: a folder plus a package file whose one absolute path the tester sets.
-    hou = os.path.join(args.out, 'stage', 'moonray_houdini')
+    hou = os.path.join(work, 'moonray_houdini')
     stage('houdini', hou, idx)
     os.makedirs(os.path.join(hou, 'packages'))
     pkg = {'enable': True, 'load_package_once': True, 'env': [

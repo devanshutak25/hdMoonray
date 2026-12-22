@@ -40,7 +40,44 @@ Upstream MoonRay supports Linux/macOS only. The Windows port started from the co
 
 ## Test commands
 
-Run from the repository root.
+Run from the repository root. `tests/run.py` needs plain Python, Blender 5.3 (`HDMOONRAY_BLENDER` names another
+`blender.exe`) and the installed delegate:
+
+```powershell
+python tests\run.py                      # everything that checks itself: minutes, longer on a busy machine
+python tests\run.py test_host blender_objects
+python tests\run.py --addon build\dist\stage   # an installed or packaged copy (the folder that holds moonray_hydra)
+python tests\run.py --record before      # then edit, record again and compare
+python tests\run.py --record after
+python tests\run.py --compare before after
+```
+
+It copies the extension from the working tree into `build\tests` together with the installed `paths.json`, so edits are
+tested without installing. Images and logs go to `build\tests\run` (`run2` if another run is using it), emptied by each
+run. `-j N` sets how many scripts run at a time.
+
+A recording holds every setting the extension sends to Hydra, per script and output file, so a refactoring should give 0
+differences. Renders take 1 sample then: a script's own checks may fail, which is noted, not counted as a failure.
+
+`test_*.py` need no Blender (`tests/plain.py` loads the extension's modules). The Blender scripts share
+`tests/harness.py`; the comment at the top of each says what it checks. Only when named:
+
+- judged by eye, mostly `*_moonray.png` / `*_cycles.png` pairs: `blender_bump`, `blender_cameras`, `blender_cornell`,
+  `blender_lights`, `blender_material_gallery`, `blender_materials`, `blender_showcase`, `blender_world`;
+- opening a Blender window: `blender_ui` (screenshots of the Properties tabs and some nodes, to review the layout) and
+  `blender_viewport_gui` (checks the viewport by screenshot).
+
+Some scripts take extra arguments (a test or case name, a Cryptomatte type, an execution mode). Run those directly; all
+have the same command line, with absolute paths:
+
+```powershell
+& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup --python-exit-code 1 `
+  --python $PWD\tests\blender_objects.py -- $PWD\install\blender\addon $PWD\build\objects instances
+# after `--`: <addon_parent> <out_dir> [extra...]
+# Debug: $env:HDMOONRAY_RDLA_OUTPUT='build/blender_scene.rdla'; $env:HDM_LOG_FILE='stdout' (prim syncs)
+```
+
+MoonRay itself, and Houdini:
 
 ```powershell
 . scripts\moonray_env.ps1               # runtime PATH, RDL2_DSO_PATH, MOONRAY_CLASS_PATH
@@ -50,7 +87,7 @@ moonray.exe -in src\openmoonray\testdata\box.rdla -out build\box.exr
 & "C:\Program Files\Side Effects Software\Houdini 22.0.429\bin\husk.exe" --renderer HdMoonrayRendererPlugin `
   --camera /cam --res 640 480 -o build\out.exr tests\scene_basic.usda
 
-# Full Solaris path, using only the package file (no manual env):
+# Full Solaris path, using only the package file (no manual env). Fails if no image is written:
 $env:HOUDINI_PACKAGE_DIR="$PWD\install\houdini\packages"; $env:MOONRAY_TEST_OUT="$PWD\build\solaris.exr".Replace('\','/')
 & "C:\Program Files\Side Effects Software\Houdini 22.0.429\bin\hython.exe" tests\solaris_render.py
 
@@ -58,43 +95,6 @@ $env:HOUDINI_PACKAGE_DIR="$PWD\install\houdini\packages"; $env:MOONRAY_TEST_OUT=
 $oiio='build\vcpkg_installed\x64-windows\tools\openimageio\oiiotool.exe'
 & $oiio out.exr --ch R,G,B --colorconvert linear sRGB -o out.png;  & $oiio --stats out.exr
 ```
-
-```powershell
-# Blender, headless: registers the extension from install\blender\addon, renders the factory cube (.exr or .png):
-& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup `
-  --python $PWD\tests\blender_render.py -- $PWD\install\blender\addon $PWD\build\blender_cube.exr
-# Expect MOONRAY_TEST_OK; max about 0.51 on the lit faces.
-# Debug: $env:HDMOONRAY_RDLA_OUTPUT='build/blender_scene.rdla'; $env:HDM_LOG_FILE='stdout' (prim syncs)
-```
-
-Parity tests against Cycles (all take `-- <repo>\install\blender\addon <out>`, absolute paths; most write `*_moonray.png` /
-`*_cycles.png` pairs to compare by eye):
-
-| Test | Checks |
-|---|---|
-| `blender_materials.py` | one sphere per material feature |
-| `blender_node_sweep.py` | every Math / Vector Math op and texture node: scalar vs vectorized vs Cycles, fails on mismatch |
-| `blender_moonray_nodes.py` | creates and exports all 113 MoonRay shader nodes, renders a DwaMix of them |
-| `blender_material_gallery.py` | every MoonRay material node (surface, layering, hair on Curves) plus BaseVolume, labelled; writes `material_gallery.png` and `.blend` to `<out_dir>`, fails if a material class has no sample |
-| `blender_cameras.py` | DOF + bokeh, lens shift, ortho, equirect, fisheye (equidistant, equisolid) |
-| `blender_world.py` | constant, HDRI, Mapping-rotated HDRI, procedural (dome), Sky, MoonRay Environment node |
-| `blender_lights.py`, `blender_cornell.py`, `blender_aovs.py` | lights, a Cornell box, every pass and custom AOVs |
-| `blender_bump.py` | Bump (noise, image, invert, strength, chained into Normal Map / Bump) vs Cycles, by eye |
-| `blender_spaces.py` | world/object/render-space vectors (normals, normal maps, Incoming, Reflection, Fresnel) from a rotated camera, per pixel vs Cycles |
-| `blender_translator_gaps.py` | Camera/Window coords, Camera Data, Vector Transform, HSL, Voronoi features, Add Shader, Light Path switch, Preetham sky, fisheye fov, generated/packed images |
-| `blender_cryptomatte.py`, `blender_lightgroups.py` | Cryptomatte (object/material/asset; compositor matte) and light groups (sum to Combined); lightgroups takes an optional exec mode 3rd arg |
-| `blender_objects.py` | ray visibility, light/shadow linking, attributes, subdivision, motion blur (object, deform, camera), light filters, denoising, deep EXR, RDLA, material override, baking, curves, instances, on pixels (17 tests, ~1 min). Optional test names after `<out_dir>` |
-| `blender_ui.py` | **opens a Blender window**: screenshots of every Properties tab and some nodes, to review the layout (`open` as 3rd arg expands the panels) |
-| `blender_preview.py` | material and world previews (black world fails) |
-| `blender_viewport_gui.py` | **opens a Blender window**: viewport checks by screenshot. Optional args: step names, `pre:<step>`. Prints `MOONRAY_GUI_OK n/n` |
-
-The scripts share `tests/harness.py` (start-up, rendering, reading EXRs). It makes Blender exit with code 1 when a
-check fails or the script raises, and also when the extension raises inside a Blender callback, where the script goes
-on and may still print its `*_OK` marker. No Blender option is needed. Only a syntax error in the script itself still
-exits 0: add `--python-exit-code 1` before `--python` to catch that too.
-
-Modules that need no Blender have plain Python tests (seconds): `python tests/test_host.py`, likewise `test_passes.py`,
-`test_catalogue.py` and `test_translation.py` (on stand-ins for node trees). `tests/plain.py` loads the modules.
 
 Blender logs `io.materialx | WARNING Unsupported node: <MoonRay node>` on every sync: its own MaterialX export runs on
 every material and can't read Python nodes. It's harmless (the extension's JSON replaces that network) and there's no
@@ -136,10 +136,10 @@ How the extension gets around Blender's Hydra export (all render settings, from 
   observer/shading normal).
 - **Bump**: `ND_bump_vector3` (materialx_shaders) is a real bump now (Cycles' `svm_node_set_bump`: height re-evaluated
   at states offset by the pixel footprint). Strength blends like Cycles in the translator.
-- **Images**: packed images write their bytes, generated/painted images write EXR (float) or PNG (byte) through OIIO,
-  to `%TEMP%\moonray_blender_images`, named by content hash.
+- **Images** (`images.py`): packed images write their bytes, generated/painted images write EXR (float) or PNG (byte)
+  through OIIO, to `%TEMP%\moonray_blender_images`, named by content hash.
 - **Cryptomatte** (`passes.py`): the extension hashes names like Cycles (MurmurHash3; an instance has its source's
-  name) and sends `moonray:cryptomatte:<prim>`; `Mesh.cc` makes `cryptomatte_id` user data; `CryptoXxxNN`
+  name) and sends `moonray:cryptomatte:<prim>`; `GeometryMixin.cc` makes it user data; `CryptoXxxNN`
   passes are `cryptomatte:<n>` slices resolved by `RndrRenderer::resolveCryptomatte`; manifest goes in through
   `stamp_data_add_field`.
 - **Light groups** (`passes.py`): `Combined_<name>` passes with `lpe:C.*[<L.'g'><O.'g'>]`; labels go as
@@ -147,8 +147,13 @@ How the extension gets around Blender's Hydra export (all render settings, from 
   Emissive meshes are labelled per material (only when all its objects share a group).
 - **Objects** (`objects.py`, `GeometryMixin.cc`): `moonray:object:/scene/O_<addr>` JSON (and `.../SM_<n>` per submesh,
   `/scene/Instancer/O_<addr>` for instanced sources) with `params`, `arrays` (raw files), `primvars`, `xform1`,
-  `categories`. `submeshes()` reproduces the vertex order of Blender's `io/usd/hydra/mesh.cc`: **recheck it when
-  Blender changes** (`attributes_per_material` and `motion_deform` catch a mismatch).
+  `categories`. `submesh_slots()` is the one place that holds Blender's numbering of a mesh's prims, `submeshes()` adds
+  their vertex order, both from `io/usd/hydra/mesh.cc`: **recheck them when Blender changes** (`attributes_per_material`
+  and `motion_deform` catch a mismatch).
+- **Evaluated or original data**: `depsgraph.scene` and `depsgraph.view_layer` are the originals; read `scene_eval` and
+  `view_layer_eval`, only they have the frame's animation. The same for the add-on's own properties. Blender copies an
+  assignment from Python to the evaluated ID only if the property has an update callback: `objects.tagged` gives every
+  property one. Adding or removing collection items (light filters) in Python needs `update_tag()` on the ID.
 - **Changed settings without a dirty prim**: `RenderDelegate::applyHostOverrides()` runs in every `_Execute` and
   re-applies the JSON that changed. A property that *replaces* Hydra data (subdivision) tags the mesh instead, so that
   Blender sends the original again.

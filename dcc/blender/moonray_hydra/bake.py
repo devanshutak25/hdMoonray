@@ -7,7 +7,7 @@ from pathlib import Path
 import bpy
 import numpy as np
 
-from . import host
+from . import host, objects
 from .passes import BUILTIN_PASSES
 
 # type -> (label, view layer flag, pass name, channels)
@@ -69,9 +69,8 @@ def _read_pass(path, name, channels):
 
 def target_images(ob):
     """[(submesh index, image)] for the material slots that have faces."""
-    used = sorted({min(p.material_index, max(len(ob.material_slots) - 1, 0)) for p in ob.data.polygons})
     out = []
-    for i, slot in enumerate(used):
+    for i, slot in enumerate(objects.submesh_slots(ob.data, len(ob.material_slots))[0]):
         mat = ob.material_slots[slot].material if ob.material_slots else None
         mat = mat.original if mat else None
         node = mat.node_tree.nodes.active if mat and mat.node_tree else None

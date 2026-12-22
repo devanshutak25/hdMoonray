@@ -15,10 +15,11 @@ def aov(name, kind, value):
     return NS(name=name, kind=kind, expression='' if kind == 'state' else value, state_variable=value)
 
 
-def view_layer(*flags, name='Layer', depth=6, groups=(), aovs=()):
+def view_layer(*flags, name='Layer', depth=6, groups=(), aovs=(), override=None):
     known = [p[0] for p in passes.BUILTIN_PASSES] + [flag for flag, _ in passes.CRYPTO_TYPES]
     assert set(flags) <= set(known), flags
     return NS(name=name, pass_cryptomatte_depth=depth, lightgroups=[NS(name=g) for g in groups], moonray_aovs=aovs,
+              material_override=override,
               **{f: f in flags for f in known})
 
 
@@ -26,7 +27,8 @@ def settings(layer, objects=(), ids=(), others=(), instanced=()):
     """What a fresh engine sends for the layer's passes, without what is always sent; the metadata."""
     scene = NS(view_layers=[layer, *others])
     instances = [NS(is_instance=True, instance_object=ob, object=NS(data=None)) for ob in instanced]
-    depsgraph = NS(view_layer=layer, objects=objects, ids=ids, scene=scene, object_instances=instances)
+    depsgraph = NS(view_layer=layer, view_layer_eval=layer, objects=objects, ids=ids, scene=scene,
+                   object_instances=instances)
     overrides, meta = passes.pass_overrides(depsgraph)
     always = host.Host().settings(depsgraph)
     return {k: v for k, v in host.Host().settings(depsgraph, overrides).items() if k not in always}, meta
@@ -54,6 +56,10 @@ assert passes.enabled_passes(layer) == [
     ('Path', 'lpe:C<RD>L', 3, 'RGB', 'COLOR'), ('Mat', 'shader:albedo', 3, 'RGB', 'COLOR'),
     ('Prim', 'primvars:Cd', 3, 'RGB', 'COLOR'), ('Normals', 'N', 3, 'RGB', 'COLOR'),
     ('Motion', 'motionvec', 2, 'XY', 'VECTOR'), ('Deep', 'Z', 1, 'X', 'VALUE')]
+
+# What primvar AOVs read from the geometry, for objects.py
+assert passes.attributes_read(layer) == {('Cd', 'color')} and passes.attributes_read(view_layer()) == set()
+assert passes.attributes_read(view_layer(aovs=[aov('Empty', 'primvars', '')])) == set()
 
 # View layers: only the rendered one's passes. An alias stands for one expression, whatever the pass is called
 a = view_layer('use_pass_z', aovs=[aov('Pick', 'shader', 'albedo'), aov('Same', 'lpe', 'C'), aov('Vec', 'state', 'N')])
@@ -99,6 +105,11 @@ for flag, kind, want in ((OBJECT, 'CryptoObject', {'O_000000000000000A': 'Root',
     prefix = f"cryptomatte/{passes.mmh3(f'Layer.{kind}'):08x}"[:-1]
     assert meta[f'{prefix}/name'] == f'Layer.{kind}' and len(meta) == 4, meta
     assert json.loads(meta[f'{prefix}/manifest']) == {n: f'{passes.mmh3(n):08x}' for n in want.values()}
+
+# A material override names every material
+result, meta = settings(view_layer(MATERIAL, override=Block('Clay', 0x10, 'MATERIAL')), objects, ids)
+assert result['moonray:cryptomatte:/scene/M_000000000000000D'] == passes.crypto_id('Clay')
+assert '"Clay"' in next(v for k, v in meta.items() if k.endswith('/manifest'))
 
 # Instances share their source's id, also when the source itself isn't in the scene
 source = Block('Source', 0xF, data=None, parent=root)

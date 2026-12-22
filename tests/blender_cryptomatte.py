@@ -1,8 +1,8 @@
 # Cryptomatte: renders the factory cube and a sphere with MoonRay and Blender's Object cryptomatte (depth 6) into a
 # multilayer EXR, then checks the CryptoObject00..02 layers (4 channels each), the ids (Cryptomatte hashes of the
 # object names, so the compositor can find them) and coverage, the manifest metadata, and that the compositor's
-# Cryptomatte node extracts the cube's matte:
-#   blender.exe -b --factory-startup --python tests\blender_cryptomatte.py -- <addon_parent> <out.exr> [object|material|asset]
+# Cryptomatte node extracts the cube's matte. Last, changes of type with Persistent Data, and a Curves object:
+#   blender.exe -b --factory-startup --python tests\blender_cryptomatte.py -- <addon_parent> <out_dir> [object|material|asset]
 import json
 import sys
 from pathlib import Path
@@ -13,7 +13,8 @@ from bpy_extras.object_utils import world_to_camera_view
 sys.path.insert(0, str(Path(__file__).parent))
 import harness  # noqa: E402
 
-out, *kind = harness.start()
+out_dir, *kind = harness.start_in_dir()
+out = out_dir / 'cryptomatte.exr'
 kind = (kind or ['object'])[0]
 import moonray_hydra  # noqa: E402
 
@@ -81,7 +82,7 @@ crypto.matte_id = names[0]
 tree.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor')
 group_out = tree.nodes.new('NodeGroupOutput')
 tree.links.new(crypto.outputs['Matte'], group_out.inputs[0])
-matte_path = Path(out).with_name('crypto_matte.exr')
+matte_path = out_dir / 'crypto_matte.exr'
 scene.render.image_settings.media_type = 'IMAGE'
 scene.render.image_settings.file_format = 'OPEN_EXR'
 harness.render(matte_path)
@@ -90,4 +91,33 @@ r, c = at(cube)
 rs, cs = at(sphere)
 print(f'MRCM compositor matte: cube {matte[H - 1 - r, c]:.3f}, sphere {matte[H - 1 - rs, cs]:.3f}')
 assert matte[H - 1 - r, c] > 0.95 and matte[H - 1 - rs, cs] < 0.05, "compositor matte is wrong"
-print("MOONRAY_TEST_OK", out)
+
+# With Persistent Data the ids follow the type, also when Cryptomatte is off at first. Curves have ids too.
+data = bpy.data.hair_curves.new('Strands')
+data.add_curves([4] * 40)
+for i, curve in enumerate(data.curves):
+    for j, point in enumerate(curve.points):
+        point.position, point.radius = (0.05 * i - 1, 0, 0.7 * j - 1), 0.04
+data.materials.append(bpy.data.materials.new('StrandMat'))
+strands = bpy.data.objects.new('Strands', data)
+strands.location, strands.parent = (-1.8, -1.9, 0), cube
+scene.collection.objects.link(strands)
+bpy.context.view_layer.update()  # at() reads matrix_world
+scene.compositing_node_group = None
+scene.render.image_settings.media_type = 'MULTI_LAYER_IMAGE'
+scene.render.use_persistent_data = True
+types = {'off': None, 'object': ('Cube', 'Sphere', 'Strands'), 'material': ('Material', 'SphereMat', 'StrandMat'),
+         'asset': ('Cube', 'Sphere', 'Cube')}
+for i, kind in enumerate(('off', 'object', 'material', 'asset', 'off', 'object')):
+    for k in ('object', 'material', 'asset'):
+        setattr(layer, f'use_pass_cryptomatte_{k}', k == kind)
+    path = out_dir / f'kept{i}_{kind}.exr'
+    harness.render(path)
+    if kind == 'off':
+        continue
+    ids = harness.read_exr(path)[0][f'{layer.name}.Crypto{kind.title()}00.r']
+    for ob, name in zip((cube, sphere, strands), types[kind]):
+        got, want = ids[at(ob)], moonray_hydra.passes.crypto_id(name)
+        print(f'MRCM kept {i} {kind} {ob.name}: id {got!r} (want {want!r})')
+        assert got == want, f"{kind} after a change of type: {ob.name} has {got}, not the id of {name}"
+print("MOONRAY_TEST_OK")

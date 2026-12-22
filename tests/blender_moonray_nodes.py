@@ -1,12 +1,12 @@
 # MoonRay shader nodes: creates and exports every one, then renders a material built from them (noise into a
 # DwaBaseMaterial, mixed with a DwaMetalMaterial):
-#   blender.exe -b --factory-startup --python tests\blender_moonray_nodes.py -- <addon_parent> <out.png>
+#   blender.exe -b --factory-startup --python tests\blender_moonray_nodes.py -- <addon_parent> <out_dir>
 import sys, json, bpy
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import harness  # noqa: E402
 
-out, = harness.start()
+out_dir, = harness.start_in_dir()
 from moonray_hydra import export, nodes  # noqa: E402
 scene = bpy.context.scene
 scene.render.engine = 'HYDRA_MOONRAY'
@@ -55,13 +55,13 @@ nt.links.new(mix.outputs[0], outn.inputs['Surface'])
 assert "'DwaMixMaterial'" in str(export.translate_material(mat, '/scene/M_X')[0])
 scene.render.resolution_x, scene.render.resolution_y = 320, 240
 scene.moonray.pixel_samples = 4
-harness.render(out)
+harness.render(out_dir / 'nodes.png')
 # Panel states, values and usage survive save and reload
 m.use_fake_user = True
-blend = str(Path(out).with_suffix('.blend'))
+blend = str(out_dir / 'nodes.blend')
 bpy.ops.wm.save_as_mainfile(filepath=blend)
 bpy.ops.wm.open_mainfile(filepath=blend)
 n = bpy.data.materials['T'].node_tree.nodes[dwa]; s = n.sockets()
 assert not n.panel_states[n.SECTIONS.index('Clearcoat')].is_collapsed and not s['clearcoat'].is_inactive
 assert s['iridescence'].is_linked and s['fuzz'].is_inactive and s['show_clearcoat'].default_value
-print('MOONRAY_TEST_OK', out)
+print('MOONRAY_TEST_OK')

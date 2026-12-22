@@ -7,15 +7,13 @@
 # material's override (host.py; see networkFromJson in Material.cc), which replaces Blender's network per terminal
 # (surface, volume, displacement).
 import colorsys
-import hashlib
+import functools
 import math
 import re
-import tempfile
-from pathlib import Path
 
 import bpy
 
-from . import catalogue, host, nodes
+from . import catalogue, host, images, nodes
 
 FLOAT, V2, V3, C3, C4 = 'float', 'vector2', 'vector3', 'color3', 'color4'
 SIZE = {FLOAT: 1, V2: 2, V3: 3, C3: 3, C4: 4}
@@ -99,7 +97,7 @@ class Builder:
     primvar kind) pairs its nodes read, which objects.py sends."""
 
     def __init__(self, prefix, generated=None, warn=None):
-        self.prefix, self.generated = prefix, generated  # generated: (offset, scale) object -> Generated coords
+        self.prefix, self.generated = prefix, generated  # generated(): (offset, scale) object -> Generated coords
         self._nodes, self._connections, self.uses_moonray, self.reads = [], [], False, set()
         self._spare = set()  # paths of nodes left behind by edits: dropped unless something else uses them
         self.done, self.names, self.groups, self.hint = {}, set(), [], 'n'
@@ -363,8 +361,9 @@ class Builder:
 
     def generated_coords(self):
         p = self.position('object')
-        if self.generated:
-            offset, scale = self.generated
+        transform = self.generated and self.generated()
+        if transform:
+            offset, scale = transform
             p = self.add(self.mul(p, V(V3, scale)), V(V3, offset))
         return p
 
@@ -1664,76 +1663,12 @@ def _tex_coords(b, n):
     return b.inp(n, 'Vector', V3, default=b.generated_coords)
 
 
-# Packed, generated and unsaved (painted) images are written here at export, named by their content.
-IMAGE_CACHE = Path(tempfile.gettempdir()) / 'moonray_blender_images'
-
-
-def _image_path(image):
-    """A file MoonRay can read for a Blender image, or None."""
-    if image is None:
-        return None
-    if image.source in ('FILE', 'TILED') and image.filepath and not image.packed_file and not image.is_dirty:
-        return bpy.path.abspath(image.filepath_raw or image.filepath, library=image.library)
-    if image.source not in ('FILE', 'GENERATED'):
-        return None  # tiled (UDIM) images must be saved; movies and viewers aren't supported
-    stem = re.sub(r'[^\w.-]', '_', bpy.path.display_name_from_filepath(image.filepath) or image.name)
-    if image.packed_file and not image.is_dirty:
-        # The original file's bytes, as packed.
-        data = image.packed_file.data
-        ext = Path(image.filepath).suffix or {'OPEN_EXR': '.exr', 'HDR': '.hdr', 'JPEG': '.jpg', 'TIFF': '.tif',
-                                               'TARGA': '.tga'}.get(image.file_format, '.png')
-        path = IMAGE_CACHE / f'{stem}_{hashlib.sha1(data).hexdigest()[:16]}{ext}'
-        if not path.exists():
-            IMAGE_CACHE.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(data)
-        return str(path)
-    return _save_pixels(image, stem)
-
-
-def _save_pixels(image, stem):
-    """Writes the image's pixels as they are: float images to a half-float EXR (scene linear), byte images to an
-    8-bit PNG with the same bytes (MoonRay decodes sRGB only from 8-bit files). Not with image.save(): that writes
-    display-encoded values for float colour images."""
-    import numpy as np
-    import OpenImageIO as oiio
-    w, h = image.size
-    if not w or not h:
-        return None
-    px = np.empty(w * h * image.channels, dtype=np.float32)
-    image.pixels.foreach_get(px)
-    px = px.reshape(h, w, image.channels)[::-1]  # Blender's rows go bottom-up
-    if image.is_float:
-        px, fmt, ext = np.ascontiguousarray(px), oiio.HALF, '.exr'
-    else:
-        px, fmt, ext = np.ascontiguousarray(np.round(np.clip(px, 0, 1) * 255).astype(np.uint8)), oiio.UINT8, '.png'
-    path = IMAGE_CACHE / f'{stem}_{hashlib.sha1(px.tobytes()).hexdigest()[:16]}{ext}'
-    if not path.exists():
-        IMAGE_CACHE.mkdir(parents=True, exist_ok=True)
-        out = oiio.ImageOutput.create(str(path))
-        if out is None or not out.open(str(path), oiio.ImageSpec(w, h, image.channels, fmt)) or \
-                not out.write_image(px) or not out.close():
-            print(f"MoonRay: couldn't write image '{image.name}' to {path}: {oiio.geterror()}")
-            return None
-    return str(path)
-
-
-def _image_srgb(image):
-    """True if MoonRay should decode the image's file from sRGB."""
-    if image.is_float and (image.packed_file is None or image.is_dirty):
-        return False  # written from Blender's float pixels, which are scene linear
-    return image.colorspace_settings.name.lower().startswith('srgb')
-
-
 @translator('ShaderNodeTexImage', 'ShaderNodeTexEnvironment')
 def image_texture(b, n, out):
-    path = _image_path(n.image)
-    if not path:
-        b.warn(f"Image '{n.image.name if n.image else '(none)'}' isn't saved to a file")
+    image = images.image_map(n.image, b.warn)
+    if not image:
         return V(C3, (1.0, 0.0, 1.0)) if out.identifier == 'Color' else b.f(1.0)
-    if n.image.source == 'TILED':
-        path = re.sub(r'\.1\d{3}\.', '.<UDIM>.', path)
-    p = {'texture': {'asset': path}, 'gamma': 'on' if _image_srgb(n.image) else 'off',
-         'wrap_around': getattr(n, 'extension', 'REPEAT') == 'REPEAT',
+    p = {**image, 'wrap_around': getattr(n, 'extension', 'REPEAT') == 'REPEAT',
          'alpha_only': out.identifier == 'Alpha'}
     if n.bl_idname == 'ShaderNodeTexEnvironment':
         b.warn("Environment Texture on a surface isn't supported; using UVs")
@@ -2055,31 +1990,32 @@ TERMINALS = (('surface', 'Surface', 'shader'), ('volume', 'Volume', 'volume'),
              ('displacement', 'Displacement', 'displacement'))
 
 
-def _generated(material, depsgraph):
-    """Object -> Generated coordinate transform from the first mesh using the material (texture space)."""
+def _texture_spaces(depsgraph):
+    """{material: object -> Generated coordinate transform, from the first mesh using it (texture space)}"""
+    spaces = {}
     for inst in depsgraph.object_instances:
         obj = inst.object
-        if obj.type != 'MESH' or not any(s.material == material for s in obj.material_slots):
+        if obj.type != 'MESH':
             continue
-        loc, size = obj.data.texspace_location, obj.data.texspace_size
-        scale = tuple(0.5 / s if s else 1.0 for s in size)
-        return tuple(0.5 - l * sc for l, sc in zip(loc, scale)), scale
-    return None
+        for material in {s.material for s in obj.material_slots if s.material} - spaces.keys():
+            loc, size = obj.data.texspace_location, obj.data.texspace_size
+            scale = tuple(0.5 / s if s else 1.0 for s in size)
+            spaces[material] = tuple(0.5 - l * sc for l, sc in zip(loc, scale)), scale
+    return spaces
 
 
-def translate_material(material, prim_path, depsgraph=None, always=True):
+def translate_material(material, prim_path, depsgraph=None, always=True, generated=None):
     """({terminal: network}, or None to keep Blender's own export; the Builder.reads of the networks).
-    always=False translates only materials that use MoonRay nodes."""
+    always=False translates only materials that use MoonRay nodes. generated: see Builder."""
     tree = material.node_tree if material.use_nodes else None
     out = tree and tree.get_output_node('CYCLES')
     if not out:
         return None, set()
-    generated = _generated(material, depsgraph) if depsgraph is not None else None
     networks, reads, warnings, moonray = {}, set(), [], False
     for terminal, socket_name, want in TERMINALS:
         b = Builder(f'{prim_path}/mr_{terminal}', generated, warnings)
         if depsgraph is not None:
-            r = depsgraph.scene.render
+            r = depsgraph.scene_eval.render
             b.aspect = (r.resolution_x * r.pixel_aspect_x) / max(r.resolution_y * r.pixel_aspect_y, 1e-6)
         v = b.source(out.inputs[socket_name])
         if v is None:
@@ -2119,12 +2055,15 @@ def material_overrides(depsgraph):
     """(Overrides for every material in the depsgraph, {material's address: the attributes it reads} for
     objects.object_overrides)."""
     networks, reads = {}, {}
-    override = depsgraph.view_layer.material_override  # every surface shows this material (clay renders)
+    override = depsgraph.view_layer_eval.material_override  # every surface shows this material (clay renders)
+    spaces = functools.cache(lambda: _texture_spaces(depsgraph))  # only if a material reads Generated
     for idb in depsgraph.ids:
         if isinstance(idb, bpy.types.Material):
             ptr = idb.as_pointer()
             try:
-                networks[idb], reads[ptr] = translate_material(override or idb, host.address(idb), depsgraph)
+                # The meshes have idb in their slots, also when it shows the override.
+                networks[idb], reads[ptr] = translate_material(
+                    override or idb, host.address(idb), depsgraph, generated=lambda: spaces().get(idb))
             except Exception as e:  # never lose the render over one material: fall back to Blender's export
                 print(f"MoonRay: material '{idb.name}' couldn't be translated ({e!r}); using Blender's export")
                 networks[idb] = None

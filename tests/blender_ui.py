@@ -2,7 +2,7 @@
 #   cd "C:\Program Files\Blender Foundation\Blender 5.3"
 #   blender.exe --factory-startup --python tests\blender_ui.py -- <addon_parent> <out_dir> [open]
 # "open" starts every MoonRay panel expanded (panels are DEFAULT_CLOSED otherwise). Also shows a few shader nodes as they
-# are when added. Writes one PNG per tab, prints MOONRAY_UI_DONE; errors in a panel's draw show up as a Traceback.
+# are when added. Writes one PNG per tab, prints MOONRAY_TEST_OK; errors in a panel's draw show up as a Traceback.
 import sys
 from pathlib import Path
 
@@ -104,7 +104,7 @@ def run():
         with bpy.context.temp_override(window=win, area=a, region=region):
             bpy.ops.screen.screenshot_area(filepath=str(out / f'{run.shot}.png'))
     if not STEPS:
-        print('MOONRAY_UI_DONE', flush=True)
+        print('MOONRAY_TEST_OK', flush=True)
         bpy.ops.wm.quit_blender()
         return None
     run.shot, action = STEPS.pop(0)
