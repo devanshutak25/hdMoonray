@@ -71,7 +71,7 @@ class Network:
             texture = self.texture(*source)
             if texture is not None:
                 return texture
-            if self.scene.kind(source[0]) != 'file':
+            if self.scene.kind(source[0]) not in FILES:
                 self.scene.warn(f"{node}.{attribute}: {source[0]} can't be baked to an image, using one value")
         return self.scene.get(node, attribute, default)
 
@@ -92,7 +92,7 @@ class Network:
 
     def texture(self, node, output):
         """A texture node's output, or None."""
-        if self.scene.kind(node) == 'file':
+        if self.scene.kind(node) in FILES:
             return self.file(node, output)
         path = self.textures.bake(f'{node}.{output}')
         return path and self.node('ImageMap', texture={'asset': path}, gamma=0)
@@ -100,19 +100,20 @@ class Network:
     def file(self, node, output, raw=False):
         """A file texture's output, or None without an image."""
         alpha = output in ('outAlpha', 'outTransparency') or output.startswith('outTransparency')
-        use_alpha = alpha and self.scene.get(node, 'fileHasAlpha') and not self.scene.get(node, 'alphaIsLuminance')
+        file = file_attributes(self.scene, node)
+        use_alpha = alpha and file['fileHasAlpha'] and not file['alphaIsLuminance']
         key = node, use_alpha, raw
         if key not in self.images:
-            self.images[key] = self._image(node, use_alpha, raw)
+            self.images[key] = self._image(node, file, use_alpha, raw)
         image = self.images[key]
         if image is None:
             return None
         if alpha:
             image = image if use_alpha else self.scalar(image, 7)
-            image = self._gain(image, self.scene.get(node, 'alphaGain'), self.scene.get(node, 'alphaOffset'))
+            image = self._gain(image, file['alphaGain'], file['alphaOffset'])
             return image if output == 'outAlpha' else self.one_minus(image)
-        gain = self.mul(self.scene.get(node, 'colorGain'), 2.0 ** self.scene.get(node, 'exposure', 0.0))
-        image = self._gain(image, gain, self.scene.get(node, 'colorOffset'))
+        gain = self.mul(file['colorGain'], 2.0 ** file['exposure'])
+        image = self._gain(image, gain, file['colorOffset'])
         if output[-1] in 'RGB':
             image = self.scalar(image, 'RGB'.index(output[-1]))
         return image
@@ -123,35 +124,33 @@ class Network:
             image = self.node('ND_add_color3', in1=image, in2=_color(offset))
         return image
 
-    def _image(self, node, alpha, raw):
-        path, tiles = file_path(self.scene, node)
-        path = path and self.textures.path(path, 'Raw' if raw else self.scene.get(node, 'colorSpace'), tiles)
+    def _image(self, node, file, alpha, raw):
+        path, tiles = file_path(self.scene, node, file)
+        path = path and self.textures.path(path, 'Raw' if raw else file['colorSpace'], tiles)
         if not path:
             return None
         inputs = dict(texture={'asset': path}, gamma=0, alpha_only=alpha)
-        inputs.update(self._placement(node))
+        inputs.update(self._placement(node, file))
         image = self.node('ImageMap', **inputs)
-        return self.one_minus(image) if self.scene.get(node, 'invert') else image
+        return self.one_minus(image) if file['invert'] else image
 
-    def _placement(self, node):
+    def _placement(self, node, file):
         """ImageMap's placement (rotate around the middle, scale, offset) from Maya's: rotate the frame, move, scale
         and repeat, then rotate the UVs around the middle."""
         for name in ('mirrorU', 'mirrorV', 'stagger'):
-            if self.scene.get(node, name):
+            if file[name]:
                 self.scene.warn(f'{node}: {name} is not supported')
-        if self.scene.get(node, 'coverage') != (1.0, 1.0):
+        if file['coverage'] != (1.0, 1.0):
             self.scene.warn(f'{node}: outside its coverage the image repeats, instead of showing the default color')
-        repeat, coverage, offset, move = (
-            self.scene.get(node, a) for a in ('repeatUV', 'coverage', 'offset', 'translateFrame'))
+        repeat, coverage, offset, move = (file[a] for a in ('repeatUV', 'coverage', 'offset', 'translateFrame'))
         scale = [r / (c or 1.0) for r, c in zip(repeat, coverage)]
         offset = [o - m * s for o, m, s in zip(offset, move, scale)]
-        angle = self.scene.get(node, 'rotateFrame')
-        turn = self.scene.get(node, 'rotateUV')
+        angle, turn = file['rotateFrame'], file['rotateUV']  # degrees
         if turn:
             if abs(scale[0] - scale[1]) > 1e-5:
                 self.scene.warn(f'{node}: Rotate UV with a different repeat in U and V is approximated')
             # turn(p * s + o) around the middle is a rotation, a scale and another offset.
-            c, s = math.cos(turn), math.sin(turn)
+            c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
             x, y = (offset[i] + 0.5 * scale[i] - 0.5 for i in (0, 1))
             x, y = c * x - s * y + 0.5, s * x + c * y + 0.5
             offset = [x - 0.5 * scale[0], y - 0.5 * scale[1]]
@@ -183,7 +182,7 @@ class Network:
         interpretation = self.scene.get(bump, 'bumpInterp', 0)
         if kind == 'aiNormalMap' or interpretation == 1:
             # A normal map is data whatever color space its file has, and uses all channels, though Maya connects alpha.
-            image = self.file(texture[0], 'outColor', raw=True) if self.scene.kind(texture[0]) == 'file' else \
+            image = self.file(texture[0], 'outColor', raw=True) if self.scene.kind(texture[0]) in FILES else \
                 self.texture(*texture)
             vector = image and self.node('ND_normalmap_float', **{'in': image},
                                          scale=float(self.scene.get(bump, 'strength', 1.0)))
@@ -201,19 +200,55 @@ def _color(value):
     return value if isinstance(value, (tuple, Ref)) else (float(value),) * 3
 
 
-def file_path(scene, node):
-    """(path, tiles) of a file texture for Textures.path."""
-    mode = scene.get(node, 'uvTilingMode')
-    path = scene.get(node, 'computedFileTextureNamePattern' if mode else 'fileTextureName')
+# The attributes of a file node that count, with their values on a new one.
+FILE = dict(fileTextureName='', uvTilingMode=0, computedFileTextureNamePattern='', useFrameExtension=False,
+            frameExtension=1, colorSpace=None, fileHasAlpha=False, alphaIsLuminance=False, alphaGain=1.0,
+            alphaOffset=0.0, colorGain=(1.0,) * 3, colorOffset=(0.0,) * 3, exposure=0.0, invert=False, mirrorU=False,
+            mirrorV=False, stagger=False, coverage=(1.0, 1.0), repeatUV=(1.0, 1.0), offset=(0.0, 0.0),
+            translateFrame=(0.0, 0.0), rotateFrame=0.0, rotateUV=0.0)
+FILES = 'file', 'aiImage'
+
+
+def file_attributes(scene, node):
+    """FILE's attributes of a file node, or of an aiImage as if it were one."""
+    if scene.kind(node) == 'file':
+        return {name: scene.get(node, name, default) for name, default in FILE.items()}
+    path = scene.get(node, 'filename') or ''
+    # Arnold moves the UVs, flips them, then scales.
+    place = [(-scale, (1 - move) * scale) if flip else (scale, move * scale) for scale, move, flip in (
+        [scene.get(node, axis + name) for name in ('scale', 'offset', 'flip')] for axis in 'st')]
+    return {**FILE, 'fileTextureName': path, 'uvTilingMode': 3 if '<udim>' in path.lower() else 0,
+            'computedFileTextureNamePattern': re.sub('<udim>', '<UDIM>', path, flags=re.I),
+            'useFrameExtension': scene.get(node, 'useFrameExtension'), 'frameExtension': scene.get(node, 'frame'),
+            'colorSpace': scene.get(node, 'colorSpace'), 'colorGain': scene.get(node, 'multiply'),
+            'colorOffset': scene.get(node, 'offset'), 'fileHasAlpha': True,
+            'repeatUV': tuple(p[0] for p in place), 'offset': tuple(p[1] for p in place)}
+
+
+def warn_ai_image(scene, node):
+    """Warn about what an aiImage does that file_attributes can't say."""
+    ignored = [name for name in ('swapSt', 'singleChannel', 'uvset') if scene.get(node, name)]
+    ignored += [name for name in ('swrap', 'twrap') if scene.get(node, name) in (1, 2, 3)]  # black, clamp, mirror
+    ignored += ['uvcoords'] * bool(scene.source(node, 'uvcoords'))
+    if ignored:
+        scene.warn(f"{node}: not supported: {', '.join(ignored)}")
+
+
+def file_path(scene, node, file):
+    """(path, tiles) for Textures.path of a file texture with these attributes."""
+    if scene.kind(node) == 'aiImage':
+        warn_ai_image(scene, node)
+    mode = file['uvTilingMode']
+    path = file['computedFileTextureNamePattern' if mode else 'fileTextureName']
     if not path:
         return None, None
     if not mode:
-        if scene.get(node, 'useFrameExtension'):
+        if file['useFrameExtension']:
             number = r'(\d+)(?=\.\w+$)'
-            path = re.sub(number, lambda m: str(int(scene.get(node, 'frameExtension'))).zfill(len(m[1])), path)
+            path = re.sub(number, lambda m: str(int(file['frameExtension'])).zfill(len(m[1])), path)
     elif mode != 3:
         scene.warn(f'{node}: only UDIM tiles are supported, not this UV tiling mode')
-        return scene.get(node, 'fileTextureName'), None
+        return file['fileTextureName'], None
     path = scene.expand(path)
     if mode:
         name = re.escape(os.path.basename(path)).replace('<UDIM>', r'(1\d{3})')

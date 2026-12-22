@@ -70,15 +70,16 @@ mayapy may print a stack trace after that line, while it shuts down.
   become `DwaBaseMaterial`. Other shaders use the UsdPreviewSurface MayaUSD makes of them, or render grey, with a
   warning. blinn and phong get a soft highlight without Arnold's sharp reflections.
 - **Textures**: file nodes with place2dTexture (repeat, offset, rotate, frame), UV sets, UDIM tiles, color gain, offset,
-  exposure and invert, alpha, single channels; bump2d, aiBump2d and aiNormalMap. The first render converts each file to
-  a mip-mapped `.tx` in `%TEMP%\moonray_tx` (`MOONRAY_TX_CACHE` changes the folder).
+  exposure and invert, alpha, single channels; aiImage with its scale, offset, flip, multiply and UDIM tiles; bump2d,
+  aiBump2d and aiNormalMap. The first render converts each file to a mip-mapped `.tx` in `%TEMP%\moonray_tx`
+  (`MOONRAY_TX_CACHE` changes the folder).
 - **Procedural textures and utility nodes** (ramp, checker, noise, multiplyDivide) are baked each frame, 1 to 2 s each,
   to an image of 1024x1024 over the UV square, which repeats outside it. It has 8 bits per channel: values above 1 are
   cut. Not baked, and one color with a warning: 3D textures, projections, and networks with a file texture that needs
   color conversion.
 - **Displacement**: displacementShader, or a texture straight on the shading group, along the normal. Meshes need
   polygons for it: use smooth mesh preview, or Arnold's Catclark subdivision, which MoonRay follows too.
-- **Lights**: directional, point, spot, area, aiAreaLight and aiSkyDomeLight, with the brightness Arnold gives them:
+- **Lights**: directional, point, spot, area, aiAreaLight, aiMeshLight and aiSkyDomeLight, with the brightness Arnold gives them:
   exposure, normalize, size, penumbra, color temperature. Decay is always quadratic, and spot cones end at 170
   degrees. Maya's light links and shadow links apply (Arnold's default takes the light links for shadows too).
 - **Objects**: smooth mesh preview and creases, instances, references, templates, display layers, the visibility and
@@ -97,9 +98,14 @@ translate, 4.5 s in MoonRay. The translation doesn't start a render of its own (
 ## Limits
 
 - Output is always EXR, whatever the image format setting says. No other AOVs, denoising or render regions.
-- No vector displacement or light filters. Arnold's image nodes give one color, with a warning. No mirror, stagger or
-  coverage of place2dTexture. Rotate UV with a different repeat in U and V is approximate.
-- No mesh, photometric, ambient or volume lights. A scene without lights renders black.
+- No vector displacement or light filters. No mirror, stagger or coverage of place2dTexture. Rotate UV with a different
+  repeat in U and V is approximate. aiImage without Swap ST, Single Channel, UV Set and wrap modes other than periodic.
+- Textures on lights: area lights and sky domes only, with color gain (aiImage: multiply) and exposure, but no offset,
+  invert or placement. UDIM tiles, and textures on other lights, give white. Sky domes are lat-long: the angular and
+  mirrored ball formats are used as if they were. All with a warning.
+- Mesh lights: Arnold's Mesh Light only, not the old translator on a mesh, on a mesh that isn't instanced, with one
+  color. They give light from the front of their faces.
+- No photometric, ambient or volume lights. A scene without lights renders black.
 - Pre Scale, Post Scale, Film Translate and Film Roll of the camera are ignored, with a warning.
 - Square pixels only. Pre/post frame MEL and Maya's frame renumbering are ignored.
 - The Render View shows the finished image, not progress. Esc cancels, but not while textures convert.

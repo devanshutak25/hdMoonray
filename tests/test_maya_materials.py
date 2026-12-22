@@ -199,9 +199,45 @@ for p in ((0.0, 0.0), (0.3, 0.8)):
     close(lookup(p, translateFrame=(0.25, 0.5), repeatUV=(2.0, 1.0)), (2 * (p[0] - 0.25), p[1] - 0.5))
     close(lookup(p, rotateFrame=30.0), turned(p, 30))
     close(lookup(p, coverage=(0.5, 1.0), warnings=['coverage']), (2 * p[0], p[1]))
+    # Two rotations: the file's before it moves and repeats, the UVs' after. Values from Maya 2026's place2dTexture.
+    close(lookup(p, rotateUV=30.0), turned(p, 30))
+    close(lookup(p, rotateUV=30.0, repeatUV=(2.0, 2.0), offset=(0.1, 0.2)),
+          turned((2 * p[0] + 0.1, 2 * p[1] + 0.2), 30))
+for p, maya in (((0.3, 0.8), (-0.103688, 1.383483)), ((0.1, 0.2), (0.558439, 0.305672))):
+    assert math.dist(lookup(p, repeatUV=(2.0, 2.0), rotateUV=30.0, rotateFrame=20.0, offset=(0.1, 0.2),
+                            translateFrame=(0.05, 0.03)), maya) < 1e-4
+lookup((0.0, 0.0), rotateUV=30.0, repeatUV=(2.0, 3.0), warnings=['approximated'])
 textured(mirrorU=True, mirrorV=True, stagger=True, warnings=['mirrorU', 'mirrorV', 'stagger'])
 close(textured(uv_sets={'map': 'st1'}), image('map.png', texture_coordinates=2, input_texture_coordinates=(
     'UsdPrimvarReader_float2', dict(varname='st1'))))
+
+
+# --- aiImage: where Arnold 7.4 looks up the image ---
+def ai_image(warnings=(), textures=None, output='outColor', **attributes):
+    nodes = {'map': dict(kind='aiImage', **{'filename': 'map.png', **attributes})}
+    return surface('surfaceShader', nodes=nodes, warnings=warnings, textures=textures,
+                   outColor=Plug('map', output))['emission']
+
+
+close(ai_image(), image('map.png'))
+for place, expected in ((dict(sscale=2.0, tscale=3.0), (0.65, 1.875)), (dict(soffset=0.1, toffset=0.2), (0.425, 0.825)),
+                        (dict(sflip=True), (0.675, 0.625)), (dict(sscale=2.0, soffset=0.1), (0.85, 0.625)),
+                        (dict(sscale=0.5, soffset=0.1, sflip=True), (0.2875, 0.625)),
+                        (dict(tflip=True, tscale=0.5), (0.325, 0.1875))):
+    inputs = {**IDENTITY, **ai_image(**place)[1]}
+    close([p * s + o for p, s, o in zip((0.325, 0.625), inputs['scale'], inputs['offset'])], expected)
+close(ai_image(multiply=(0.5, 1.0, 1.0), offset=(0.1, 0.0, 0.0)),
+      ('ND_add_color3', dict(in1=multiply(image('map.png'), (0.5, 1.0, 1.0)), in2=(0.1, 0.0, 0.0))))
+close(ai_image(output='outAlpha'), alpha)
+textures = Textures()
+ai_image(textures=textures, filename='t.<udim>.png')
+(path, _, tiles), = textures.paths
+assert path == 't.<UDIM>.png' and re.fullmatch(tiles, 't.1012.png')
+textures = Textures()
+ai_image(textures=textures, filename='s.0001.png', useFrameExtension=True, frame=12.0, colorSpace='Raw')
+assert textures.paths == [('s.0012.png', 'Raw', None)]
+ai_image(swapSt=True, uvset='map2', swrap=2, warnings=['swapSt, uvset, swrap'])
+ai_image(filename='')
 
 
 # --- bump and normal maps ---

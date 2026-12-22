@@ -3,13 +3,13 @@
 dictionaries of tests/plain_maya.py."""
 
 import math
+import re
 
-from moonray_materials import file_path
+from moonray_materials import FILE, FILES, file_attributes, file_path
 
-# What a light's texture has no equivalent for, with the values that do nothing.
-PLAIN = dict(colorOffset=(0.0, 0.0, 0.0), invert=False, repeatUV=(1.0, 1.0), offset=(0.0, 0.0),
-             translateFrame=(0.0, 0.0), rotateFrame=0.0, rotateUV=0.0, coverage=(1.0, 1.0), mirrorU=False,
-             mirrorV=False, stagger=False)
+# What a light's texture has no equivalent for.
+UNSUPPORTED = ('colorOffset', 'invert', 'repeatUV', 'offset', 'translateFrame', 'rotateFrame', 'rotateUV', 'coverage',
+               'mirrorU', 'mirrorV', 'stagger')
 
 
 def light(scene, textures, node):
@@ -24,18 +24,20 @@ def light(scene, textures, node):
     gain = {'pointLight': 4.0, 'spotLight': 4.0}.get(kind, 1.0) if normalize else 1.0
     color, tint = scene.get(node, 'color'), (1.0, 1.0, 1.0)
     source = scene.source(node, 'color')
-    if source and scene.kind(source[0]) == 'file' and schema in ('DomeLight', 'RectLight'):
-        path, tiles = file_path(scene, source[0])
-        if tiles:
-            scene.warn(f'{node}.color: UDIM tiles are not supported on a light, using one color')
-        path = path and not tiles and textures.path(path, scene.get(source[0], 'colorSpace'))
-        if path:
+    if source and scene.kind(source[0]) in FILES:
+        file = file_attributes(scene, source[0])
+        path, tiles = file_path(scene, source[0], file) if kind in TEXTURED else (None, None)
+        if kind not in TEXTURED or tiles:
+            scene.warn(f"{node}.color: {'UDIM tiles' if tiles else 'textures'} are not supported on this light, using "
+                       'white')
+            color = (1.0, 1.0, 1.0)  # Maya's own value of a file node is black here
+        elif path and (path := textures.path(path, file['colorSpace'])):
             color = (1.0, 1.0, 1.0)
-            tint = tuple(x * 2.0 ** scene.get(source[0], 'exposure', 0.0) for x in scene.get(source[0], 'colorGain'))
+            tint = tuple(x * 2.0 ** file['exposure'] for x in file['colorGain'])
             inputs['texture:file'] = path
-            _warn_unsupported(scene, node, source[0])
+            _warn_unsupported(scene, node, source[0], file)
     elif source:
-        scene.warn(f'{node}.color: only file textures on dome and area lights are supported, using one color')
+        scene.warn(f'{node}.color: only file textures are supported, using one color')
     if scene.get(node, 'aiUseColorTemperature'):  # instead of the color, like Arnold
         from pxr import UsdLux
         color = UsdLux.BlackbodyTemperatureAsRgb(scene.get(node, 'aiColorTemperature'))
@@ -51,16 +53,23 @@ def light(scene, textures, node):
         attributes['moonray:texture'] = textures.generated(
             'spot', [[(math.sqrt(1 + x * x + y * y),) * 3 for x in axis] for y in axis])
         attributes['moonray:texture_filter'] = 1
-    # Like Arnold: only sky domes show, unless their Camera is up.
-    attributes['moonray:visible_in_camera'] = int(scene.get(node, 'camera', scene.get(node, 'aiCamera', 0.0)) > 0)
+    if kind == 'aiMeshLight':
+        attributes['moonray:class'] = 'MeshLight'
+    # Like Arnold: only sky domes show, unless their Camera is up, or a mesh light's Light Visible is on.
+    camera = scene.get(node, 'camera', scene.get(node, 'aiCamera', scene.get(node, 'lightVisible', 0.0)))
+    attributes['moonray:visible_in_camera'] = int(camera > 0)
+    # Arnold's light group, for a pass of what the light gives.
+    group = scene.get(node, 'aiAov', '')
+    if group and group != 'default':
+        attributes['moonray:label'] = re.sub(r'[^\w.-]', '_', group)
     return schema, attributes
 
 
-def _warn_unsupported(scene, node, file):
+def _warn_unsupported(scene, node, file_node, file):
     """Warn about what a file node does to its image, or a sky to its projection, that a light's texture can't."""
-    ignored = [name for name, default in PLAIN.items() if scene.get(file, name, default) != default]
+    ignored = [name for name in UNSUPPORTED if file[name] != FILE[name]]
     if ignored:
-        scene.warn(f"{file}: not supported on a light's texture: {', '.join(ignored)}")
+        scene.warn(f"{file_node}: not supported on a light's texture: {', '.join(ignored)}")
     projection = {0: 'mirrored ball', 1: 'angular'}.get(scene.get(node, 'format'))
     if projection:
         scene.warn(f'{node}: the {projection} format is not supported, using the image as lat-long')
@@ -87,4 +96,7 @@ LIGHTS = {
     'areaLight': ('RectLight', _area),
     'aiAreaLight': ('RectLight', _area),
     'aiSkyDomeLight': ('DomeLight', lambda scene, node: {}),
+    # moonray:class makes it a MeshLight; moonray_usd.py names its mesh.
+    'aiMeshLight': ('RectLight', lambda scene, node: {}),
 }
+TEXTURED = 'areaLight', 'aiAreaLight', 'aiSkyDomeLight'

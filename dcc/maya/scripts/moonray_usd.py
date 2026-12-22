@@ -216,13 +216,40 @@ def _smooth(prim, scene, shape, primvars):
         mesh.CreateCornerSharpnessesAttr().Set(Vt.FloatArray(list(corners)))
 
 
+def write_names(stage, scene, materials):
+    """Maya's names of the objects and materials by prim path, for Cryptomatte (moonray_translate.py)."""
+    objects = {}
+    for shape in cmds.ls(type=('mesh', 'nurbsSurface', 'nurbsCurve'), allPaths=True, long=True,
+                         noIntermediate=True) or ():
+        prim = _prim(stage, shape)
+        if prim:
+            objects[str(prim.GetPath())] = cmds.ls(shape.rpartition('|')[0])[0]  # the shortest unique name
+    shaders = {path: scene.source(group, 'aiSurfaceShader') or scene.source(group, 'surfaceShader')
+               for group, path in materials.items()}
+    shaders = {path: usd_name(shader[0]) for path, shader in shaders.items() if shader}
+    layer = stage.GetRootLayer()
+    # The delegate's id of faces with their own material is the name of their subset.
+    for subset in [p for p in stage.TraverseAll() if p.IsA(UsdGeom.Subset)]:
+        name = shaders.get(UsdShade.MaterialBindingAPI(subset).GetDirectBinding().GetMaterialPath())
+        path = name and subset.GetPath().ReplaceName(name)
+        if path and not stage.GetPrimAtPath(path):
+            edit = Sdf.BatchNamespaceEdit()
+            edit.Add(subset.GetPath(), path)
+            layer.Apply(edit)
+    layer.customLayerData = {**layer.customLayerData, 'moonray': json.dumps({
+        'CryptoObject': objects, 'CryptoMaterial': {str(path): name for path, name in shaders.items()}})}
+
+
 # Lights
 
 def write_lights(stage, scene, textures):
     known = set(cmds.allNodeTypes())
     geometry = set(cmds.ls(geometry=True, allPaths=True, long=True, noIntermediate=True) or ())
+    for mesh in cmds.ls(type='mesh', long=True, noIntermediate=True) or ():
+        if scene.get(mesh, 'aiTranslator') == 'mesh_light':
+            scene.warn(f"{mesh}: the Arnold translator mesh_light is not supported, use Arnold's Mesh Light")
     for shape in cmds.ls(type=[t for t in moonray_lights.LIGHTS if t in known], long=True) or ():
-        prim = _prim(stage, shape)
+        prim = _mesh_light(stage, scene, shape) if cmds.nodeType(shape) == 'aiMeshLight' else _prim(stage, shape)
         if prim:
             _light(prim, *moonray_lights.light(scene, textures, shape))
             light = UsdLux.LightAPI(prim)
@@ -241,11 +268,36 @@ def _link(stage, collection, light, geometry, shadow):
     collection.CreateIncludesRel().SetTargets(sorted(targets))
 
 
+def _mesh_light(stage, scene, shape):
+    """A prim for an aiMeshLight, which MayaUSD leaves out, with its mesh as moonray:geometry (moonray_translate.py)."""
+    mesh = scene.source(shape, 'inMesh')
+    target = mesh and cmds.nodeType(mesh[0]) == 'mesh' and _prim(stage, cmds.ls(mesh[0], long=True)[0])
+    selection = om.MSelectionList()
+    selection.add(shape)
+    if not selection.getDagPath(0).isVisible():
+        return None
+    if not target or target.IsInstance():
+        scene.warn(f'{shape}: a mesh light needs a mesh of its own, not an instance')
+        return None
+    if UsdGeom.Imageable(target).ComputeVisibility() != 'invisible':
+        # MoonRay takes no mesh that renders too. Arnold's mesh lights hide theirs unless told not to.
+        path = target.GetPath().ReplaceName(target.GetName() + '_moonray_light')
+        Sdf.CopySpec(stage.GetRootLayer(), target.GetPath(), stage.GetRootLayer(), path)
+        target = stage.GetPrimAtPath(path)
+        _set(target, 'visibility', Sdf.ValueTypeNames.Token, 'invisible')
+    # At the root: the mesh has the transform.
+    prim = stage.DefinePrim('/moonray_' + usd_name(shape)[1:].replace('/', '_'))
+    prim.CreateRelationship('moonray:geometry').SetTargets([target.GetPath()])
+    return prim
+
+
 def _light(prim, schema, attributes):
     prim.SetTypeName(schema)
     for name, value in attributes.items():
         if name == 'inputs:texture:file':
             _set(prim, name, Sdf.ValueTypeNames.Asset, Sdf.AssetPath(value))
+        elif name == 'moonray:class':
+            _set(prim, name, Sdf.ValueTypeNames.Token, value)
         else:
             _set(prim, name, TYPES[type(value)], value)
 
@@ -281,6 +333,7 @@ def complete(stage, camera, aspect, shutter, oiiotool, env):
     textures = Textures(scene, oiiotool, env)
     settings, paths = materials(stage, scene, textures)
     write_objects(stage, scene, paths)
+    write_names(stage, scene, paths)
     write_lights(stage, scene, textures)
     write_camera(stage, scene, camera, aspect, shutter)
     textures.write()

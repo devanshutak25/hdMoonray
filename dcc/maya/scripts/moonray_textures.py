@@ -2,6 +2,7 @@
 """Image files as the .tx files MoonRay reads. Needs Maya, for its color management and to bake textures."""
 
 import array
+import ctypes
 import hashlib
 import math
 import os
@@ -11,6 +12,7 @@ import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
+import maya.api.OpenMaya as om
 import maya.cmds as cmds
 
 
@@ -87,10 +89,10 @@ class Textures:
         data = array.array('f', (x for row in reversed(pixels) for color in row for x in color)).tobytes()
         return self._stored(name + '.pfm', b'PF\n%d %d\n-1.0\n' % (len(pixels[0]), len(pixels)) + data)
 
-    def _stored(self, name, data):
-        """A file's bytes, kept by content: the .tx is made from its path and date."""
+    def _stored(self, name, data, content=None):
+        """A file's bytes, kept by content (data unless given): the .tx is made from its path and date."""
         stem, extension = os.path.splitext(name)
-        path = os.path.join(self.folder, f'{stem}_{hashlib.sha1(data).hexdigest()[:16]}{extension}')
+        path = os.path.join(self.folder, f'{stem}_{hashlib.sha1(content or data).hexdigest()[:16]}{extension}')
         if not os.path.exists(path):
             os.makedirs(self.folder, exist_ok=True)
             partial = f'{path}.{os.getpid()}.partial'
@@ -125,7 +127,13 @@ class Textures:
             cmds.convertSolidTx(plug, plane, fileImageName=path.replace('\\', '/'), fileFormat='tif', force=True,
                                 resolutionX=1024, resolutionY=1024)
             with open(path, 'rb') as f:
-                return self._stored(re.sub(r'\W', '_', plug, flags=re.ASCII) + '.tif', f.read())
+                data = f.read()
+            # By its pixels: the file has the time in it.
+            image = om.MImage()
+            image.readFromFile(path)
+            width, height = image.getSize()
+            pixels = ctypes.string_at(image.pixels(), width * height * image.depth())
+            return self._stored(re.sub(r'\W', '_', plug, flags=re.ASCII) + '.tif', data, pixels)
         except (RuntimeError, OSError) as e:
             self.scene.warn(f"can't bake {plug}: {e}")
             return None

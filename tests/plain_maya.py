@@ -25,7 +25,7 @@ STANDARD = dict(
     coatRoughness=0.1, coatIOR=1.5, sheen=0.0, sheenColor=WHITE, sheenRoughness=0.3, emission=0.0, emissionColor=WHITE,
     opacity=WHITE, thinWalled=False, normalCamera=WHITE)
 LIGHT = dict(color=WHITE, intensity=1.0, aiExposure=0.0, aiNormalize=True, aiUseColorTemperature=False,
-             aiColorTemperature=6500.0)
+             aiColorTemperature=6500.0, aiAov='default')
 DEFAULTS = {
     'standardSurface': STANDARD,
     'aiStandardSurface': STANDARD,
@@ -47,6 +47,10 @@ DEFAULTS = {
         colorOffset=BLACK, exposure=0.0, invert=False, colorSpace='sRGB', mirrorU=False, mirrorV=False, stagger=False,
         coverage=(1.0, 1.0), repeatUV=(1.0, 1.0), offset=(0.0, 0.0), translateFrame=(0.0, 0.0), rotateFrame=0.0,
         rotateUV=0.0),
+    'aiImage': dict(
+        filename='', colorSpace='sRGB', multiply=WHITE, offset=BLACK, sscale=1.0, tscale=1.0, soffset=0.0, toffset=0.0,
+        sflip=False, tflip=False, swapSt=False, swrap=0, twrap=0, uvset='', uvcoords=(0.0, 0.0), singleChannel=False,
+        useFrameExtension=False, frame=0.0),
     'ramp': {},
     'bump2d': dict(bumpValue=0.0, bumpDepth=1.0, bumpInterp=0),
     'aiBump2d': dict(bumpMap=0.0, bumpHeight=0.01),
@@ -60,6 +64,7 @@ DEFAULTS = {
     'areaLight': dict(LIGHT, normalize=True, aiCamera=0.0),
     'aiAreaLight': dict(LIGHT, normalize=True, exposure=0.0, aiCamera=0.0),
     'aiSkyDomeLight': dict(LIGHT, camera=1.0, format=2),
+    'aiMeshLight': dict(LIGHT, lightVisible=False),
 }
 
 
