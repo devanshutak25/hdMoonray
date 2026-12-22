@@ -1,0 +1,13 @@
+{
+    "dll_dirs": [
+        "@CMAKE_INSTALL_PREFIX@/bin",
+        "@MOONRAY_CORE@/bin",
+        "@VCPKG_INSTALLED_DIR@/@VCPKG_TARGET_TRIPLET@/bin",
+        "@HDM_ROOT@/tools/oidn/bin"
+    ],
+    "plugin_dir": "@CMAKE_INSTALL_PREFIX@/plugin/pxr",
+    "rdl2_dso_path": "@MOONRAY_CORE@/rdl2dso",
+    "class_path": "@MOONRAY_CORE@/coredata",
+    "moonray": "@MOONRAY_CORE@/bin/moonray.exe",
+    "usd": "@MAYAUSD_ROOT@"
+}
