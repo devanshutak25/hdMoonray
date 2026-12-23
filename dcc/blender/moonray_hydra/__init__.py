@@ -37,10 +37,11 @@ def _last_render_error():
     return getattr(delegate, 'hdMoonray_lastRenderError', None)  # an older delegate has none
 
 
-def _render_error(viewport=False):
-    """Why the last frame didn't start, or '': Blender shows no error of a delegate (RndrRenderer.cc)."""
+def _render_error(kind=0):
+    """Why the last frame of a render (kind 0), viewport (1) or preview (2) didn't start, or '': Blender shows no error of a
+    delegate (RndrRenderer.cc)."""
     text, read = ctypes.create_string_buffer(1000), _last_render_error()
-    return text.value.decode('utf-8', 'replace') if read and read(viewport, text, len(text)) else ''
+    return text.value.decode('utf-8', 'replace') if read and read(kind, text, len(text)) else ''
 
 
 def _frame_path(path, frame):
@@ -172,6 +173,7 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
         render = {'executionMode': s.execution_mode,
                   'denoise': s.denoiser if (s.viewport_denoise if viewport else final and s.denoise) else None,
                   'denoiseProgressive': viewport,
+                  'preview': self.is_preview,
                   'reloadTextures': panels.texture_reloads,
                   'deepOutput': _frame_path(s.deep_path, frame) if files and s.use_deep else None,
                   # Alpha 1 where the camera sees the world, as Cycles does (MoonRay leaves it 0 where it sees lights).
@@ -187,7 +189,7 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
         finally:
             if self._motion:  # the depsgraph is at shutter open
                 motion.frame_set(self, self._motion.time.frame)
-        if self.engine_ptr and (error := _render_error()):
+        if self.engine_ptr and (error := _render_error(2 if self.is_preview else 0)):
             self.report({'ERROR'}, f"MoonRay couldn't render the frame: {error}")
         if self._checkpoint_path and os.path.exists(self._checkpoint_path + partial.PART):
             self.report({'ERROR'}, f"The last checkpoint is incomplete or couldn't replace {self._checkpoint_path}, "
@@ -201,7 +203,7 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
 
     def view_draw(self, context, depsgraph):
         super().view_draw(context, depsgraph)
-        if self.engine_ptr and (error := _render_error(viewport=True)):
+        if self.engine_ptr and (error := _render_error(1)):
             self.update_stats("MoonRay couldn't render", error)  # Blender drops the reports of a viewport
 
     def update_render_passes(self, scene, render_layer):

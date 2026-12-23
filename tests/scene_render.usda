@@ -1,0 +1,439 @@
+#usda 1.0
+(
+    doc = "What husk_render.py renders: Cryptomatte, cameras, render vars, light groups and volumes"
+    upAxis = "Y"
+)
+
+def Camera "camera"
+{
+    float2 clippingRange = (0.1, 1000)
+    float focalLength = 25
+    double3 xformOp:translate = (0, 0, 9)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+}
+
+def Camera "lens"
+{
+    float2 clippingRange = (0.1, 1000)
+    float focalLength = 25
+    float fStop = 0.05
+    float focusDistance = 4
+    double3 xformOp:translate = (0, 0, 9)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+}
+
+def Camera "exposed"
+{
+    float2 clippingRange = (0.1, 1000)
+    float focalLength = 25
+    float exposure = 1
+    float exposure:iso = 200
+    double3 xformOp:translate = (0, 0, 9)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+}
+
+def Camera "near"
+{
+    float2 clippingRange = (9.5, 1000)
+    float focalLength = 25
+    double3 xformOp:translate = (0, 0, 9)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+}
+
+def Camera "far"
+{
+    float2 clippingRange = (0.1, 8)
+    float focalLength = 25
+    double3 xformOp:translate = (0, 0, 9)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+}
+
+def Scope "lights"
+{
+    def DistantLight "key"
+    {
+        float inputs:intensity = 3
+        bool inputs:normalize = 1
+        string moonray:label = "key"
+    }
+
+    def SphereLight "fill"
+    {
+        float inputs:intensity = 40
+        color3f inputs:color = (0.1, 0.3, 1)
+        string moonray:label = "fill"
+        double3 xformOp:translate = (-3, 3, 4)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+}
+
+def Xform "World"
+{
+    def Mesh "a" (prepend apiSchemas = ["MaterialBindingAPI"])
+    {
+        uniform token subdivisionScheme = "none"
+        int[] faceVertexCounts = [4]
+        int[] faceVertexIndices = [0, 1, 2, 3]
+        point3f[] points = [(-3, -1, 0), (-1, -1, 0), (-1, 1, 0), (-3, 1, 0)]
+        int[] primvars:ids = [7] (interpolation = "uniform")
+        rel material:binding = </Materials/red>
+    }
+
+    # A material per face
+    def Mesh "b" (prepend apiSchemas = ["MaterialBindingAPI"])
+    {
+        uniform token subdivisionScheme = "none"
+        int[] faceVertexCounts = [4, 4]
+        int[] faceVertexIndices = [0, 1, 4, 3, 1, 2, 5, 4]
+        point3f[] points = [(-1, -1, 0), (0, -1, 0), (1, -1, 0), (-1, 1, 0), (0, 1, 0), (1, 1, 0)]
+        int[] primvars:ids = [8, 9] (interpolation = "uniform")
+        rel material:binding = </Materials/red>
+
+        def GeomSubset "right" (prepend apiSchemas = ["MaterialBindingAPI"])
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "materialBind"
+            int[] indices = [1]
+            rel material:binding = </Materials/green>
+        }
+    }
+
+    def PointInstancer "many"
+    {
+        rel prototypes = </World/many/Prototypes/ball>
+        int[] protoIndices = [0, 0]
+        point3f[] positions = [(1.7, 0.5, 0), (2.5, -0.5, 0)]
+
+        def Scope "Prototypes"
+        {
+            def Sphere "ball"
+            {
+                double radius = 0.45
+            }
+        }
+    }
+
+    def BasisCurves "hair"
+    {
+        uniform token type = "linear"
+        int[] curveVertexCounts = [2]
+        point3f[] points = [(-3, 1.6, 0), (3, 1.6, 0)]
+        float[] widths = [0.4] (interpolation = "constant")
+    }
+}
+
+def Scope "Materials"
+{
+    def Material "red"
+    {
+        token outputs:surface.connect = </Materials/red/shader.outputs:surface>
+
+        def Shader "shader"
+        {
+            uniform token info:id = "UsdPreviewSurface"
+            color3f inputs:diffuseColor = (0.8, 0.1, 0.1)
+            token outputs:surface
+        }
+    }
+
+    def Material "green"
+    {
+        token outputs:surface.connect = </Materials/green/shader.outputs:surface>
+
+        def Shader "shader"
+        {
+            uniform token info:id = "UsdPreviewSurface"
+            color3f inputs:diffuseColor = (0.1, 0.8, 0.1)
+            token outputs:surface
+        }
+    }
+}
+
+def Scope "Render"
+{
+    def RenderVar "beauty"
+    {
+        uniform token dataType = "color4f"
+        token driver:parameters:aov:husk:format = "color4f"
+        string driver:parameters:aov:husk:name = "beauty"
+        uniform string sourceName = "C.*[LO]"
+        uniform token sourceType = "lpe"
+    }
+
+    def RenderSettings "objects"
+    {
+        int moonray:sceneVariable:pixel_samples = 4
+        rel camera = </camera>
+        rel products = [</Render/objects_product>]
+        uniform int2 resolution = (320, 240)
+    }
+
+    def RenderProduct "objects_product"
+    {
+        rel orderedVars = [</Render/beauty>, </Render/CryptoObject00>, </Render/CryptoObject01>]
+        token productName = "objects_product.exr"
+    }
+
+    def RenderSettings "materials"
+    {
+        int moonray:sceneVariable:pixel_samples = 4
+        rel camera = </camera>
+        rel products = [</Render/materials_product>]
+        uniform int2 resolution = (320, 240)
+    }
+
+    def RenderProduct "materials_product"
+    {
+        rel orderedVars = [</Render/beauty>, </Render/CryptoMaterial00>, </Render/CryptoAsset00>]
+        token productName = "materials_product.exr"
+    }
+
+    def RenderSettings "assets"
+    {
+        int moonray:sceneVariable:pixel_samples = 4
+        rel camera = </camera>
+        rel products = [</Render/assets_product>]
+        uniform int2 resolution = (320, 240)
+    }
+
+    def RenderProduct "assets_product"
+    {
+        rel orderedVars = [</Render/beauty>, </Render/CryptoAsset00>]
+        token productName = "assets_product.exr"
+    }
+
+    def RenderSettings "vars"
+    {
+        int moonray:sceneVariable:pixel_samples = 4
+        rel camera = </camera>
+        rel products = [</Render/vars_product>]
+        uniform int2 resolution = (320, 240)
+    }
+
+    def RenderProduct "vars_product"
+    {
+        rel orderedVars = [</Render/beauty>, </Render/ints>, </Render/int_A>, </Render/light_key>, </Render/light_fill>, </Render/same_a>, </Render/same_b>, </Render/Combined_fill>, </Render/Combined_key>, </Render/Peye>, </Render/Neye>, </Render/Unknown>, </Render/N>]
+        token productName = "vars_product.exr"
+    }
+
+    def RenderSettings "plain"
+    {
+        int moonray:sceneVariable:pixel_samples = 4
+        rel camera = </camera>
+        rel products = [</Render/small>]
+        uniform int2 resolution = (320, 240)
+    }
+
+    def RenderProduct "small"
+    {
+        rel orderedVars = [</Render/beauty>, </Render/N>]
+        token productName = "small.exr"
+    }
+
+    def RenderSettings "noDof"
+    {
+        int moonray:sceneVariable:pixel_samples = 4
+        rel camera = </lens>
+        uniform bool disableDepthOfField = 1
+        rel products = [</Render/small>]
+        uniform int2 resolution = (320, 240)
+    }
+
+    def RenderSettings "noCamera"
+    {
+        int moonray:sceneVariable:pixel_samples = 4
+        rel products = [</Render/small>]
+        uniform int2 resolution = (320, 240)
+    }
+
+    def RenderSettings "wrongCamera"
+    {
+        int moonray:sceneVariable:pixel_samples = 4
+        rel camera = </nothing>
+        rel products = [</Render/small>]
+        uniform int2 resolution = (320, 240)
+    }
+
+    def RenderSettings "deep"
+    {
+        int moonray:sceneVariable:pixel_samples = 4
+        rel camera = </camera>
+        rel products = [</Render/small>, </Render/deep_product>]
+        uniform int2 resolution = (320, 240)
+    }
+
+    def RenderProduct "deep_product"
+    {
+        uniform token productType = "deepRaster"
+        rel orderedVars = [</Render/beauty>]
+        token productName = "deep_product.exr"
+    }
+
+    def RenderVar "CryptoObject00"
+    {
+        uniform token dataType = "color4f"
+        token driver:parameters:aov:husk:format = "color4f"
+        string driver:parameters:aov:husk:name = "CryptoObject00"
+        uniform string sourceName = "CryptoObject00"
+    }
+
+    def RenderVar "CryptoObject01"
+    {
+        uniform token dataType = "color4f"
+        token driver:parameters:aov:husk:format = "color4f"
+        string driver:parameters:aov:husk:name = "CryptoObject01"
+        uniform string sourceName = "CryptoObject01"
+    }
+
+    def RenderVar "CryptoMaterial00"
+    {
+        uniform token dataType = "color4f"
+        token driver:parameters:aov:husk:format = "color4f"
+        string driver:parameters:aov:husk:name = "CryptoMaterial00"
+        uniform string sourceName = "CryptoMaterial00"
+    }
+
+    def RenderVar "CryptoAsset00"
+    {
+        uniform token dataType = "color4f"
+        token driver:parameters:aov:husk:format = "color4f"
+        string driver:parameters:aov:husk:name = "CryptoAsset00"
+        uniform string sourceName = "CryptoAsset00"
+    }
+
+    def RenderVar "ints"
+    {
+        uniform token dataType = "int"
+        token driver:parameters:aov:husk:format = "int"
+        string driver:parameters:aov:husk:name = "ints"
+        uniform string sourceName = "ids"
+        uniform token sourceType = "primvar"
+    }
+
+    def RenderVar "int_A"
+    {
+        uniform token dataType = "int"
+        token driver:parameters:aov:husk:format = "int"
+        string driver:parameters:aov:husk:name = "int_A"
+        uniform string sourceName = "alpha"
+    }
+
+    def RenderVar "N"
+    {
+        uniform token dataType = "normal3f"
+        token driver:parameters:aov:husk:format = "normal3f"
+        string driver:parameters:aov:husk:name = "N"
+        uniform string sourceName = "N"
+    }
+
+    def RenderVar "light_key"
+    {
+        uniform token dataType = "color3f"
+        token driver:parameters:aov:husk:format = "color3f"
+        string driver:parameters:aov:husk:name = "light_key"
+        uniform string sourceName = "C.*<L.'key'>"
+        uniform token sourceType = "lpe"
+    }
+
+    def RenderVar "light_fill"
+    {
+        uniform token dataType = "color3f"
+        token driver:parameters:aov:husk:format = "color3f"
+        string driver:parameters:aov:husk:name = "light_fill"
+        uniform string sourceName = "C.*<L.'fill'>"
+        uniform token sourceType = "lpe"
+    }
+
+    def RenderVar "same_a"
+    {
+        uniform token dataType = "color3f"
+        token driver:parameters:aov:husk:format = "color3f"
+        string driver:parameters:aov:husk:name = "same_a"
+        uniform string sourceName = "C.*L"
+        uniform token sourceType = "lpe"
+        string parameters:moonray:lpe = "C.*<L.'key'>"
+    }
+
+    def RenderVar "same_b"
+    {
+        uniform token dataType = "color3f"
+        token driver:parameters:aov:husk:format = "color3f"
+        string driver:parameters:aov:husk:name = "same_b"
+        uniform string sourceName = "C.*L"
+        uniform token sourceType = "lpe"
+        string parameters:moonray:lpe = "C.*<L.'fill'>"
+    }
+
+    def RenderVar "Combined_fill"
+    {
+        uniform token dataType = "color3f"
+        token driver:parameters:aov:husk:format = "color3f"
+        string driver:parameters:aov:husk:name = "Combined_fill"
+        uniform string sourceName = "Combined_fill"
+    }
+
+    def RenderVar "Combined_key"
+    {
+        uniform token dataType = "color3f"
+        token driver:parameters:aov:husk:format = "color3f"
+        string driver:parameters:aov:husk:name = "Combined_key"
+        uniform string sourceName = "Combined_key"
+    }
+
+    def RenderVar "Peye"
+    {
+        uniform token dataType = "point3f"
+        token driver:parameters:aov:husk:format = "point3f"
+        string driver:parameters:aov:husk:name = "Peye"
+        uniform string sourceName = "Peye"
+    }
+
+    def RenderVar "Neye"
+    {
+        uniform token dataType = "normal3f"
+        token driver:parameters:aov:husk:format = "normal3f"
+        string driver:parameters:aov:husk:name = "Neye"
+        uniform string sourceName = "Neye"
+    }
+
+    def RenderVar "Unknown"
+    {
+        uniform token dataType = "color3f"
+        token driver:parameters:aov:husk:format = "color3f"
+        string driver:parameters:aov:husk:name = "Unknown"
+        uniform string sourceName = "foo:bar"
+    }
+
+    # As interactive Houdini, long enough for snapshots, with the layers read first
+    def RenderSettings "layers"
+    {
+        string houdini:interactive = "normal"
+        string[] moonray:sceneVariable:deep_id_attribute_names = ["prim_id"]
+        int moonray:sceneVariable:pixel_samples = 20
+        rel camera = </camera>
+        rel products = [</Render/layers_product>]
+        uniform int2 resolution = (320, 240)
+    }
+
+    def RenderProduct "layers_product"
+    {
+        rel orderedVars = [</Render/ids0>, </Render/ids1>, </Render/beauty>]
+        token productName = "layers.exr"
+    }
+
+    def RenderVar "ids0"
+    {
+        uniform token dataType = "color4f"
+        token driver:parameters:aov:husk:format = "color4f"
+        string driver:parameters:aov:husk:name = "ids0"
+        uniform string sourceName = "cryptomatte:0"
+    }
+
+    def RenderVar "ids1"
+    {
+        uniform token dataType = "color4f"
+        token driver:parameters:aov:husk:format = "color4f"
+        string driver:parameters:aov:husk:name = "ids1"
+        uniform string sourceName = "cryptomatte:1"
+    }
+}
