@@ -3,6 +3,7 @@
   python tests/moonray_unicode.py CORE OUT_DIR
 
 CORE is the install folder of MoonRay core. Prints MOONRAY_TEST_OK."""
+import ctypes
 import os
 import shutil
 import subprocess
@@ -12,6 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from husk_compare import ROOT, environment, read
+from runtime_layout import layout
 
 SCENE = '''PerspectiveCamera("cam") {{ ["node_xform"] = translate(0, 0, 3) }}
 EnvLight("light") {{ ["visible_in_camera"] = "force off" }}
@@ -28,6 +30,22 @@ Layer("layer") {{ {{RdlMeshGeometry("quad"), "", DwaEmissiveMaterial("red"), Lig
 SceneVariables {{ ["camera"] = PerspectiveCamera("cam"), ["layer"] = Layer("layer"), ["image_width"] = 32,
     ["image_height"] = 24, ["pixel_samples"] = 2 }}
 '''
+
+
+class StdString(ctypes.Structure):
+    """MSVC's std::string, long enough to be on the heap"""
+    _fields_ = [('data', ctypes.c_char_p), ('', ctypes.c_size_t), ('size', ctypes.c_size_t), ('capacity', ctypes.c_size_t)]
+
+
+def create_directories(core, path):
+    """scene_rdl2's, in this process: unlike moonray.exe's, Python's code page isn't UTF-8, as in mayapy."""
+    for folder in layout(core, core)['dll_dirs']:
+        os.add_dll_directory(folder)
+    dll = ctypes.CDLL(str(core / 'bin/render_util.dll'))
+    function = dll['?createDirectories@util@scene_rdl2@@YA_NAEBV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@@Z']
+    function.restype = ctypes.c_bool
+    text = str(path).encode()
+    return function(ctypes.byref(StdString(text, 0, len(text), max(len(text), 16))))
 
 
 def main():
@@ -67,6 +85,15 @@ def main():
             check(f'{folder}: rdl2_convert to {b}', (d / b).is_file(), result)
         result = run('denoise', '-in', d / 'image.exr', '-out', d / 'denoised.exr')
         check(f'{folder}: denoise', (d / 'denoised.exr').is_file(), result)
+    d = out / 'scène 雪'
+    shutil.rmtree(d, ignore_errors=True)
+    before = set(out.iterdir())
+    result = [create_directories(core, d / 'a/b/file.rdla') for _ in range(2)]  # the second time they are there
+    os.chdir(out)
+    result.append(create_directories(core, 'scène 雪/relative/file.rdla'))
+    check(f'createDirectories with code page {ctypes.windll.kernel32.GetACP()}',
+          all(result) and (d / 'a/b').is_dir() and (d / 'relative').is_dir() and set(out.iterdir()) - before == {d},
+          (result, set(out.iterdir()) - before))
     print('MOONRAY_TEST_OK' if not failed else f'{failed} failures')
     return not failed
 
