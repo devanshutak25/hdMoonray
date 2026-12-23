@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<shelfDocument>
+  <!-- Tools for the top level of a Material Library. Its Tab Menu Mask lists only builders and a few utility nodes. A tool is
+       listed when the mask allows its contextOpType, so these name the stock material builder's, as SideFX's own builder
+       tools do (toolbar/ExtraTools.shelf). In a MoonRay Material Builder the nodes' own tools take over (houdini_vops.py). -->
+
+  <tool name="vop_moonray_materialbuilder" label="MoonRay Material Builder" icon="VOP_subnet">
+    <toolMenuContext name="network">
+      <contextOpType>Vop/materialbuilder</contextOpType>
+    </toolMenuContext>
+    <toolSubmenu>MoonRay</toolSubmenu>
+    <script scriptType="python"><![CDATA[import moonray_vops
+
+moonray_vops.create_builder(kwargs)]]></script>
+    <keywordList>
+      <keyword>moonray</keyword>
+    </keywordList>
+  </tool>
+
+  <tool name="vop_moonray_volumebuilder" label="MoonRay Volume Builder" icon="VOP_subnet">
+    <toolMenuContext name="network">
+      <contextOpType>Vop/materialbuilder</contextOpType>
+    </toolMenuContext>
+    <toolSubmenu>MoonRay</toolSubmenu>
+    <script scriptType="python"><![CDATA[import moonray_vops
+
+moonray_vops.create_builder(kwargs, 'Vop::DW_MOONRAY::VdbVolume::1', 'moonrayvolume')]]></script>
+    <keywordList>
+      <keyword>moonray</keyword>
+    </keywordList>
+  </tool>
+
+  <tool name="vop_moonray_loose_DwaBaseMaterial" label="MoonRay Base Material" icon="VOP_raytrace">
+    <toolMenuContext name="network">
+      <contextOpType>Vop/materialbuilder</contextOpType>
+    </toolMenuContext>
+    <toolSubmenu>MoonRay/Surface</toolSubmenu>
+    <script scriptType="python"><![CDATA[import moonray_vops
+
+moonray_vops.create_material(kwargs, 'Vop::DW_MOONRAY::DwaBaseMaterial::1')]]></script>
+    <keywordList>
+      <keyword>moonray</keyword>
+      <keyword>DwaBaseMaterial</keyword>
+    </keywordList>
+  </tool>
+
+  <tool name="vop_moonray_loose_DwaEmissiveMaterial" label="MoonRay Emissive Material" icon="VOP_raytrace">
+    <toolMenuContext name="network">
+      <contextOpType>Vop/materialbuilder</contextOpType>
+    </toolMenuContext>
+    <toolSubmenu>MoonRay/Surface</toolSubmenu>
+    <script scriptType="python"><![CDATA[import moonray_vops
+
+moonray_vops.create_material(kwargs, 'Vop::DW_MOONRAY::DwaEmissiveMaterial::1')]]></script>
+    <keywordList>
+      <keyword>moonray</keyword>
+      <keyword>DwaEmissiveMaterial</keyword>
+    </keywordList>
+  </tool>
+
+  <tool name="vop_moonray_loose_DwaFabricMaterial" label="MoonRay Fabric Material" icon="VOP_raytrace">
+    <toolMenuContext name="network">
+      <contextOpType>Vop/materialbuilder</contextOpType>
+    </toolMenuContext>
+    <toolSubmenu>MoonRay/Surface</toolSubmenu>
+    <script scriptType="python"><![CDATA[import moonray_vops
+
+moonray_vops.create_material(kwargs, 'Vop::DW_MOONRAY::DwaFabricMaterial::1')]]></script>
+    <keywordList>
+      <keyword>moonray</keyword>
+      <keyword>DwaFabricMaterial</keyword>
+    </keywordList>
+  </tool>
+
+  <tool name="vop_moonray_loose_DwaMetalMaterial" label="MoonRay Metal Material" icon="VOP_raytrace">
+    <toolMenuContext name="network">
+      <contextOpType>Vop/materialbuilder</contextOpType>
+    </toolMenuContext>
+    <toolSubmenu>MoonRay/Surface</toolSubmenu>
+    <script scriptType="python"><![CDATA[import moonray_vops
+
+moonray_vops.create_material(kwargs, 'Vop::DW_MOONRAY::DwaMetalMaterial::1')]]></script>
+    <keywordList>
+      <keyword>moonray</keyword>
+      <keyword>DwaMetalMaterial</keyword>
+    </keywordList>
+  </tool>
+
+  <tool name="vop_moonray_loose_DwaRefractiveMaterial" label="MoonRay Refractive Material" icon="VOP_raytrace">
+    <toolMenuContext name="network">
+      <contextOpType>Vop/materialbuilder</contextOpType>
+    </toolMenuContext>
+    <toolSubmenu>MoonRay/Surface</toolSubmenu>
+    <script scriptType="python"><![CDATA[import moonray_vops
+
+moonray_vops.create_material(kwargs, 'Vop::DW_MOONRAY::DwaRefractiveMaterial::1')]]></script>
+    <keywordList>
+      <keyword>moonray</keyword>
+      <keyword>DwaRefractiveMaterial</keyword>
+    </keywordList>
+  </tool>
+
+  <tool name="vop_moonray_loose_DwaSkinMaterial" label="MoonRay Skin Material" icon="VOP_raytrace">
+    <toolMenuContext name="network">
+      <contextOpType>Vop/materialbuilder</contextOpType>
+    </toolMenuContext>
+    <toolSubmenu>MoonRay/Surface</toolSubmenu>
+    <script scriptType="python"><![CDATA[import moonray_vops
+
+moonray_vops.create_material(kwargs, 'Vop::DW_MOONRAY::DwaSkinMaterial::1')]]></script>
+    <keywordList>
+      <keyword>moonray</keyword>
+      <keyword>DwaSkinMaterial</keyword>
+    </keywordList>
+  </tool>
+
+  <tool name="vop_moonray_loose_DwaSolidDielectricMaterial" label="MoonRay Solid Dielectric Material" icon="VOP_raytrace">
+    <toolMenuContext name="network">
+      <contextOpType>Vop/materialbuilder</contextOpType>
+    </toolMenuContext>
+    <toolSubmenu>MoonRay/Surface</toolSubmenu>
+    <script scriptType="python"><![CDATA[import moonray_vops
+
+moonray_vops.create_material(kwargs, 'Vop::DW_MOONRAY::DwaSolidDielectricMaterial::1')]]></script>
+    <keywordList>
+      <keyword>moonray</keyword>
+      <keyword>DwaSolidDielectricMaterial</keyword>
+    </keywordList>
+  </tool>
+
+  <tool name="vop_moonray_loose_DwaToonMaterial" label="MoonRay Toon Material" icon="VOP_raytrace">
+    <toolMenuContext name="network">
+      <contextOpType>Vop/materialbuilder</contextOpType>
+    </toolMenuContext>
+    <toolSubmenu>MoonRay/Surface</toolSubmenu>
+    <script scriptType="python"><![CDATA[import moonray_vops
+
+moonray_vops.create_material(kwargs, 'Vop::DW_MOONRAY::DwaToonMaterial::1')]]></script>
+    <keywordList>
+      <keyword>moonray</keyword>
+      <keyword>DwaToonMaterial</keyword>
+    </keywordList>
+  </tool>
+
+  <tool name="vop_moonray_loose_DwaVelvetMaterial_v2" label="MoonRay Velvet Material" icon="VOP_raytrace">
+    <toolMenuContext name="network">
+      <contextOpType>Vop/materialbuilder</contextOpType>
+    </toolMenuContext>
+    <toolSubmenu>MoonRay/Surface</toolSubmenu>
+    <script scriptType="python"><![CDATA[import moonray_vops
+
+moonray_vops.create_material(kwargs, 'Vop::DW_MOONRAY::DwaVelvetMaterial::2')]]></script>
+    <keywordList>
+      <keyword>moonray</keyword>
+      <keyword>DwaVelvetMaterial_v2</keyword>
+    </keywordList>
+  </tool>
+
+  <tool name="vop_moonray_loose_HairDiffuseMaterial" label="MoonRay Hair Diffuse Material" icon="VOP_pbrhair">
+    <toolMenuContext name="network">
+      <contextOpType>Vop/materialbuilder</contextOpType>
+    </toolMenuContext>
+    <toolSubmenu>MoonRay/Hair</toolSubmenu>
+    <script scriptType="python"><![CDATA[import moonray_vops
+
+moonray_vops.create_material(kwargs, 'Vop::DW_MOONRAY::HairDiffuseMaterial::1')]]></script>
+    <keywordList>
+      <keyword>moonray</keyword>
+      <keyword>HairDiffuseMaterial</keyword>
+    </keywordList>
+  </tool>
+
+  <tool name="vop_moonray_loose_HairMaterial_v3" label="MoonRay Hair Material" icon="VOP_pbrhair">
+    <toolMenuContext name="network">
+      <contextOpType>Vop/materialbuilder</contextOpType>
+    </toolMenuContext>
+    <toolSubmenu>MoonRay/Hair</toolSubmenu>
+    <script scriptType="python"><![CDATA[import moonray_vops
+
+moonray_vops.create_material(kwargs, 'Vop::DW_MOONRAY::HairMaterial::3')]]></script>
+    <keywordList>
+      <keyword>moonray</keyword>
+      <keyword>HairMaterial_v3</keyword>
+    </keywordList>
+  </tool>
+
+  <tool name="vop_moonray_loose_HairToonMaterial" label="MoonRay Hair Toon Material" icon="VOP_pbrhair">
+    <toolMenuContext name="network">
+      <contextOpType>Vop/materialbuilder</contextOpType>
+    </toolMenuContext>
+    <toolSubmenu>MoonRay/Hair</toolSubmenu>
+    <script scriptType="python"><![CDATA[import moonray_vops
+
+moonray_vops.create_material(kwargs, 'Vop::DW_MOONRAY::HairToonMaterial::1')]]></script>
+    <keywordList>
+      <keyword>moonray</keyword>
+      <keyword>HairToonMaterial</keyword>
+    </keywordList>
+  </tool>
+
+  <tool name="vop_moonray_loose_BaseVolume" label="MoonRay Base Volume" icon="VOP_texture3d">
+    <toolMenuContext name="network">
+      <contextOpType>Vop/materialbuilder</contextOpType>
+    </toolMenuContext>
+    <toolSubmenu>MoonRay/Volume</toolSubmenu>
+    <script scriptType="python"><![CDATA[import moonray_vops
+
+moonray_vops.create_material(kwargs, 'Vop::DW_MOONRAY::BaseVolume::1')]]></script>
+    <keywordList>
+      <keyword>moonray</keyword>
+      <keyword>BaseVolume</keyword>
+    </keywordList>
+  </tool>
+
+  <tool name="vop_moonray_loose_VdbVolume" label="MoonRay VDB Volume" icon="VOP_texture3d">
+    <toolMenuContext name="network">
+      <contextOpType>Vop/materialbuilder</contextOpType>
+    </toolMenuContext>
+    <toolSubmenu>MoonRay/Volume</toolSubmenu>
+    <script scriptType="python"><![CDATA[import moonray_vops
+
+moonray_vops.create_material(kwargs, 'Vop::DW_MOONRAY::VdbVolume::1')]]></script>
+    <keywordList>
+      <keyword>moonray</keyword>
+      <keyword>VdbVolume</keyword>
+    </keywordList>
+  </tool>
+</shelfDocument>

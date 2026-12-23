@@ -1,0 +1,621 @@
+{
+    name        moonray::lightfilter::1.0
+    script      moonray_lightfilter
+    label       "MoonRay Light Filter"
+
+    help {
+        ""
+    }
+    inputlabel  1       "Stage"
+
+    parm {
+        name    "lights"
+        label   "Lights"
+        type    string
+        default { "" }
+        help    "Lights that get the filter. Leave it empty for a filter that only a Combine filter uses."
+        parmtag { "script_action" "import loputils\nloputils.selectPrimsInParm(kwargs, True)" }
+        parmtag { "script_action_icon" "BUTTONS_reselect" }
+        parmtag { "script_action_help" "Select primitives in the Scene Viewer or Scene Graph Tree pane." }
+        parmtag { "sidefx::usdpathtype" "primlist" }
+    }
+    parm {
+        name    "type"
+        label   "Type"
+        type    string
+        default { "BarnDoorLightFilter" }
+        help    "What the filter does. The settings below change with it. A viewport that is rendering keeps the old type: restart its render after a change."
+        menu {
+            "BarnDoorLightFilter" "Barn Doors"
+            "CookieLightFilter_v2" "Gobo"
+            "RodLightFilter" "Blocker"
+            "DecayLightFilter" "Decay"
+            "ColorRampLightFilter" "Color by Distance"
+            "IntensityLightFilter" "Intensity"
+            "VdbLightFilter" "Volume"
+            "CombineLightFilter" "Combine"
+        }
+        parmtag { "moonray::attribute" "moonray:class" }
+        parmtag { "usdvaluetype" "token" }
+    }
+    parm {
+        name    "enabled"
+        label   "Enabled"
+        type    toggle
+        default { "1" }
+        help    "Turn off to render without it."
+        parmtag { "moonray::attribute" "moonray:on" }
+        parmtag { "usdvaluetype" "bool" }
+    }
+    parm {
+        name    "placement"
+        label   "Placement"
+        type    string
+        default { "light" }
+        help    "With Each Light puts a filter below every light, which moves with it. In the Scene makes one at the Primitive Path that stays where it is, as does a filter without Lights."
+        menu {
+            "light" "With Each Light"
+            "scene" "In the Scene"
+        }
+        disablewhen "{ type == CombineLightFilter }"
+    }
+    parm {
+        name    "primpath"
+        label   "Primitive Path"
+        type    string
+        default { "/lights/filters/$OS" }
+        help    "The filter, if it is placed in the scene. Below a light it has the last part of this as its name."
+        parmtag { "script_action" "import loputils\nloputils.selectPrimsInParm(kwargs, False)" }
+        parmtag { "script_action_icon" "BUTTONS_reselect" }
+        parmtag { "script_action_help" "Select primitives in the Scene Viewer or Scene Graph Tree pane." }
+        parmtag { "sidefx::usdpathtype" "prim" }
+    }
+    groupsimple {
+        name    "moonray_filter_barn_doors"
+        label   "Barn Doors"
+        hidewhen "{ type != BarnDoorLightFilter }"
+    parm {
+        name    "barn_projector_width"
+        label   "Width"
+        type    float
+        default { "1.0" }
+        help    "Width of the opening at distance 1 from the light."
+        range   { 0! 4 }
+        parmtag { "moonray::attribute" "moonray:projector_width" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    parm {
+        name    "barn_projector_height"
+        label   "Height"
+        type    float
+        default { "1.0" }
+        help    "Height of the opening at distance 1 from the light."
+        range   { 0! 4 }
+        parmtag { "moonray::attribute" "moonray:projector_height" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    parm {
+        name    "barn_rotation"
+        label   "Rotation"
+        type    float
+        default { "0.0" }
+        help    "Turns the doors, in degrees."
+        range   { -180! 180 }
+        parmtag { "moonray::attribute" "moonray:rotation" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    parm {
+        name    "barn_radius"
+        label   "Corner Radius"
+        type    float
+        default { "0.0" }
+        help    "Rounds the corners."
+        range   { 0! 1 }
+        parmtag { "moonray::attribute" "moonray:radius" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    parm {
+        name    "barn_edge"
+        label   "Soft Edge"
+        type    float
+        default { "0.0" }
+        help    "Width over which the edge fades."
+        range   { 0! 1 }
+        parmtag { "moonray::attribute" "moonray:edge" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    parm {
+        name    "barn_color"
+        label   "Color"
+        type    color
+        size    3
+        default { "1.0" "1.0" "1.0" }
+        help    "Tint of the light that gets through."
+        parmtag { "moonray::attribute" "moonray:color" }
+        parmtag { "usdvaluetype" "color3f" }
+    }
+    parm {
+        name    "barn_density"
+        label   "Density"
+        type    float
+        default { "1.0" }
+        help    "Strength of the filter. 0 does nothing."
+        range   { 0! 1! }
+        parmtag { "moonray::attribute" "moonray:density" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    parm {
+        name    "barn_invert"
+        label   "Invert"
+        type    toggle
+        default { "0" }
+        help    "Swap inside and outside."
+        parmtag { "moonray::attribute" "moonray:invert" }
+        parmtag { "usdvaluetype" "bool" }
+    }
+    }
+    groupsimple {
+        name    "moonray_filter_gobo"
+        label   "Gobo"
+        hidewhen "{ type != CookieLightFilter_v2 }"
+    parm {
+        name    "gobo_texture"
+        label   "Image"
+        type    image
+        default { "" }
+        help    "Image to project. White lets the light through."
+        parmtag { "moonray::attribute" "moonray:texture" }
+        parmtag { "usdvaluetype" "asset" }
+    }
+    parm {
+        name    "gobo_angle"
+        label   "Angle"
+        type    float
+        default { "45.0" }
+        help    "Width of the projection in degrees. Match the cone of a spot light."
+        range   { 1! 175 }
+    }
+    parm {
+        name    "gobo_blur"
+        label   "Blur"
+        type    float
+        default { "0.0" }
+        help    "Softens the image. 0.1 is a tenth of its width."
+        range   { 0! 0.1 }
+    }
+    parm {
+        name    "gobo_outside_projection"
+        label   "Outside"
+        type    string
+        default { "black" }
+        help    "What is around the image."
+        menu {
+            "black" "Dark"
+            "white" "Lit"
+            "default" "Repeat the Image"
+        }
+        parmtag { "moonray::attribute" "moonray:outside_projection" }
+        parmtag { "usdvaluetype" "token" }
+    }
+    parm {
+        name    "gobo_density"
+        label   "Density"
+        type    float
+        default { "1.0" }
+        help    "Strength of the filter. 0 does nothing."
+        range   { 0! 1! }
+        parmtag { "moonray::attribute" "moonray:density" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    parm {
+        name    "gobo_invert"
+        label   "Invert"
+        type    toggle
+        default { "0" }
+        help    "Swap dark and bright."
+        parmtag { "moonray::attribute" "moonray:invert" }
+        parmtag { "usdvaluetype" "bool" }
+    }
+    }
+    groupsimple {
+        name    "moonray_filter_blocker"
+        label   "Blocker"
+        hidewhen "{ type != RodLightFilter }"
+    parm {
+        name    "blocker_width"
+        label   "Width"
+        type    float
+        default { "1.0" }
+        help    "Size of the box along its X axis. The light is blocked for what is inside the box, not behind it."
+        range   { 0! 10 }
+        parmtag { "moonray::attribute" "moonray:width" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    parm {
+        name    "blocker_height"
+        label   "Height"
+        type    float
+        default { "1.0" }
+        help    "Size of the box along its Y axis."
+        range   { 0! 10 }
+        parmtag { "moonray::attribute" "moonray:height" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    parm {
+        name    "blocker_depth"
+        label   "Depth"
+        type    float
+        default { "1.0" }
+        help    "Size of the box along its Z axis."
+        range   { 0! 10 }
+        parmtag { "moonray::attribute" "moonray:depth" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    parm {
+        name    "blocker_radius"
+        label   "Corner Radius"
+        type    float
+        default { "0.0" }
+        help    "Rounds the corners."
+        range   { 0! 1 }
+        parmtag { "moonray::attribute" "moonray:radius" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    parm {
+        name    "blocker_edge"
+        label   "Soft Edge"
+        type    float
+        default { "0.0" }
+        help    "Width over which the edge fades."
+        range   { 0! 1 }
+        parmtag { "moonray::attribute" "moonray:edge" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    parm {
+        name    "blocker_color"
+        label   "Color"
+        type    color
+        size    3
+        default { "0.0" "0.0" "0.0" }
+        help    "What the light is multiplied with inside the box: black blocks it."
+        parmtag { "moonray::attribute" "moonray:color" }
+        parmtag { "usdvaluetype" "color3f" }
+    }
+    parm {
+        name    "blocker_density"
+        label   "Density"
+        type    float
+        default { "1.0" }
+        help    "Strength of the filter. 0 does nothing."
+        range   { 0! 1! }
+        parmtag { "moonray::attribute" "moonray:density" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    parm {
+        name    "blocker_invert"
+        label   "Invert"
+        type    toggle
+        default { "0" }
+        help    "Swap inside and outside."
+        parmtag { "moonray::attribute" "moonray:invert" }
+        parmtag { "usdvaluetype" "bool" }
+    }
+    }
+    groupsimple {
+        name    "moonray_filter_decay"
+        label   "Decay"
+        hidewhen "{ type != DecayLightFilter }"
+    parm {
+        name    "decay_falloff_near"
+        label   "Fade In"
+        type    toggle
+        default { "0" }
+        help    "No light up to Near Start, all of it from Near End on."
+        parmtag { "moonray::attribute" "moonray:falloff_near" }
+        parmtag { "usdvaluetype" "bool" }
+    }
+    parm {
+        name    "decay_near_start"
+        label   "Near Start"
+        type    float
+        default { "0.0" }
+        help    "Distance from the light where it starts."
+        range   { 0! 100 }
+        disablewhen "{ decay_falloff_near == 0 }"
+        parmtag { "moonray::attribute" "moonray:near_start" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    parm {
+        name    "decay_near_end"
+        label   "Near End"
+        type    float
+        default { "1.0" }
+        help    "Distance from the light where it is at full power."
+        range   { 0! 100 }
+        disablewhen "{ decay_falloff_near == 0 }"
+        parmtag { "moonray::attribute" "moonray:near_end" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    parm {
+        name    "decay_falloff_far"
+        label   "Fade Out"
+        type    toggle
+        default { "1" }
+        help    "All of the light up to Far Start, none from Far End on."
+        parmtag { "moonray::attribute" "moonray:falloff_far" }
+        parmtag { "usdvaluetype" "bool" }
+    }
+    parm {
+        name    "decay_far_start"
+        label   "Far Start"
+        type    float
+        default { "5.0" }
+        help    "Distance from the light where it starts to fade."
+        range   { 0! 100 }
+        disablewhen "{ decay_falloff_far == 0 }"
+        parmtag { "moonray::attribute" "moonray:far_start" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    parm {
+        name    "decay_far_end"
+        label   "Far End"
+        type    float
+        default { "10.0" }
+        help    "Distance from the light where it ends."
+        range   { 0! 100 }
+        disablewhen "{ decay_falloff_far == 0 }"
+        parmtag { "moonray::attribute" "moonray:far_end" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    }
+    groupsimple {
+        name    "moonray_filter_color_by_distance"
+        label   "Color by Distance"
+        hidewhen "{ type != ColorRampLightFilter }"
+    parm {
+        name    "ramp_begin_distance"
+        label   "Near Distance"
+        type    float
+        default { "0.0" }
+        help    "Distance from the light up to which it has the Near Color."
+        range   { 0! 100 }
+        parmtag { "moonray::attribute" "moonray:begin_distance" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    parm {
+        name    "ramp_near_color"
+        label   "Near Color"
+        type    color
+        size    3
+        default { "1.0" "1.0" "1.0" }
+        help    "Tint close to the light."
+    }
+    parm {
+        name    "ramp_end_distance"
+        label   "Far Distance"
+        type    float
+        default { "10.0" }
+        help    "Distance from the light from which on it has the Far Color."
+        range   { 0! 100 }
+        parmtag { "moonray::attribute" "moonray:end_distance" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    parm {
+        name    "ramp_far_color"
+        label   "Far Color"
+        type    color
+        size    3
+        default { "1.0" "0.35" "0.1" }
+        help    "Tint far from the light."
+    }
+    parm {
+        name    "ramp_density"
+        label   "Density"
+        type    float
+        default { "1.0" }
+        help    "Strength of the filter. 0 does nothing."
+        range   { 0! 1! }
+        parmtag { "moonray::attribute" "moonray:density" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    }
+    groupsimple {
+        name    "moonray_filter_intensity"
+        label   "Intensity"
+        hidewhen "{ type != IntensityLightFilter }"
+    parm {
+        name    "intensity_intensity"
+        label   "Intensity"
+        type    float
+        default { "1.0" }
+        help    "Multiplies the light."
+        range   { 0! 10 }
+        parmtag { "moonray::attribute" "moonray:intensity" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    parm {
+        name    "intensity_exposure"
+        label   "Exposure"
+        type    float
+        default { "0.0" }
+        help    "Doubles the light with each stop."
+        range   { -10! 10 }
+        parmtag { "moonray::attribute" "moonray:exposure" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    parm {
+        name    "intensity_color"
+        label   "Color"
+        type    color
+        size    3
+        default { "1.0" "1.0" "1.0" }
+        help    "Tint of the light."
+        parmtag { "moonray::attribute" "moonray:color" }
+        parmtag { "usdvaluetype" "color3f" }
+    }
+    parm {
+        name    "intensity_light_path_selection"
+        label   "Affects"
+        type    string
+        default { "all light paths" }
+        help    "Change all light, or only what bounces."
+        menu {
+            "all light paths" "All Light Paths"
+            "all indirect" "All Indirect"
+            "all indirect first bounce" "All Indirect First Bounce"
+            "indirect diffuse" "Indirect Diffuse"
+            "indirect diffuse first bounce" "Indirect Diffuse First Bounce"
+            "indirect specular" "Indirect Specular"
+            "indirect specular first bounce" "Indirect Specular First Bounce"
+        }
+        parmtag { "moonray::attribute" "moonray:light_path_selection" }
+        parmtag { "usdvaluetype" "token" }
+    }
+    parm {
+        name    "intensity_invert"
+        label   "Invert"
+        type    toggle
+        default { "0" }
+        help    "Divide by the values instead."
+        parmtag { "moonray::attribute" "moonray:invert" }
+        parmtag { "usdvaluetype" "bool" }
+    }
+    }
+    groupsimple {
+        name    "moonray_filter_volume"
+        label   "Volume"
+        hidewhen "{ type != VdbLightFilter }"
+    parm {
+        name    "volume_vdb_map"
+        label   "OpenVDB File"
+        type    file
+        default { "" }
+        help    "Light gets through where its grid is dense."
+        parmtag { "filechooser_mode" "read" }
+        parmtag { "moonray::attribute" "moonray:vdb_map" }
+        parmtag { "usdvaluetype" "asset" }
+    }
+    parm {
+        name    "volume_density_grid_name"
+        label   "Grid"
+        type    string
+        default { "density" }
+        help    "Name of the grid in the file."
+        parmtag { "moonray::attribute" "moonray:density_grid_name" }
+        parmtag { "usdvaluetype" "string" }
+    }
+    parm {
+        name    "volume_empty"
+        label   "Empty Below"
+        type    float
+        default { "0.0" }
+        help    "Grid values up to this one count as empty."
+        range   { 0! 1 }
+    }
+    parm {
+        name    "volume_dense"
+        label   "Dense Above"
+        type    float
+        default { "1.0" }
+        help    "Grid values from this one on count as fully dense."
+        range   { 0! 1 }
+    }
+    parm {
+        name    "volume_blur_value"
+        label   "Blur Radius"
+        type    float
+        default { "0.0" }
+        help    "Softens the grid, in its own units."
+        range   { 0! 10 }
+        parmtag { "moonray::attribute" "moonray:blur_value" }
+        parmtag { "usdvaluetype" "float" }
+    }
+    parm {
+        name    "volume_color_tint"
+        label   "Color"
+        type    color
+        size    3
+        default { "0.0" "0.0" "0.0" }
+        help    "What the light is multiplied with where the grid is empty."
+        parmtag { "moonray::attribute" "moonray:color_tint" }
+        parmtag { "usdvaluetype" "color3f" }
+    }
+    parm {
+        name    "volume_density"
+        label   "Density"
+        type    float
+        default { "1.0" }
+        help    "Strength of the filter. 0 does nothing."
+        range   { 0! 1! }
+    }
+    parm {
+        name    "volume_invert"
+        label   "Invert"
+        type    toggle
+        default { "0" }
+        help    "Swap dense and empty."
+    }
+    }
+    groupsimple {
+        name    "moonray_filter_combine"
+        label   "Combine"
+        hidewhen "{ type != CombineLightFilter }"
+    parm {
+        name    "combine_filters"
+        label   "Filters"
+        type    string
+        default { "" }
+        help    "Light filters that work as one: make them with other nodes and leave their Lights empty."
+        parmtag { "script_action" "import loputils\nloputils.selectPrimsInParm(kwargs, True)" }
+        parmtag { "script_action_icon" "BUTTONS_reselect" }
+        parmtag { "script_action_help" "Select primitives in the Scene Viewer or Scene Graph Tree pane." }
+        parmtag { "sidefx::usdpathtype" "primlist" }
+    }
+    parm {
+        name    "combine_mode"
+        label   "Mode"
+        type    string
+        default { "multiply" }
+        help    "How the filters combine. Several filters of one light multiply anyway."
+        menu {
+            "multiply" "Multiply"
+            "min" "Min"
+            "max" "Max"
+            "add" "Add"
+            "subtract" "Subtract"
+        }
+        parmtag { "moonray::attribute" "moonray:mode" }
+        parmtag { "usdvaluetype" "token" }
+    }
+    }
+    groupcollapsible {
+        name    "moonray_filter_transform"
+        label   "Transform"
+        hidewhen "{ type != BarnDoorLightFilter type != CookieLightFilter_v2 type != RodLightFilter type != VdbLightFilter }"
+    parm {
+        name    "t"
+        label   "Translate"
+        type    vector
+        size    3
+        default { "0.0" "0.0" "0.0" }
+        help    "Position of the filter: from its light, or in the scene."
+    }
+    parm {
+        name    "r"
+        label   "Rotate"
+        type    vector
+        size    3
+        default { "0.0" "0.0" "0.0" }
+        help    "Rotation around X, Y and Z, in degrees. A gobo looks along its -Z axis, like a light."
+    }
+    parm {
+        name    "s"
+        label   "Scale"
+        type    vector
+        size    3
+        default { "1.0" "1.0" "1.0" }
+        help    "Size of the filter."
+        hidewhen "{ type == CookieLightFilter_v2 } { type == BarnDoorLightFilter }"
+    }
+    }
+}

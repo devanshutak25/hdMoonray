@@ -1,0 +1,14 @@
+Operator:     moonray::lightfilter::1.0
+Label:        MoonRay Light Filter
+Path:         oplib:/moonray::Lop/lightfilter::1.0?moonray::Lop/lightfilter::1.0
+Icon:         LOP_lightfilterlibrary
+Table:        Lop
+License:      
+Extra:        
+User:         
+Inputs:       0 to 1
+Subnet:       false
+Python:       true
+Empty:        false
+Modified:     Wed Dec 23 00:00:00 2026
+

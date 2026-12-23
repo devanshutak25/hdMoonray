@@ -13,7 +13,7 @@ Maya 2026. Blender and Houdini render on the CPU or on NVIDIA GPUs.
 | MoonRay core with MSVC 2022 | Builds, renders upstream's `testdata` scenes |
 | XPU mode (CUDA / OptiX) | Works, falls back to the CPU without a GPU |
 | Blender 5.3 | Final, viewport and preview renders, Blender and MoonRay shader nodes, physical skies, volumes, light filters, passes, light groups, Cryptomatte, motion blur, denoising, baking, checkpoints. Full list: [dcc/blender/README.md](dcc/blender/README.md) |
-| Houdini 22.0.429, 22.0.508 | Renders from the USD Render ROP and husk: MoonRay shader nodes, light linking, geometry lights, light filters, displacement, curves, volumes (VDB files and Houdini's own, also straight from SOPs), AOVs from render vars, Cryptomatte with names, deep images, camera exposure, motion blur of objects, deforming meshes and instancers. Interactive edits pass scripted tests, but **the viewport has not been tried by hand** |
+| Houdini 22.0.429, 22.0.508 | Renders from the USD Render ROP and husk: MoonRay shader nodes and a material builder, LOPs for render settings and light filters, light linking, geometry lights, light filters, displacement, curves, volumes (VDB files and Houdini's own, also straight from SOPs), AOVs from render vars, Cryptomatte with names, deep images, camera exposure, motion blur of objects, deforming meshes and instancers. Interactive edits pass scripted tests, but **the viewport has not been tried by hand** |
 | Maya 2026 | Final frames only: Maya and Arnold standard surfaces, textures, displacement, lights, motion blur, AOVs, light groups, Cryptomatte, denoising. Tested on small scenes in batch, **not in the Render View or on production scenes**. See [dcc/maya/README.md](dcc/maya/README.md) |
 | Nuke | Not started |
 
@@ -76,11 +76,12 @@ If Houdini isn't in its default folder, add `-DHOUDINI_ROOT=<folder>` to `cmake 
 
 ```powershell
 pushd dcc; cmake --preset houdini; cmake --build --preset houdini; popd
-python scripts\stage_houdini.py        # shader HDAs and render settings: repeat it after every build
+python scripts\stage_houdini.py        # shader nodes, LOPs and MoonRay's tabs: repeat it after every build
 ```
 
-Copy `install\houdini\packages\moonray.json` to `Documents\houdini22.0\packages\`, then pick **Moonray** as the
-renderer in Solaris.
+Copy `install\houdini\packages\moonray.json` to `Documents\houdini22.0\packages\`, then pick **MoonRay** as the
+renderer in Solaris. In the Tab menu, **MoonRay (Setup)** adds render settings and a USD Render ROP; inside a Material
+Library, start with **MoonRay Material Builder**.
 
 ### Maya
 

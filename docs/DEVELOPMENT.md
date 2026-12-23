@@ -14,7 +14,7 @@ MoonRay core (scene_rdl2, moonray, moonshine shaders, mcrt_denoise)   <- built o
         |
 hdMoonray (Hydra delegate)  <- built once per DCC, against that DCC's USD
         |
-  Houdini 22 (USD 26.05)  Solaris render delegate + soho params + moonray_dcc_plugins HDAs (all upstream)
+  Houdini 22 (USD 26.05)  Solaris render delegate + upstream's VOPs, rebuilt + our LOPs and tabs (dcc/houdini)
   Blender 5.3 (usd_ms)    Python add-on subclassing bpy.types.HydraRenderEngine
   Maya 2026 (USD 25.05)   MayaUSD export -> hdMoonray render; IPR later via maya-hydra
 ```
@@ -332,6 +332,18 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
   neither); see `dcc/blender/README.md`.
 - Arras distributed rendering and the Qt apps are not ported. Unit tests are off.
 - Houdini: the dome light is not visible to the camera.
+- Houdini's ramps: the delegate can't read the interpolation Houdini writes and keeps the default list, so MoonRay refuses
+  a ramp with another number of points than the default. Materials with ramps log an error even when they are fine, like
+  Base Material's `iridescence_interpolations: cannot convert TfToken to IntVector`.
+- Display filter VOPs have no effect in Houdini: the delegate reads display filters from AOVs only. They are not in the
+  Tab menu.
+- VOP parameters that name another object are hidden, as the delegate takes no node path: `projector`, `sss_trace_set`,
+  `camera`, `object`, `object_space` and `openvdb_geometry`.
+- Houdini's Depth AOV is infinite where nothing is.
+- Material AOVs of labelled objects need three dots: `'name'...albedo`.
+- Nodes in scenes from before may keep their old "Moonray" tab until they are made again.
+- Checkpoints are for final renders: turn Write Checkpoints off while you work in Houdini's viewport. No deep image is
+  written with them.
 - Volumes: the fields of a USD volume must be named density, velocity or emission; others are ignored.
 - Mesh lights (MeshLightAPI, GeometryLight): a light the camera sees is added to what is behind it, instead of hiding it.
   Instanced meshes give no light, with a warning. One material per lamp: geometry subsets don't tint the light.
@@ -595,9 +607,9 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
   - Hydra 2.0 drops implicit prims unless the delegate registers `HdsiImplicitSurfaceSceneIndex`; see
     `hd_moonray_debug/ImplicitSurfaceSceneIndexPlugin.cc`.
   - Without Arras, `hd_moonray_debug` registers as `HdMoonrayRendererPlugin` / "Moonray", so upstream Houdini files
-    apply unchanged.
+    apply unchanged. `dcc/houdini/UsdRenderers.json` names it "MoonRay" in Solaris' menus.
   - `moonray_dcc_plugins` can't be checked out on Windows (HDA names contain `::`).
-    `scripts/stage_houdini.py` exports them from git objects with `_`.
+    `scripts/stage_houdini.py` exports them from git objects with `_`, rebuilds them and copies `dcc/houdini` on top.
 - **Line endings.** `core.autocrlf=true` is global, so the CRLF warnings on commit are noise. Scripted edits
   write LF; git normalizes.
 

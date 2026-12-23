@@ -1,0 +1,18 @@
+{
+    "HdMoonrayRendererPlugin" : {
+        "valid" : true,
+        "menulabel" : "MoonRay",
+        "needsselection" : true,
+        "depthstyle": "linear",
+        "defaultpurposes" : [ "render" ],
+        "complexitymultiplier" : 1.173
+    },
+    "HdMoonrayRendererDebugPlugin" : {
+        "valid" : true,
+        "menulabel" : "MoonRay (Debug)",
+        "needsselection" : true,
+        "depthstyle": "linear",
+        "defaultpurposes" : [ "render" ],
+        "complexitymultiplier" : 1.173
+    }
+}

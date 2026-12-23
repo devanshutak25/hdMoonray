@@ -15785,3 +15785,229 @@ index 25fc5e3a4c98e281d8e60b7b72647a5736cc733b..925b53fc7479af25860516177f95cf60
      return color;
  }
  
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Wed, 23 Dec 2026 17:30:00 +0530
+Subject: [PATCH 56/57] Ramps: Houdini's interpolation token counts for every
+ point, whatever their number
+
+Houdini writes one token for a ramp, where MoonRay wants a number for each point. It was refused with an error and the
+default list stayed, so a ramp with another number of points than the default failed. Lists of other lengths are fitted to
+the points, and points after the tenth are left out with a warning: Dwa materials wrote them past their arrays.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ lib/hydramoonray/Material.cc | 74 +++++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 73 insertions(+), 1 deletion(-)
+
+diff --git a/lib/hydramoonray/Material.cc b/lib/hydramoonray/Material.cc
+index 4fbf91c83ae447b8dafb35c95bf474c5bdfdcd6d..89c39780a2982c626215b112bcbc1d0534a46a45 100644
+--- a/lib/hydramoonray/Material.cc
++++ b/lib/hydramoonray/Material.cc
+@@ -509,6 +509,76 @@ getCoordSysBinding(
+     return nullptr;
+ }
+ 
++// The attribute with this part of the ramp that another attribute belongs to, null if there is none
++const Attribute*
++rampPart(const SceneClass& sceneClass, const Attribute* other, const std::string& part)
++{
++    static const std::string name("structure_name"), path("structure_path"); // metadata that ties a ramp's lists together
++    if (!other->metadataExists(name)) return nullptr;
++    const auto it = std::find_if(sceneClass.beginAttributes(), sceneClass.endAttributes(), [&](const Attribute* a) {
++        return a->metadataExists(name) && a->metadataExists(path) && a->getMetadata(path) == part &&
++               a->getMetadata(name) == other->getMetadata(name);
++    });
++    return it == sceneClass.endAttributes() ? nullptr : *it;
++}
++
++template <typename T>
++void
++cutList(SceneObject* shaderObj, const Attribute* attribute, size_t count)
++{
++    std::vector<T> list = shaderObj->get(AttributeKey<std::vector<T>>(*attribute));
++    if (list.size() <= count) return;
++    list.resize(count);
++    shaderObj->set(AttributeKey<std::vector<T>>(*attribute), list);
++}
++
++// The number of an interpolation as Houdini names it, -1 if it is none. MoonRay's are RampControl.isph's
++// RampInterpolatorMode; the splines it doesn't have become its smooth one.
++int
++rampInterpolation(const pxr::VtValue& val)
++{
++    static const std::map<std::string, int> modes = {{"constant", 0}, {"linear", 1}, {"hermite", 4}, {"bezier", 4},
++                                                     {"bspline", 4}, {"catmull-rom", 5}, {"monotonecubic", 6}};
++    if (!val.IsHolding<pxr::TfToken>()) return -1;
++    const auto it = modes.find(val.UncheckedGet<pxr::TfToken>().GetString());
++    return it == modes.end() ? -1 : it->second;
++}
++
++// A ramp is three lists, and MoonRay refuses it, or reads past an end, if they differ in length. Houdini has one
++// interpolation for all points, a token; others may leave out what is at the default, which has its own number of points.
++// Call it when the node's values are set, in an update.
++void
++fitRamps(SceneObject* shaderObj, const pxr::HdMaterialNode& node)
++{
++    constexpr size_t maxPoints = 10; // RAMP_MAX_POINTS: ramps ignore the others, but Dwa materials write past their arrays
++    const SceneClass& sceneClass = shaderObj->getSceneClass();
++    for (auto it = sceneClass.beginAttributes(); it != sceneClass.endAttributes(); ++it) {
++        const Attribute* attribute = *it;
++        if (attribute->getType() != TYPE_INT_VECTOR || rampPart(sceneClass, attribute, "interpolation_types") != attribute) {
++            continue;
++        }
++        const Attribute* positions = rampPart(sceneClass, attribute, "positions");
++        const Attribute* values = rampPart(sceneClass, attribute, "values");
++        if (!positions || !values) continue;
++        size_t count = shaderObj->get(AttributeKey<FloatVector>(*positions)).size();
++        if (count > maxPoints) {
++            Logger::warn(shaderObj->getName(), ": ", attribute->getMetadata("structure_name"), " has ", count,
++                         " points, MoonRay takes the first ", maxPoints);
++            count = maxPoints;
++            cutList<Float>(shaderObj, positions, count);
++            if (values->getType() == TYPE_RGB_VECTOR) cutList<Rgb>(shaderObj, values, count);
++            else cutList<Float>(shaderObj, values, count);
++        }
++        const AttributeKey<IntVector> key(*attribute);
++        IntVector modes = shaderObj->get(key);
++        const auto value = node.parameters.find(pxr::TfToken(attribute->getName()));
++        const int all = value == node.parameters.end() ? -1 : rampInterpolation(value->second);
++        if (all >= 0) modes.assign(count, all);
++        else modes.resize(count, modes.empty() ? 1 : modes.back());
++        shaderObj->set(key, modes);
++    }
++}
++
+ SceneObject*
+ makeMoonrayShader(
+     hdMoonray::RenderDelegate& renderDelegate,
+@@ -531,13 +601,15 @@ makeMoonrayShader(
+                     shaderObj->set(AttributeKey<SceneObject*>(*attribute), binding);
+                 } else {
+                     auto valIt = node.parameters.find(pxr::TfToken(attrName));
+-                    if (valIt != node.parameters.end()) {
++                    if (valIt != node.parameters.end() &&
++                        !(attribute->getType() == TYPE_INT_VECTOR && rampInterpolation(valIt->second) >= 0)) { // fitRamps()
+                         hdMoonray::ValueConverter::setAttribute(shaderObj, attribute, valIt->second);
+                     } else {
+                         hdMoonray::ValueConverter::setDefault(shaderObj, attribute);
+                     }
+                 }
+             }
++            fitRamps(shaderObj, node);
+         } catch (const std::exception& e) {
+             Logger::error(node.path, ": ", e.what());
+             return nullptr;
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Wed, 23 Dec 2026 17:30:00 +0530
+Subject: [PATCH 57/57] Light filters: another class takes effect in a running
+ render
+
+The rdl2 object was made once, and rdl2 objects can't change class. A new one now takes its place in the lights and
+combined filters that refer to it. A class that doesn't exist crashed; now it is an error and a filter without effect.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ lib/hydramoonray/LightFilter.cc | 50 +++++++++++++++++++++++++++++++++--------
+ lib/hydramoonray/LightFilter.h  |  1 +
+ 2 files changed, 42 insertions(+), 9 deletions(-)
+
+diff --git a/lib/hydramoonray/LightFilter.cc b/lib/hydramoonray/LightFilter.cc
+index d3abac2a7e9a1b384e5a8aff3d64d6c4499f3670..d66afd5fe237ad2f9cf9bde2a0a204a0ce53ee87 100644
+--- a/lib/hydramoonray/LightFilter.cc
++++ b/lib/hydramoonray/LightFilter.cc
+@@ -17,6 +17,7 @@
+ #include <scene_rdl2/scene/rdl2/Layer.h>
+ #include <scene_rdl2/scene/rdl2/Material.h>
+ #include <scene_rdl2/render/logging/logging.h>
++#include <algorithm>
+ #include <iostream>
+ 
+ using namespace scene_rdl2::rdl2;
+@@ -212,6 +213,24 @@ LightFilter::syncTextureMap(const pxr::SdfPath& id,
+ 
+ }
+ 
++// Puts a filter in the place of another one in all lights and combined filters, which Hydra doesn't sync again when only
++// the filter changes. Not safe if another thread creates objects: Hydra syncs lights and light filters one by one.
++static void
++replaceFilter(RenderDelegate& renderDelegate, SceneObject* before, SceneObject* after)
++{
++    scene_rdl2::rdl2::SceneContext& context = renderDelegate.acquireSceneContext();
++    for (auto it = context.beginSceneObject(); it != context.endSceneObject(); ++it) {
++        SceneObject* object = it->second;
++        if (!object->isA<Light>() && object->getSceneClass().getName() != "CombineLightFilter") continue;
++        const AttributeKey<SceneObjectVector> key = object->getSceneClass().getAttributeKey<SceneObjectVector>("light_filters");
++        SceneObjectVector filters = object->get(key);
++        if (std::find(filters.begin(), filters.end(), before) == filters.end()) continue;
++        std::replace(filters.begin(), filters.end(), before, after);
++        UpdateGuard guard(renderDelegate, object);
++        object->set(key, filters);
++    }
++}
++
+ // Hydra doesn't currently seem to analyse the dependency between light and light filter
+ // correctly, so a light may be synced before the filters it references. To work around
+ // this, we need to allow the light to create the filter outside Sync, under a mutex...
+@@ -221,16 +240,29 @@ LightFilter::getOrCreateFilter(pxr::HdSceneDelegate *sceneDelegate,
+                                const pxr::SdfPath& id)
+ {
+     std::lock_guard<std::mutex> lock(mCreateMutex);
+-    if (not mLightFilter) {
+-        pxr::VtValue vtClass = sceneDelegate->GetLightParamValue(id, moonrayClassToken);
+-        pxr::TfToken classToken;
+-        if (vtClass.IsHolding<pxr::TfToken>()) {
+-            classToken = vtClass.UncheckedGet<pxr::TfToken>();
+-        } else {
+-            classToken = fallbackClass;
++    const pxr::VtValue vtClass = sceneDelegate->GetLightParamValue(id, moonrayClassToken);
++    const pxr::TfToken classToken = vtClass.GetWithDefault<pxr::TfToken>(fallbackClass);
++    if (mClass != classToken) {
++        mClass = classToken;
++        if (not vtClass.IsHolding<pxr::TfToken>()) {
+             Logger::warn("hdMoonray: Unspecified LightFilter type : creating ", classToken);
+         }
+-        mLightFilter = renderDelegate.createSceneObject(classToken.GetString(), id)->asA<scene_rdl2::rdl2::LightFilter>();
++        // An rdl2 object can't change class. The one of the last class stays in the scene, unused, until its class returns.
++        SceneObject* object = renderDelegate.createSceneObject(classToken.GetString(), id);
++        if (not object || not object->isA<scene_rdl2::rdl2::LightFilter>()) {
++            Logger::error(id, ": there is no light filter ", classToken);
++            object = renderDelegate.createSceneObject(fallbackClass.GetString(), id); // does nothing at its defaults
++        }
++        scene_rdl2::rdl2::LightFilter* filter = object->asA<scene_rdl2::rdl2::LightFilter>();
++        {
++            UpdateGuard guard(renderDelegate, filter);
++            filter->resetAllToDefault();
++        }
++        if (mLightFilter) {
++            renderDelegate.lightLinks().remove(mLightFilter,LightLinks::FilterLink,mLightFilterCategory);
++            replaceFilter(renderDelegate, mLightFilter, filter);
++        }
++        mLightFilter = filter;
+ 
+         // See Light.cc for explanation...
+         pxr::VtValue val = sceneDelegate->GetLightParamValue(id, lightFilterLinkToken);
+@@ -266,7 +298,7 @@ void
+ LightFilter::Finalize(pxr::HdRenderParam *renderParam)
+ {
+     RenderDelegate& renderDelegate(RenderDelegate::get(renderParam));
+-    renderDelegate.lightLinks().remove(mLightFilter,LightLinks::FilterLink,mLightFilterCategory);
++    if (mLightFilter) renderDelegate.lightLinks().remove(mLightFilter,LightLinks::FilterLink,mLightFilterCategory);
+ }
+ 
+ /*static*/ LightFilter*
+diff --git a/lib/hydramoonray/LightFilter.h b/lib/hydramoonray/LightFilter.h
+index 28c6eeeb00e6af4c516801bc90b2cb8a4b928785..016a1f14819b040e80c0765a05411afb4716a401 100644
+--- a/lib/hydramoonray/LightFilter.h
++++ b/lib/hydramoonray/LightFilter.h
+@@ -63,6 +63,7 @@ private:
+ 
+     pxr::TfToken mType;
+     scene_rdl2::rdl2::LightFilter* mLightFilter = nullptr;
++    pxr::TfToken mClass; // the one asked for: mLightFilter is another if it does not exist
+     std::mutex mCreateMutex;
+ 
+     // the name of a category holding all geometry filtered by this light
+

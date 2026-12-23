@@ -6,6 +6,9 @@ moonray_dcc_plugins can't be checked out on Windows: its HDA file names contain 
 type from inside the HDA, so the files are exported straight from git objects with '::' -> '_'.
 pythonrc.py is skipped: it only existed to fake a renderer folder before the delegate was available.
 
+Whatever is in dcc/houdini goes on top, under the same relative path: render settings, LOPs, tools, UsdRenderers.json.
+Run this after installing the delegate, whose build writes some of the same files.
+
 Usage: stage_houdini.py [--src <openmoonray>] [--dst <install/houdini/plugin/houdini>]
 """
 import argparse
@@ -13,8 +16,11 @@ import os
 import shutil
 import subprocess
 
+import houdini_vops
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+OVERLAY = os.path.join(ROOT, 'dcc', 'houdini')
 
 
 def fix_hda(data):
@@ -29,16 +35,22 @@ def fix_hda(data):
     return data
 
 
-def fix_light_parameters(data):
-    """The default of moonray:class is an expression that fails in the geometry light LOP, which then doesn't cook for any
-    renderer, and gives point lights a class that doesn't exist."""
-    for old, new in ((b'''value = parm.eval()\\n            if value == \\"UsdLuxDomeLight''',
-                      b'''value = parm.eval() if parm else \\"\\"\\n            if value == \\"UsdLuxDomeLight'''),
-                     (b'''elif label == \\"Rectangle\\":''',
-                      b'''elif label == \\"Point\\":\\n                label = \\"Sphere\\"\\n            elif label == \\"Rectangle\\":''')):
-        assert old in data, 'HdMoonrayRendererPlugin_Light.ds changed: check whether it still needs this'
-        data = data.replace(old, new)
-    return data
+def overlay(dst):
+    """Copy our own files (dcc/houdini) over upstream's. An HDA can be a folder of text files, and replaces what was there."""
+    for folder, folders, names in os.walk(OVERLAY):
+        folders[:] = [f for f in folders if f != '__pycache__']
+        target = os.path.join(dst, os.path.relpath(folder, OVERLAY))
+        if folder.endswith('.hda') and os.path.isdir(target):
+            shutil.rmtree(target)
+        elif os.path.isfile(target):
+            os.remove(target)
+        os.makedirs(target, exist_ok=True)
+        shutil.rmtree(os.path.join(target, '__pycache__'), ignore_errors=True)  # or package.py would ship it
+        for name in names:
+            out = os.path.join(target, name)
+            if os.path.isdir(out):
+                shutil.rmtree(out)
+            shutil.copy2(os.path.join(folder, name), out)
 
 
 def main():
@@ -59,18 +71,13 @@ def main():
         os.makedirs(os.path.dirname(out), exist_ok=True)
         data = subprocess.check_output(['git', '-C', repo, 'show', f'HEAD:{name}'])
         if out.endswith('.hda'):
-            data = fix_hda(data)
-        elif out.endswith('HdMoonrayRendererPlugin_Light.ds'):
-            data = fix_light_parameters(data)
+            data = houdini_vops.rebuild(fix_hda(data))
         with open(out, 'wb') as f:
             f.write(data)
         count += 1
 
-    # Viewport parameters ship with hdMoonray itself; use the main plugin id's file (see hd_moonray_debug).
-    hd_soho = os.path.join(args.src, 'moonray', 'hydra', 'hdMoonray', 'plugin', 'houdini', 'soho', 'parameters')
-    shutil.copy2(os.path.join(hd_soho, 'HdMoonrayRendererPlugin_Viewport.ds'),
-                 os.path.join(args.dst, 'soho', 'parameters'))
-    print(f'staged {count + 1} files into {args.dst}')
+    overlay(args.dst)
+    print(f'staged {count} files of moonray_dcc_plugins and {os.path.relpath(OVERLAY, ROOT)} into {args.dst}')
 
 
 if __name__ == '__main__':

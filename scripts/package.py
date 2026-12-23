@@ -44,7 +44,7 @@ README = {
 
 1. Unzip into %USERPROFILE%\Documents\houdini22.0\packages, so that moonray.json and the
    folder moonray_houdini are in it.
-2. Start Houdini, go to Solaris, and pick "Moonray" in the viewport renderer menu or a USD Render ROP.
+2. Start Houdini, go to Solaris, and pick "MoonRay" in the viewport renderer menu or a USD Render ROP.
 
 Any other folder of HOUDINI_PACKAGE_DIR works too. Other Houdini versions ignore the package.
 """,

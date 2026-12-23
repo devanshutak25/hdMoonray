@@ -32,7 +32,8 @@ from moonray_job import Job
 
 BUILD = ROOT / 'build/tests'
 BLENDER, HUSK, MAYAPY = Path(BLENDER), Path(HUSK), Path(MAYAPY)
-HOUDINI = {'husk_checks', 'husk_delegate', 'husk_geometry', 'husk_render', 'hydra_edits', 'solaris_render'}
+HOUDINI = {'houdini_lops', 'houdini_vops', 'husk_checks', 'husk_delegate', 'husk_geometry', 'husk_ramps', 'husk_render',
+           'hydra_edits', 'solaris_render'}
 PACKAGES = {'package_blender', 'package_houdini', 'package_maya'}  # package_check.py with a zip of scripts/package.py
 
 # A new script runs by default; these only when named.

@@ -95,6 +95,28 @@ def lamp_light():
     UsdLux.LightAPI(prim).CreateIntensityAttr(3)
 
 
+def light_filter(name, shader_class, **inputs):
+    """A light filter of this class with these settings only: those of its last class go."""
+    prim = stage.DefinePrim(f'/lights/{name}', 'PluginLightFilter')
+    for a in prim.GetAuthoredAttributes():
+        prim.RemoveProperty(a.GetName())
+    prim.CreateAttribute('moonray:class', Sdf.ValueTypeNames.Token).Set(shader_class)
+    for n, value in inputs.items():
+        kind = {bool: Sdf.ValueTypeNames.Bool, float: Sdf.ValueTypeNames.Float}.get(type(value), Sdf.ValueTypeNames.Color3f)
+        prim.CreateAttribute(f'moonray:{n}', kind).Set(value)
+
+
+def filter_red(*names):
+    red.CreateFiltersRel().SetTargets([f'/lights/{n}' for n in names])
+
+
+def combine(*names):
+    light_filter('both', 'CombineLightFilter')
+    stage.GetPrimAtPath('/lights/both').CreateRelationship('moonray:light_filters').SetTargets(
+        [f'/lights/{n}' for n in names])
+    filter_red('both')
+
+
 def curves(basis, counts, points):
     c = UsdGeom.BasisCurves.Define(stage, '/world/curves')
     c.CreateTypeAttr('cubic')
@@ -177,6 +199,23 @@ EDITS = {  # name: (edit, whether the image has to change)
     'no curves again': (lambda: curves('catmullRom', [], []), True),
     'other curve': (lambda: curves('bspline', [4], WAVE), True),
     'remove curves': (lambda: stage.RemovePrim('/world/curves'), True),
+    # An rdl2 object can't change class: another one takes its place in the lights and combined filters
+    'filter': (lambda: (light_filter('filter', 'IntensityLightFilter', color=(0.1, 1.0, 0.1)), filter_red('filter')), True),
+    'other filter class': (lambda: light_filter('filter', 'DecayLightFilter', falloff_far=True, far_start=4.0,
+                                                far_end=7.0), True),
+    'third filter class': (lambda: light_filter('filter', 'BarnDoorLightFilter', projector_width=0.3), True),
+    'first filter class': (lambda: light_filter('filter', 'IntensityLightFilter', intensity=0.3), True),
+    'no such filter class': (lambda: light_filter('filter', 'NoSuchLightFilter'), True),
+    'filter class again': (lambda: light_filter('filter', 'IntensityLightFilter', intensity=2.0), True),
+    'combined filter': (lambda: (light_filter('part', 'IntensityLightFilter', intensity=0.5),
+                                 combine('filter', 'part')), True),
+    'other class in a combined filter': (lambda: light_filter('filter', 'DecayLightFilter', falloff_far=True,
+                                                              far_start=4.0, far_end=7.0), True),
+    'combined filter without parts': (lambda: light_filter('both', 'IntensityLightFilter', intensity=3.0), True),
+    'combined filter again': (lambda: combine('part'), True),
+    'two lobes': (lambda: red.CreateSpecularAttr(4.0), True),
+    'other class with two lobes': (lambda: light_filter('both', 'IntensityLightFilter', intensity=0.2), True),
+    'no filter': (lambda: filter_red(), True),
     'shutter': (lambda: (camera.CreateShutterOpenAttr(0), camera.CreateShutterCloseAttr(1)), False),
     'camera': (lambda: camera.GetOrderedXformOps()[0].Set((2, 2, 8)), True),
     'no lights': (lambda: [stage.RemovePrim(p) for p in ('/lights/key', '/lights/red')], True),

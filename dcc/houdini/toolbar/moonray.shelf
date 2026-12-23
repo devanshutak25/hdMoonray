@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<shelfDocument>
+  <tool name="lop_moonray_setup" label="MoonRay (Setup)" icon="LOP_rendersettings">
+    <toolMenuContext name="viewer">
+      <contextNetType>LOP</contextNetType>
+    </toolMenuContext>
+    <toolMenuContext name="network">
+      <contextNetType>LOP</contextNetType>
+    </toolMenuContext>
+    <toolSubmenu>MoonRay</toolSubmenu>
+    <script scriptType="python"><![CDATA[
+# Like Karma (Setup): a MoonRay Render Settings LOP, and below it a USD Render ROP that renders its settings.
+import loptoolutils
+import moonray_lops
+
+settings = loptoolutils.genericTool(kwargs, 'moonray::rendersettings::1.0')
+kwargs['inputnodename'] = settings.name()
+kwargs['inputs'] = [(settings.name(), 0)]
+kwargs['nodepositionx'] = str(settings.position().x())
+kwargs['nodepositiony'] = str(settings.position().y() - 1)
+moonray_lops.connect_rop(loptoolutils.genericTool(kwargs, 'usdrender_rop'), settings)
+settings.setCurrent(True, True)
+]]></script>
+  </tool>
+</shelfDocument>

@@ -1,0 +1,14 @@
+= MoonRay Render Settings =
+#type: node
+#context: lop
+#icon: LOP/rendersettings
+
+"""Sets up everything MoonRay needs to render: the settings, the image file and its AOVs."""
+
+Wire it below the scene and render it with a [USD Render ROP|Node:lop/usdrender_rop] whose Render Delegate is MoonRay.
+__MoonRay (Setup)__ in the Tab menu makes both.
+
+The node writes every setting, so nothing from its input shows through. To change single settings of a render settings
+prim, use the MoonRay tab of the [Render Settings LOP|Node:lop/rendersettings], where each one starts at Do Nothing.
+
+The defaults are those of MoonRay in Blender: denoised, with more bounces than MoonRay's own.

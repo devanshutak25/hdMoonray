@@ -1,0 +1,8 @@
+= MoonRay Light Filter =
+#type: node
+#context: lop
+#icon: LOP/lightfilterlibrary
+
+"""Shapes the light of one or more lights: barn doors, gobos, blockers, decay and more."""
+
+Name the __Lights__ and choose a __Type__. A light can have several filters, which multiply: use a node for each.
