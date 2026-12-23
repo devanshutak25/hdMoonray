@@ -42,5 +42,8 @@ Changes since 0.2.1. There is now a zip for each of Blender 5.3, Houdini 22.0 an
 
 - One Cryptomatte type per render.
 - husk sometimes ends with exit code 0xC0000409 after it has written its image. The image is fine.
+- husk adds a light at the camera when it finds none in the scene, and may overlook geometry lights: use
+  `--headlight none`.
+- Linear curves look flat, and brighter than in Karma.
 - Houdini's viewport and Maya's Render View have not been tried by hand.
 - More: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#known-limitations).

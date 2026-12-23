@@ -168,7 +168,8 @@ def main():
             script.write_text(MAYA_SCRIPT)
             found = run('render', [MAYAPY, script, image.as_posix(), THREADS], env, out)
             programs = {name for _, name in found}
-            assert {'moonray.exe', 'denoise.exe', 'oiiotool.exe'} <= programs, programs
+            assert {'moonray.exe', 'denoise.exe'} <= programs, programs
+            # oiiotool.exe gave them this name. It can end before watch() sees it.
             assert 'CryptoObject00.R' in read(image), 'no Cryptomatte'
     assert unpacked.is_dir(), f'{unpacked} is missing: {package} has another layout'
     colour = [p for n, p in read(image).items() if n.rpartition('.')[2] in ('R', 'G', 'B')]

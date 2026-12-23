@@ -317,6 +317,9 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
   mirror ball, lens polynomial, central cylindrical and cubemap face cameras render perspective;
   tangent normal maps are a little off on unevenly scaled objects (the tangent frame is in world space).
   Subsurface looks more saturated than Cycles' random walk; a Diffuse+Glossy mix is darker; Cycles' bump shadowing term is not reproduced.
+- Blender, seen next to Cycles: ellipse area lights are disks (Blender's export makes them so), the edge of a spot
+  light is softer, equisolid fisheyes aren't cut off at their field of view, and objects without a material are darker
+  and glossy.
 - Glitter in vectorized mode can be much slower than scalar with few large or extremely dense flakes (a four-sphere
   sheet with densities 4-1000: 375 s vs 82 s); equal at the defaults (density 100, size 0.01). Not looked into.
 - `Rgb` sockets can't go below 0 (TMI, ImageMap offset); shader nodes can't reference objects, so the ProjectCamera*
@@ -340,6 +343,9 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
   number of different sets.
 - `vec4` primvars lose their fourth component.
 - Loop subdivision becomes Catmull-Clark, with a warning.
+- Linear curves are shaded as flat ribbons and come out brighter than in Karma.
+- husk lights a scene without lights by itself, from the camera. It can miss geometry lights and add that light to them:
+  `--headlight none` turns it off.
 - husk sometimes aborts when it ends, with exit code 0xC0000409, after its image is written: USD frees its cached stages
   through TBB, too late. Older builds do it too. Run it again if a farm goes by the exit code.
 - Displacement on a polygon mesh without normals is stepped, as it goes along the faces' normals; Karma smooths them.
