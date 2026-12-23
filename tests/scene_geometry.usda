@@ -1264,3 +1264,333 @@ def Xform "loop"
         uniform token subdivisionScheme = "loop"
     }
 }
+
+# Inactive: husk_geometry.py renders each of these rooms alone.
+
+def Xform "comeAndGo" (
+    active = false
+)
+{
+    def "camera" (inherits = </_camera>)
+    {
+    }
+
+    def BasisCurves "linear"
+    {
+        uniform token basis = "bezier"
+        uniform token type = "linear"
+        uniform token wrap = "nonperiodic"
+        int[] curveVertexCounts.timeSamples = {
+            1: [],
+            2: [2],
+            3: [],
+        }
+        point3f[] points.timeSamples = {
+            1: [],
+            2: [(-5, 4, 0), (-1, 4, 0)],
+            3: [],
+        }
+        float[] widths = [0.6] (
+            interpolation = "constant"
+        )
+    }
+
+    def BasisCurves "catmullRom"
+    {
+        uniform token basis = "catmullRom"
+        uniform token type = "cubic"
+        uniform token wrap = "nonperiodic"
+        int[] curveVertexCounts.timeSamples = {
+            1: [0],
+            2: [0, 4, 0],
+            3: [0],
+        }
+        point3f[] points.timeSamples = {
+            1: [],
+            2: [(-1, 4, 0), (1, 4, 0), (5, 4, 0), (7, 4, 0)],
+            3: [],
+        }
+        float[] widths = [0.6] (
+            interpolation = "constant"
+        )
+    }
+
+    def Points "points"
+    {
+        point3f[] points.timeSamples = {
+            1: [],
+            2: [(-3, 0, 0)],
+            3: [],
+        }
+        float[] widths = [1.5] (
+            interpolation = "constant"
+        )
+    }
+
+    def Mesh "mesh"
+    {
+        int[] faceVertexCounts.timeSamples = {
+            1: [],
+            2: [4],
+            3: [],
+        }
+        int[] faceVertexIndices.timeSamples = {
+            1: [],
+            2: [0, 1, 2, 3],
+            3: [],
+        }
+        point3f[] points.timeSamples = {
+            1: [],
+            2: [(2, -1, 0), (4, -1, 0), (4, 1, 0), (2, 1, 0)],
+            3: [],
+        }
+        uniform token subdivisionScheme = "none"
+    }
+
+    def PointInstancer "instancer"
+    {
+        point3f[] positions = [(-3, -4, 0), (3, -4, 0)]
+        int[] protoIndices = [0, 0]
+        rel prototypes = </comeAndGo/instancer/curve>
+
+        def BasisCurves "curve"
+        {
+            uniform token basis = "bezier"
+            uniform token type = "linear"
+            uniform token wrap = "nonperiodic"
+            int[] curveVertexCounts.timeSamples = {
+                1: [],
+                2: [2],
+                3: [],
+            }
+            point3f[] points.timeSamples = {
+                1: [],
+                2: [(-1, 0, 0), (1, 0, 0)],
+                3: [],
+            }
+            float[] widths = [0.6] (
+                interpolation = "constant"
+            )
+        }
+    }
+
+    def DistantLight "light"
+    {
+        float inputs:angle = 0
+        float inputs:intensity = 3.1415927
+    }
+}
+
+def Xform "badCurves" (
+    active = false
+)
+{
+    def "camera" (inherits = </_camera>)
+    {
+    }
+
+    def BasisCurves "emptyPeriodic"
+    {
+        uniform token basis = "bezier"
+        uniform token type = "linear"
+        uniform token wrap = "periodic"
+        int[] curveVertexCounts = [4, 0]
+        point3f[] points = [(-3, -2, 0), (-1, 2, 0), (1, -2, 0), (3, 2, 0)]
+        float[] widths = [0.6] (
+            interpolation = "constant"
+        )
+        float[] primvars:tint = [0, 1, 0, 1] (
+            interpolation = "varying"
+        )
+    }
+
+    def BasisCurves "emptyCatmullRom"
+    {
+        uniform token basis = "catmullRom"
+        uniform token type = "cubic"
+        uniform token wrap = "nonperiodic"
+        int[] curveVertexCounts = [4, 0]
+        point3f[] points = [(-9, 4, 0), (-3, 4, 0), (3, 4, 0), (9, 4, 0)]
+        float[] widths = [0.6] (
+            interpolation = "constant"
+        )
+        float[] primvars:tint = [0, 1] (
+            interpolation = "varying"
+        )
+    }
+
+    def BasisCurves "negativeIndex"
+    {
+        uniform token basis = "bezier"
+        uniform token type = "linear"
+        uniform token wrap = "nonperiodic"
+        int[] curveVertexCounts = [4]
+        point3f[] points = [(-3, -2, 0), (-1, 2, 0), (1, -2, 0), (3, 2, 0)]
+        float[] widths = [0.6] (
+            interpolation = "constant"
+        )
+        int[] curveVertexCounts:indices = [0, 1, -100000000, 3]
+    }
+
+    def BasisCurves "noPoints"
+    {
+        uniform token basis = "catmullRom"
+        uniform token type = "cubic"
+        uniform token wrap = "nonperiodic"
+        int[] curveVertexCounts = [4]
+        point3f[] points = []
+        float[] widths = [0.6] (
+            interpolation = "constant"
+        )
+    }
+
+    def DistantLight "light"
+    {
+        float inputs:angle = 0
+        float inputs:intensity = 3.1415927
+    }
+}
+
+def Xform "lateInstances" (
+    active = false
+)
+{
+    def "camera" (inherits = </_camera>)
+    {
+    }
+
+    class Xform "_plate" (inherits = </_plate>)
+    {
+        over "plate"
+        {
+            token visibility.timeSamples = {
+                1: "invisible",
+                2: "inherited",
+            }
+        }
+    }
+
+    def Xform "a" (
+        instanceable = true
+        prepend references = </lateInstances/_plate>
+    )
+    {
+        double3 xformOp:translate = (-3, 0, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "b" (
+        instanceable = true
+        prepend references = </lateInstances/_plate>
+    )
+    {
+        double3 xformOp:translate = (3, 0, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def DistantLight "red" (prepend apiSchemas = ["CollectionAPI:lightLink"])
+    {
+        float inputs:angle = 0
+        color3f inputs:color = (1, 0, 0)
+        float inputs:intensity = 3.1415927
+        uniform bool collection:lightLink:includeRoot = 0
+        rel collection:lightLink:includes = </lateInstances/a>
+    }
+
+    def DistantLight "blue" (prepend apiSchemas = ["CollectionAPI:lightLink"])
+    {
+        float inputs:angle = 0
+        color3f inputs:color = (0, 0, 1)
+        float inputs:intensity = 3.1415927
+        uniform bool collection:lightLink:includeRoot = 0
+        rel collection:lightLink:includes = </lateInstances/b>
+    }
+}
+
+def Xform "lampAgain" (
+    active = false
+)
+{
+    def "camera" (inherits = </_camera>)
+    {
+    }
+
+    def "wall" (inherits = </_wall>)
+    {
+    }
+
+    def Mesh "lamp" (prepend apiSchemas = ["MaterialBindingAPI", "MeshLightAPI"])
+    {
+        int[] faceVertexCounts = [4, 4, 4, 4, 4, 4]
+        int[] faceVertexIndices = [0, 2, 3, 1, 4, 5, 7, 6, 0, 1, 5, 4, 2, 6, 7, 3, 0, 4, 6, 2, 1, 3, 7, 5]
+        point3f[] points = [(-0.5, -0.5, -0.5), (0.5, -0.5, -0.5), (-0.5, 0.5, -0.5), (0.5, 0.5, -0.5), (-0.5, -0.5, 0.5), (0.5, -0.5, 0.5), (-0.5, 0.5, 0.5), (0.5, 0.5, 0.5)]
+        uniform token subdivisionScheme = "none"
+        token visibility.timeSamples = {
+            1: "inherited",
+            2: "invisible",
+            3: "inherited",
+        }
+        color3f inputs:color = (1, 0.5, 0.25)
+        float inputs:intensity = 3
+        uniform token light:materialSyncMode = "materialGlowTintsLight"
+        rel material:binding = </glowing>
+        double3 xformOp:translate = (0, 0, 2)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+}
+
+def Xform "badSubset" (
+    active = false
+)
+{
+    def "camera" (inherits = </_camera>)
+    {
+    }
+
+    def "plate" (inherits = </_wall>)
+    {
+        int[] faceVertexCounts = [4, 4]
+        int[] faceVertexIndices = [0, 1, 2, 3, 3, 2, 5, 4]
+        point3f[] points = [(-3, -4, 0), (3, -4, 0), (3, 0, 0), (-3, 0, 0), (-3, 4, 0), (3, 4, 0)]
+
+        def GeomSubset "red" (prepend apiSchemas = ["MaterialBindingAPI"])
+        {
+            uniform token elementType = "face"
+            uniform token familyName = "materialBind"
+            int[] indices = [-1, 0, 2, 100000000]
+            rel material:binding = </red>
+        }
+    }
+
+    def DistantLight "light"
+    {
+        float inputs:angle = 0
+        float inputs:intensity = 3.1415927
+    }
+}
+
+def Xform "lightAgain" (
+    active = false
+)
+{
+    def "camera" (inherits = </_camera>)
+    {
+    }
+
+    def "wall" (inherits = </_wall>)
+    {
+    }
+
+    def SphereLight "light"
+    {
+        float inputs:intensity = 3
+        float inputs:radius = 1
+        token visibility.timeSamples = {
+            1: "inherited",
+            2: "invisible",
+            3: "inherited",
+        }
+        double3 xformOp:translate = (0, 0, 2)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+}

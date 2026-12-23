@@ -4,6 +4,7 @@
 
 The arguments are husk_checks.py's; PART: only these of the functions named check_*."""
 import json
+import os
 import re
 import struct
 import subprocess
@@ -176,7 +177,7 @@ def engine_volumes(stage, out):
                        (half, 'half.vdb')):
         node.geometry().saveToFile((out / name).as_posix())
 
-    for old in 'volumes.usda', 'sequence.usda':
+    for old in 'volumes.usda', 'sequence.usda', 'partial.usda':
         (out / old).unlink(missing_ok=True)
     stage = Usd.Stage.CreateNew((out / 'volumes.usda').as_posix())
     scene(stage)
@@ -187,6 +188,12 @@ def engine_volumes(stage, out):
     stage = Usd.Stage.CreateNew((out / 'sequence.usda').as_posix())
     scene(stage)
     define(stage, '/sequence', 0, density=({1: './dense.vdb', 2: './half.vdb'}, False))
+    stage.Save()
+    stage = Usd.Stage.CreateNew((out / 'partial.usda').as_posix())
+    scene(stage)
+    for name, x, fields in (('noGrid', -2.2, {'emission': './dense.vdb'}), ('noFile', 0.1, {'velocity': './none.vdb'}),
+                            ('noDensity', 2.4, {'density': './none.vdb', 'emission': './heat.vdb'})):
+        define(stage, f'/{name}', x, **{n: (f, False) for n, f in {'density': './dense.vdb', **fields}.items()})
     stage.Save()
 
     stage = Usd.Stage.CreateInMemory()
@@ -214,6 +221,61 @@ def engine_volumes(stage, out):
     for name, x in ('native', -1.5), ('vdb', 1.5):
         hot, cold = (pixels[middle, int(160 + unit * (x + dx))] for dx in (-0.5, 0.5))
         report(f'a {name} volume in memory, with emission', hot > 100 and hot > 3 * cold, (hot, cold))
+
+    # Of two files, so of a temporary one: MoonRay must not look for it when it is gone (see check_volumes()).
+    stage = Usd.Stage.CreateInMemory()
+    scene(stage)
+    define(stage, '/split', 0, density=((out / 'dense.vdb').as_posix(), False),
+           emission=((out / 'heat.vdb').as_posix(), False))
+    deleting = Engine(stage)
+    before = deleting.finish()
+    stage.RemovePrim('/split')
+    report('a volume of two files is deleted', before and deleting.finish())
+
+
+def engine_grids(stage, out):
+    """Scalar emission becomes a colour with the same voxels, in every volume. Threads that shared an OpenVDB accessor
+    mixed them up, and crashed now and then."""
+    import tempfile
+    import hou
+    import numpy as np
+    from pxr import Sdf, Usd, UsdGeom, UsdLux, UsdVol
+    size = 128
+    box = hou.node('/obj').createNode('geo', 'grids').createNode('volume')
+    box.setParms({'name': 'heat', 'initialval1': 1, 'divsize': 2 / size})
+    box.parmTuple('size').set((2, 2, 2))
+    values = box.parent().createNode('volumewrangle')
+    values.setInput(0, box)
+    values.parm('snippet').set('@heat = 1 + @ix + 1000 * @iy + 0.001 * @iz;')
+    vdb = box.parent().createNode('convertvdb')
+    vdb.setInput(0, values)
+    vdb.parm('conversion').set('vdb')
+    source = (out / 'grid.vdb').as_posix()
+    vdb.geometry().saveToFile(source)
+    voxels = hou.BoundingBox(0, 0, 0, size - 1, size - 1, size - 1)
+    expected = np.array(vdb.geometry().prims()[0].voxelRange(voxels))
+    temporary = Path(tempfile.gettempdir(), 'moonray_volumes', str(os.getpid()))
+    wrong = []
+    for _ in range(5):
+        stage = Usd.Stage.CreateInMemory()
+        UsdGeom.Camera.Define(stage, '/camera').AddTranslateOp().Set((0, 0, 9))
+        UsdLux.DistantLight.Define(stage, '/sun')
+        for i in range(2):
+            volume = UsdVol.Volume.Define(stage, f'/volume{i}')
+            for name in 'density', 'emission':
+                field = UsdVol.OpenVDBAsset.Define(stage, f'/volume{i}/{name}')
+                field.CreateFilePathAttr(Sdf.AssetPath(source))
+                field.CreateFieldNameAttr('heat')
+                volume.CreateFieldRelationship(name, field.GetPath())
+        engine = Engine(stage, 16, 16)
+        engine.finish()
+        for file in temporary.glob('*.vdb'):
+            geometry = hou.Geometry()
+            geometry.loadFromFile(str(file))
+            grid = next(p for p in geometry.prims() if p.attribValue('name') == 'emission_grid')
+            wrong.append(int((np.array(grid.voxelRange(voxels))[:, 0] != expected).sum()))
+        del engine
+    report('scalar emission keeps its voxels', len(wrong) == 10 and not any(wrong), wrong)
 
 
 def in_hython(name, out):
@@ -383,8 +445,15 @@ def check_deep():
     check('a deep product is written', deep.is_file() and isDeep(deep), deep)
 
 
+def check_grids():
+    engine('grids')
+
+
 def check_volumes():
     engine('volumes')
+    log = (OUT / 'engine_volumes.log').read_text('utf-8', 'replace').replace('\0', '')
+    check('no deleted file of a volume is read again', 'IoError' not in log,
+          [line for line in log.splitlines() if 'IoError' in line])
     if not (OUT / 'sequence.usda').is_file():
         return check('volume files', False)
     code, pixels, _ = husk('volumes', None, '-c', '/camera', '-r', '320', '240', scene=OUT / 'volumes.usda')
@@ -392,6 +461,12 @@ def check_volumes():
     for name, x in ('native', -2.2), ('split', 0.1), ('mixed', 2.4):
         hot, cold = (float(pixels['G'][120, int(160 + 42.4 * (x + dx))]) for dx in (-0.5, 0.5)) if pixels else (0, 0)
         check(f'{name}: density and emission of two files', hot > 0.2 and hot > 5 * cold, (hot, cold))
+    code, pixels, log = husk('partial', None, '-c', '/camera', '-r', '320', '240', scene=OUT / 'partial.usda')
+    alpha = [float(pixels['A'][120, int(160 + 42.4 * x)]) if pixels else -1 for x in (-2.2, 0.1, 2.4)]
+    check('a volume without the fields that can not be read', code == 0 and alpha[0] > 0.9 and alpha[1] > 0.9 and
+          alpha[2] == 0, (code, alpha))
+    check('a warning for each such field', "/noGrid: can't read its emission" in log and
+          "/noFile: can't read its velocity" in log, [line for line in log.splitlines() if 'read' in line])
     code, _, _ = husk('frames.$F', None, '-c', '/camera', '-r', '320', '240', '-n', '2', scene=OUT / 'sequence.usda')
     sides = []
     for frame in 1, 2:

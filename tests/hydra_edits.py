@@ -70,6 +70,41 @@ def corners(indices):
     blob.CreateCornerSharpnessesAttr([10] * len(indices))
 
 
+def glow(color):
+    glowing.CreateInput('emissiveColor', Sdf.ValueTypeNames.Color3f).Set(color)
+
+
+def lamp():
+    """A mesh that is a light, seen with its glowing material"""
+    mesh = UsdGeom.Mesh.Define(stage, '/world/lamp')
+    mesh.CreatePointsAttr([(-2, 0, 0), (2, 0, 0), (2, 2, 0), (-2, 2, 0)])
+    mesh.CreateFaceVertexCountsAttr([4])
+    mesh.CreateFaceVertexIndicesAttr([0, 1, 2, 3])
+    mesh.CreateDoubleSidedAttr(True)
+    mesh.CreateSubdivisionSchemeAttr('none')
+    mesh.AddTranslateOp().Set((0, -0.8, -1))
+    # An object's own setting, which its glow must not overwrite: the floor doesn't reflect it.
+    UsdGeom.PrimvarsAPI(mesh).CreatePrimvar('moonray:visible_diffuse_reflection', Sdf.ValueTypeNames.Bool).Set(False)
+    UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim()).Bind(UsdShade.Material(stage.GetPrimAtPath('/materials/glowing')))
+    lamp_light()
+
+
+def lamp_light():
+    prim = stage.GetPrimAtPath('/world/lamp')
+    UsdLux.MeshLightAPI.Apply(prim)
+    UsdLux.LightAPI(prim).CreateIntensityAttr(3)
+
+
+def curves(basis, counts, points):
+    c = UsdGeom.BasisCurves.Define(stage, '/world/curves')
+    c.CreateTypeAttr('cubic')
+    c.CreateBasisAttr(basis)
+    c.CreateCurveVertexCountsAttr(counts)
+    c.CreatePointsAttr(points)
+    c.CreateWidthsAttr([0.4])
+    c.SetWidthsInterpolation('constant')
+
+
 cube('/world/floor', (0, -1, 0), (12, 0.2, 8))
 left, right = cube('/world/left', (-2, 0, 0)), cube('/world/right', (2, 0, 0))
 instancer = UsdGeom.PointInstancer.Define(stage, '/world/instancer')
@@ -90,6 +125,13 @@ surface('UsdPreviewSurface', diffuseColor=(0.8, 0.6, 0.2))
 material.CreateSurfaceOutput().ConnectToSource(shader.CreateOutput('surface', Sdf.ValueTypeNames.Token))
 material.CreateDisplacementOutput().ConnectToSource(shader.CreateOutput('displacement', Sdf.ValueTypeNames.Token))
 UsdShade.MaterialBindingAPI.Apply(blob.GetPrim()).Bind(material)
+glowing = UsdShade.Shader.Define(stage, '/materials/glowing/shader')
+glowing.CreateIdAttr('UsdPreviewSurface')
+glowing.CreateInput('diffuseColor', Sdf.ValueTypeNames.Color3f).Set((0.9, 0.1, 0.1))
+UsdShade.Material.Define(stage, '/materials/glowing').CreateSurfaceOutput().ConnectToSource(
+    glowing.CreateOutput('surface', Sdf.ValueTypeNames.Token))
+glow((0.2, 1, 0.2))
+WAVE = [(-3, 2, 1), (-1, 3, 1), (1, 1, 1), (3, 2, 1)]
 light('/lights/key', 3)
 red = light('/lights/red', -3, (1, 0.1, 0.1))
 
@@ -122,6 +164,19 @@ EDITS = {  # name: (edit, whether the image has to change)
     'bind': (lambda: UsdShade.MaterialBindingAPI(blob).Bind(material), True),
     'delete': (lambda: stage.RemovePrim('/world/blob'), True),
     'material without geometry': (lambda: surface('UsdPreviewSurface', diffuseColor=(1.0, 1.0, 1.0)), False),
+    'lamp': (lamp, True),
+    'hide lamp': (lambda: UsdGeom.Imageable(stage.GetPrimAtPath('/world/lamp')).MakeInvisible(), True),
+    'show lamp': (lambda: UsdGeom.Imageable(stage.GetPrimAtPath('/world/lamp')).MakeVisible(), True),
+    'no glow': (lambda: glow((0, 0, 0)), True),
+    'glow': (lambda: glow((0.2, 1, 0.2)), True),
+    'only a mesh': (lambda: stage.GetPrimAtPath('/world/lamp').RemoveAPI(UsdLux.MeshLightAPI), True),
+    'lamp again': (lamp_light, True),
+    'remove lamp': (lambda: stage.RemovePrim('/world/lamp'), True),
+    'no curves': (lambda: curves('catmullRom', [0], []), False),
+    'first curve': (lambda: curves('catmullRom', [4], WAVE), True),
+    'no curves again': (lambda: curves('catmullRom', [], []), True),
+    'other curve': (lambda: curves('bspline', [4], WAVE), True),
+    'remove curves': (lambda: stage.RemovePrim('/world/curves'), True),
     'shutter': (lambda: (camera.CreateShutterOpenAttr(0), camera.CreateShutterCloseAttr(1)), False),
     'camera': (lambda: camera.GetOrderedXformOps()[0].Set((2, 2, 8)), True),
     'no lights': (lambda: [stage.RemovePrim(p) for p in ('/lights/key', '/lights/red')], True),
