@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """USD to RDL through the hdMoonray delegate: mayapy moonray_translate.py job.json (moonray_maya.py writes the job).
 
-Writes <rdl>.rdla, <rdl>.rdlb and <rdl>_outputs.rdla, for moonray.exe in that order.
+Writes <rdl>.rdla, <rdl>.rdlb and <rdl>_outputs.rdla, for moonray.exe in that order. With AOVs also
+<rdl>_image.json, for moonray_outputs.finish().
 """
 
 import ctypes
@@ -12,14 +13,9 @@ import traceback
 
 from pxr import CameraUtil, Gf, Usd, UsdGeom, UsdImagingGL, UsdShade
 
+import moonray_outputs
+
 RENDERER = 'HdMoonrayRendererPlugin'
-# Channels of an image with AOVs, which has its own copy of the beauty.
-BEAUTY = {'beauty': '["result"] = "beauty"', 'alpha': '["result"] = "alpha", ["channel_name"] = "A"'}
-AOVS = {
-    'depth': '["result"] = "depth", ["channel_name"] = "Z", ["math_filter"] = "min"',
-    'normal': '["result"] = "state variable", ["state_variable"] = "N", ["channel_name"] = "N", '
-              '["channel_suffix_mode"] = "xyz"',
-}
 
 
 def find_camera(stage, path):
@@ -44,6 +40,20 @@ def drop_empty_materials(stage):
             binding.SetTargets([])
 
 
+def mesh_lights(stage, scene):
+    """The meshes of the mesh lights (moonray_usd.py), as .rdla: the delegate only takes them from a light adapter that
+    USD has no prim type for. scene: the .rdla the delegate wrote."""
+    text = ''
+    for prim in stage.Traverse():
+        for mesh in prim.GetRelationship('moonray:geometry').GetTargets() if prim.HasRelationship(
+                'moonray:geometry') else ():
+            if f'\nRdlMeshGeometry("{mesh}") {{' in scene and f'\nMeshLight("{prim.GetPath()}") {{' in scene:
+                text += f'MeshLight("{prim.GetPath()}") {{\n    ["geometry"] = RdlMeshGeometry("{mesh}"),\n}}\n'
+            else:
+                print(f'MoonRay: the mesh light {prim.GetPath()} gives no light: its mesh {mesh} is not in the scene')
+    return text
+
+
 def translate(job):
     stage = Usd.Stage.Open(job['usd'])
     drop_empty_materials(stage)
@@ -59,6 +69,12 @@ def translate(job):
     for name, value in job['settings'].items():
         engine.SetRendererSetting(name, value)
     engine.SetRendererSetting('enableMotionBlur', job['motion_blur'])
+    crypto = moonray_outputs.cryptomatte(job['aovs'])
+    names = json.loads(stage.GetRootLayer().customLayerData['moonray'])[crypto] if crypto else {}
+    if crypto:
+        engine.SetRendererSetting('moonray:sceneVariable:deep_id_attribute_names', moonray_outputs.CRYPTO_ID)
+        for path, name in names.items():
+            engine.SetRendererSetting('moonray:cryptomatte:' + path, moonray_outputs.crypto_id(name))
     # No extension: large arrays go to a binary .rdlb, the rest to a readable .rdla.
     engine.SetRendererSetting('rdlOutput', job['rdl'])
 
@@ -77,15 +93,24 @@ def translate(job):
 
     # Hydra's extra AOVs (depth, ids) came along as RenderOutputs; moonray.exe would write each to its own file.
     with open(job['rdl'] + '.rdla', encoding='utf-8', errors='replace') as f:
-        outputs = re.findall(r'^RenderOutput\("((?:[^"\\]|\\.)*)"\)', f.read(), re.M)
+        scene = f.read()
+    outputs = re.findall(r'^RenderOutput\("((?:[^"\\]|\\.)*)"\)', scene, re.M)
     with open(job['rdl'] + '_outputs.rdla', 'w', encoding='utf-8') as f:
         f.writelines(f'RenderOutput("{name}") {{\n    ["active"] = false,\n}}\n' for name in outputs)
-        if job['aovs']:
+        f.write(mesh_lights(stage, scene))
+        denoise = job.get('denoise')
+        if job['aovs'] or denoise:
             # Two-stage output writes to /tmp first, which Windows doesn't have.
             f.write('SceneVariables {\n    ["two_stage_output"] = false,\n}\n')
-            for name, attributes in {**BEAUTY, **{a: AOVS[a] for a in job['aovs']}}.items():
-                f.write(f'RenderOutput("maya_{name}") {{\n    ["file_name"] = "aovs.exr", '
-                        f'["channel_format"] = "float", {attributes},\n}}\n')
+        if denoise:
+            f.write(moonray_outputs.denoiser_outputs())
+        if job['aovs']:
+            labels = {p.GetAttribute('moonray:label').Get() for p in stage.Traverse()
+                      if p.HasAttribute('moonray:label')}
+            text, image = moonray_outputs.outputs(job['aovs'], sorted(labels), names.values())
+            f.write(text)
+            with open(job['rdl'] + '_image.json', 'w') as g:
+                json.dump(image, g)
 
 
 if __name__ == '__main__':

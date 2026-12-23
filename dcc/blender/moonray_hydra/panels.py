@@ -379,6 +379,9 @@ class MOONRAY_LIGHT_PT_light(_LightPanel):
         col.prop(light, 'energy')
         col.prop(light, 'exposure')
         col.prop(light, 'normalize')
+        sub = col.column(align=True)  # Blender's own panel for these is EEVEE's
+        sub.prop(light, 'diffuse_factor', text="Influence Diffuse")
+        sub.prop(light, 'specular_factor', text="Glossy")
         if light.type != 'SUN':
             col.template_ID(light.moonray, 'texture', open='image.open', text="Texture")
         col = layout.column()

@@ -1,0 +1,4 @@
+CheckExternal := 1;
+LockContents := 1;
+MakeDefault := 1;
+UnlockOnCreate := 0;

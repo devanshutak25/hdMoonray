@@ -1,0 +1,2 @@
+import moonray_lops
+moonray_lops.lightfilter(hou.pwd())

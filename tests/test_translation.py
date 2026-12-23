@@ -33,7 +33,11 @@ def socket(name, type='VALUE', value=0.0):
 names = itertools.count()
 
 
-def node(idname, inputs=(), outputs=(), cls=NS, **props):
+class Node(NS):
+    __eq__, __hash__ = object.__eq__, object.__hash__
+
+
+def node(idname, inputs=(), outputs=(), cls=Node, **props):
     n = cls()
     n.__dict__.update(bl_idname=idname, name=f'n{next(names)}', mute=False, inputs=[socket(*i) for i in inputs],
                       outputs=[socket(*o) for o in outputs], **props)
@@ -294,6 +298,43 @@ link(mask, masked, 'Fac')
 network, _ = translate(add(diffuse(), masked))
 assert root(network)[0] == 'DwaMixMaterial' and 'show_emission' not in str(network), network
 
+# --- a coat's tint -------------------------------------------------------------------------------------------
+PRINCIPLED = {'Base Color': 'RGBA', 'Subsurface Radius': 'VECTOR', 'Specular Tint': 'RGBA', 'Coat Tint': 'RGBA',
+              'Sheen Tint': 'RGBA', 'Emission Color': 'RGBA', 'Normal': 'VECTOR', 'Coat Normal': 'VECTOR'}
+for tint, want in (((0.8, 0.5, 0.2, 1.0), 0.5), ((1.0,) * 4, None)):
+    sockets = [*PRINCIPLED, 'Metallic', 'Roughness', 'Alpha', 'Diffuse Roughness', 'IOR', 'Thin Wall', 'Coat Weight',
+              'Specular IOR Level', 'Anisotropic', 'Transmission Weight', 'Transmission Dispersion Scale', 'Coat IOR',
+              'Subsurface Weight', 'Coat Roughness', 'Sheen Weight', 'Emission Strength', 'Thin Film Thickness']
+    n = node('ShaderNodeBsdfPrincipled', [
+        (k, PRINCIPLED.get(k, 'VALUE'), tint if k == 'Coat Tint' else (1.0,) * 4 if k in PRINCIPLED else
+         float(k == 'Coat Weight')) for k in sockets], [BSDF])
+    p = root(translate(n)[0])[1]
+    assert p['show_clearcoat'] and p.get('clearcoat_thickness') == want, p
+
+# --- metals reflect whatever the Specular IOR Level is: MoonRay's metal has the weight specular * metallic
+for level, metallic in itertools.product((0.0, 0.25, 0.5, 0.8), (0.0, 0.25, 0.7, 1.0)):
+    values = {'Coat Tint': (1.0,) * 4, 'Specular IOR Level': level, 'Metallic': metallic}
+    n = node('ShaderNodeBsdfPrincipled', [(k, PRINCIPLED.get(k, 'VALUE'), values.get(
+        k, (0.5,) * 4 if k in PRINCIPLED else 0.0)) for k in sockets], [BSDF])
+    p = root(translate(n)[0])[1]
+    assert math.isclose(min(p['specular'], 1) * p['metallic'], metallic, rel_tol=1e-3), (level, metallic, p)
+    assert (p['metallic'] == 1) == (metallic == 1), (level, metallic, p)  # a constant 1 has no diffuse part
+    assert p['specular'] == max(2 * level, metallic if level < 0.5 else 0), (level, metallic, p)
+    link(attribute('metal'), n, 'Metallic', output=2)
+    p = root(translate(n)[0])[1]
+    assert isinstance(p['specular'], float) == (level >= 0.5), p['specular']  # no node where it isn't needed
+
+# --- Vector Displacement: MoonRay takes tangent and object space ---------------------------------------------------
+for space, want in (('TANGENT', 'tangent'), ('OBJECT', 'object'), ('WORLD', 'object')):
+    n = node('ShaderNodeVectorDisplacement', [('Vector', 'RGBA', (0.5, 0.25, 1.0, 1.0)), ('Midlevel', 'VALUE', 0.25),
+                                              ('Scale', 'VALUE', 2.0)], [('Displacement', 'VECTOR')], space=space)
+    m = material(None)
+    link(n, NS(inputs=list(m.node_tree.get_output_node('').inputs.values())), 'Displacement')
+    kind, p = root(export.translate_material(m, '/M')[0]['displacement'])
+    assert kind == 'VectorDisplacement' and p['source_space'] == want and p['factor'] == 2, p
+    turned = 'ND_transformvector_vector3', {'in': [0.25, 0.0, 0.75], 'fromspace': 'world', 'tospace': 'object'}
+    assert p['vector'] == (turned if space == 'WORLD' else [0.25, 0.0, 0.75]), p
+
 # --- the root is last, also when something it needs was added after it ----------------------------------------
 b = export.Builder('/x')
 shader = b.node('DwaBaseMaterial', 'shader', {'presence': 0.5})
@@ -313,6 +354,220 @@ assert b.binop('power', export.V('vector3', (0.0, 2.0, -1.0)), f(-1)).const == (
 assert b.unary('exp', f(1e4)).const == b.unary('exp', f(100)).const == FLT_MAX and b.unary('exp', f(0)).const == 1
 assert [b.unary('round', f(x)).const for x in (0.5, 1.5, 2.5, -0.5, -1.5, 2.4)] == [1, 2, 3, 0, -1, 2]
 assert export._math(b, 'TANH', f(1e4), f(0), f(0)).const == 1
+
+vec, col = lambda *c: export.V('vector3', c), lambda *c: export.V('color3', c)
+for name, inputs, want in (  # Cycles' formulas (util/color.h, util/math_float3.h)
+        ('ifgreater', (f(2), f(1), f(5), f(6)), 5), ('ifgreater', (f(1), f(1), f(5), f(6)), 6),
+        ('ifgreater', (f(1), f(2), f(5), vec(1, 2, 3)), (1, 2, 3)),
+        ('ifgreater', (f(2), f(1), f(5), vec(1, 2, 3)), (5,) * 3),
+        ('dot', (vec(1, 2, 3), vec(4, -5, 6)), 12), ('length', (vec(2, -3, 6),), 7), ('length', (f(0),), 0),
+        ('normalize', (vec(0, 3, -4),), (0, 0.6, -0.8)), ('normalize', (vec(0, 0, 0),), (0, 0, 0)),
+        ('rgbtohsv', (col(0.2, 0.8, 0.4),), (7 / 18, 0.75, 0.8)), ('rgbtohsv', (col(4, 0, 2),), (11 / 12, 1, 4)),
+        ('rgbtohsv', (col(0.5, 0.5, 0.5),), (0, 0, 0.5)), ('rgbtohsv', (col(0, 0, -1),), (0, 0, 0)),
+        ('hsvtorgb', (col(7 / 18, 0.75, 0.8),), (0.2, 0.8, 0.4)), ('hsvtorgb', (col(1, 1, 2),), (2, 0, 0)),
+        ('hsvtorgb', (col(3, 0, 0.5),), (0.5,) * 3), ('hsvtorgb', (col(1.25, 0.5, 1),), (1, 0.5, 0.75)),
+        ('hsvtorgb', (col(-0.1, 1, 1),), (1, 0, 0.6))):
+    v = b.unary(name, *inputs) if name in ('rgbtohsv', 'hsvtorgb') else getattr(b, name)(*inputs)
+    got, want = (x if isinstance(x, tuple) else (x,) for x in (v.const, want))
+    assert v.ref is None and len(got) == len(want) and all(
+        math.isclose(x, y, abs_tol=1e-6) for x, y in zip(got, want)), (name, inputs, v, want)
+hsl = [('Red', 'VALUE', 0.9), ('Green', 'VALUE', 0.5), ('Blue', 'VALUE', 0.25)]
+n = node('ShaderNodeCombineColor', hsl, [('Color', 'RGBA')], mode='HSL')
+assert all(math.isclose(x, y, abs_tol=1e-6) for x, y in zip(b.emit(n, n.outputs[0]).const, (0.375, 0.125, 0.275)))
+
+
+# --- nodes with constant and with linked inputs give what Cycles gives ------------------------------------------
+def nd(kind, p):
+    """The values of a MaterialX node of MoonRay's materialx_shaders (without Cycles' guards), always as a list."""
+    op, a, c = kind.split('_')[1], p.get('in', p.get('in1')), p.get('in2')
+    wide = lambda x: list(x) * 3 if len(x) == 1 else list(x)
+    if op in ('add', 'subtract', 'multiply', 'divide', 'min', 'max', 'modulo'):
+        def fn(x, y):
+            if op in ('divide', 'modulo') and y == 0:
+                return math.nan if op == 'modulo' or x == 0 else math.copysign(math.inf, x)
+            return export.PY_BINARY[op](x, y)
+        return [fn(x, y) for x, y in zip(a, c if len(c) == len(a) else wide(c))]
+    if op in export.PY_UNARY:
+        return [math.nan if op == 'floor' and not math.isfinite(x) else export.PY_UNARY[op](x) for x in a]
+    if op in export.PY_COLOR:
+        return list(export.PY_COLOR[op](a))
+    if op == 'mix':
+        r = [x + (y - x) * p['mix'][0] for x, y in zip(p['bg'], p['fg'])]
+        return r if kind.endswith('vector3') else [max(x, 0.0) for x in r]
+    return {'ifgreater': lambda: p['in1'] if p['value1'][0] > p['value2'][0] else p['in2'],
+            'extract': lambda: [a[int(p['index'][0])]], 'convert': lambda: wide(a),
+            'combine3': lambda: a + c + p['in3'], 'dotproduct': lambda: [sum(x * y for x, y in zip(a, c))]}[op]()
+
+
+def result(make, values, linked, output=0):
+    """The value of a node: make(sockets) with inputs {name: (type, value)}, those linked as attributes."""
+    n = make([(k, t, v) for k, (t, v) in values.items()])
+    b = export.Builder('/x')
+    for k in linked:
+        link(attribute(k), n, k, output=0 if values[k][0] == 'RGBA' else 1 if values[k][0] == 'VECTOR' else 2)
+    v = b.emit(n, n.outputs[output])
+    if v.ref is None:
+        return list(v.const) if isinstance(v.const, tuple) else [v.const]
+    net = b.network(v)
+
+    def value(path):
+        n = next(n for n in net['nodes'] if n['path'] == path)
+        if 'geomprop' in n['type']:
+            x = values[n['params']['geomprop']][1]
+            return list(x[:3]) if isinstance(x, tuple) else [x] * 3
+        p = {k: x if isinstance(x, list) else [x] for k, x in n['params'].items()}
+        return nd(n['type'], {**p, **{c[3]: value(c[0]) for c in net['connections'] if c[2] == path}})
+    return value(v.ref)
+
+
+def check(make, values, want, *ways):
+    for linked in ((), *ways):
+        got = result(make, values, linked)
+        assert len(got) == len(want) and all(math.isclose(x, y, abs_tol=1e-5) for x, y in zip(got, want)), (
+            values, linked, got, want)
+
+
+def mixer(blend='MIX', kind='RGBA', clamp=False):
+    return lambda sockets: node('ShaderNodeMix', sockets, [('Result', kind)], data_type=kind, blend_type=blend,
+                                factor_mode='UNIFORM', clamp_factor=clamp, clamp_result=False)
+
+
+def colors(fac, a, c):
+    return {'Factor_Float': ('VALUE', fac), 'A_Color': ('RGBA', (*a, 1.0)), 'B_Color': ('RGBA', (*c, 1.0))}
+
+
+FAC, A, B = 'Factor_Float', 'A_Color', 'B_Color'
+# Clamp Factor off extrapolates, on it doesn't; nor does the old Mix node, which has no such switch
+one, two = (0.5, 0.25, 1.0), (1.0, 0.5, 0.0)
+check(mixer(), colors(2.0, one, two), (1.5, 0.75, -1.0), (FAC,), (A, B), (FAC, A, B))
+check(mixer(), colors(-1.0, one, two), (0.0, 0.0, 2.0), (FAC,), (A, B), (FAC, A, B))
+check(mixer(clamp=True), colors(2.0, one, two), two, (FAC,), (A, B), (FAC, A, B))
+check(mixer('MULTIPLY'), colors(2.0, one, two), (0.5, 0.0, -1.0), (FAC,), (A, B), (FAC, A, B))
+for kind, name, a, c, want in (('FLOAT', 'Float', 1.0, 0.0, (-1.0,)), ('VECTOR', 'Vector', one, two, (1.5, 0.75, -1.0))):
+    t = 'VALUE' if kind == 'FLOAT' else 'VECTOR'
+    values = {FAC: ('VALUE', 2.0), f'A_{name}': (t, a), f'B_{name}': (t, c)}
+    check(mixer(kind=kind), values, want, (FAC,), (f'A_{name}',), tuple(values))
+old = lambda sockets: node('ShaderNodeMixRGB', sockets, [('Color', 'RGBA')], blend_type='MIX', use_clamp=False)
+check(old, {'Fac': ('VALUE', 2.0), 'Color1': ('RGBA', (*one, 1.0)), 'Color2': ('RGBA', (*two, 1.0))}, two, ('Fac',))
+# Divide leaves a channel of A where B is 0; Exclusion is never negative
+check(mixer('DIVIDE'), colors(1.0, one, (0.5, 0.0, -4.0)), (1.0, 0.25, -0.25), (A,))
+for ways in ((B,), (A,), (FAC, A, B)):
+    check(mixer('DIVIDE'), colors(0.5, one, (0.5, 0.0, 4.0)), (0.75, 0.25, 0.625), ways)
+    check(mixer('EXCLUSION'), colors(1.0, (2.0, 0.5, 1.0), (2.0, 0.5, 0.25)), (0.0, 0.5, 0.75), ways)
+# A grey B has no hue to give, a grey A stays as it is
+red, green, grey = (1.0, 0.5, 0.5), (0.0, 0.5, 0.0), (0.25, 0.25, 0.25)
+for mode, a, c, want in (('HUE', green, grey, green), ('COLOR', green, grey, green), ('SATURATION', grey, red, grey),
+                         ('HUE', green, red, (0.5, 0.0, 0.0)), ('COLOR', green, red, (0.5, 0.25, 0.25)),
+                         ('SATURATION', green, red, (0.25, 0.5, 0.25)), ('VALUE', green, grey, (0.0, 0.25, 0.0))):
+    check(mixer(mode), colors(1.0, a, c), want, (A,), (B,), (FAC, A, B))
+
+
+# Modulo by 0, and Wrap in no range
+def maths(op, vector=False):
+    if vector:
+        return lambda s: node('ShaderNodeVectorMath', s, [('Vector', 'VECTOR'), ('Value',)], operation=op)
+    return lambda s: node('ShaderNodeMath', s, [('Value',)], operation=op, use_clamp=False)
+
+
+for op, x, y, z, want in (('MODULO', 5.5, 0.0, 0.0, 0.0), ('MODULO', -5.5, 2.0, 0.0, -1.5),
+                          ('WRAP', 5.5, 2.0, 2.0, 2.0), ('WRAP', 5.5, 3.0, 1.0, 1.5)):
+    values = {'a': ('VALUE', x), 'b': ('VALUE', y), 'c': ('VALUE', z)}
+    check(maths(op), values, (want,), ('a',), ('b',), ('a', 'b', 'c'))
+values = {'a': ('VECTOR', (5.5, -5.5, 3.0)), 'b': ('VECTOR', (0.0, 2.0, 2.0)), 'c': ('VECTOR', (0.0,) * 3),
+          'Scale': ('VALUE', 1.0)}
+check(maths('MODULO', True), values, (0.0, -1.5, 1.0), ('a',), ('b',), ('a', 'b'))
+values.update(b=('VECTOR', (2.0, 3.0, 4.0)), c=('VECTOR', (2.0, 1.0, 4.0)))
+check(maths('WRAP', True), values, (2.0, 2.5, 4.0), ('a',), ('b',), ('a', 'b', 'c'))
+
+# Brick: a row's offset is part of its own, squashed width. Row 0 here is squashed to 1 and moved by 0.5
+brick = lambda sockets: node('ShaderNodeTexBrick', sockets, [('Fac',)], offset=0.5, offset_frequency=2, squash=2.0,
+                             squash_frequency=2)
+for x, want in ((0.25, 0.0), (0.5, 1.0), (0.75, 0.0), (1.0, 0.0), (1.5, 1.0)):
+    values = {'Vector': ('VECTOR', (x, 0.5, 0.0)), 'Scale': ('VALUE', 1.0), 'Mortar Size': ('VALUE', 0.1),
+              'Mortar Smooth': ('VALUE', 0.0), 'Bias': ('VALUE', 0.0), 'Brick Width': ('VALUE', 0.5),
+              'Row Height': ('VALUE', 1.0)}
+    n = brick([(k, t, v) for k, (t, v) in values.items()])
+    b = export.Builder('/x')
+    b.nd = lambda op, t, *a, nd=b.nd, **kw: f(0) if op == 'cellnoise3d' else nd(op, t, *a, **kw)  # the tint
+    assert b.emit(n, n.outputs[0]).const == want, (x, want)
+
+
+# --- what feeds a socket: through reroutes, not through muted links ----------------------------------------------
+def reroute(source, output=0):
+    r = node('NodeReroute', [('Input', source.outputs[output].type)], [('Output', source.outputs[output].type)])
+    link(source, r, 0, output)
+    return r
+
+
+network, _ = translate(mix(0.25, reroute(reroute(transparent())), diffuse()))
+assert root(network)[0] == 'DwaBaseMaterial' and root(network)[1]['presence'] == 0.25, network
+cut, r = transparent(), reroute(transparent())
+r.inputs[0].links[0].is_muted = True
+network, _ = translate(mix(0.25, r, diffuse()))
+assert 'presence' not in root(network)[1], network
+cut.mute = True
+network, _ = translate(mix(0.25, reroute(cut), diffuse()))
+assert 'presence' not in root(network)[1], network
+for broken in (False, True):
+    path = node('ShaderNodeLightPath', outputs=[('Is Camera Ray',)])
+    path.outputs[0].identifier = 'Is Camera Ray'
+    r, m = reroute(path), mix(0.5, diffuse(), emitter())
+    r.inputs[0].links[0].is_muted = broken
+    link(r, m, 'Fac')
+    assert root(translate(m)[0])[0] == ('DwaMixMaterial' if broken else 'RaySwitchMaterial')
+
+
+# --- volumes ------------------------------------------------------------------------------------------------------
+class Inputs(list):
+    def __getitem__(self, key):
+        return next(s for s in self if s.name == key) if isinstance(key, str) else super().__getitem__(key)
+
+    def __contains__(self, key):
+        return any(s.name == key for s in self)
+
+
+def smoke(**values):
+    n = node('ShaderNodeVolumePrincipled', [
+        ('Color', 'RGBA', (0.5, 0.5, 0.5, 1.0)), ('Density', 'VALUE', values.get('density', 1.0)),
+        ('Density Attribute', 'STRING', values.get('grid', 'density')), ('Anisotropy',),
+        ('Absorption Color', 'RGBA', (0, 0, 0, 1)), ('Emission Strength',), ('Emission Color', 'RGBA', (1, 1, 1, 1)),
+        ('Blackbody Intensity', 'VALUE', values.get('blackbody', 0.0)), ('Blackbody Tint', 'RGBA', (1, 0.5, 1, 1)),
+        ('Temperature', 'VALUE', 2000.0), ('Temperature Attribute', 'STRING', '')], [('Volume', 'SHADER')])
+    n.inputs = Inputs(n.inputs)
+    return n
+
+
+def volume(shader):
+    m = material(None)
+    link(shader, NS(inputs=list(m.node_tree.get_output_node('').inputs.values())), 'Volume')
+    return m
+
+
+def volume_root(shader):
+    return root(export.translate_material(volume(shader), '/M')[0]['volume'])[1]
+
+
+assert volume_root(smoke(density=-1.0))['attenuation_intensity'] == 0
+n = smoke()
+link(attribute('mask', 'OBJECT'), n, 'Density', output=2)
+assert volume_root(n)['attenuation_intensity'][0] == 'ND_max_float'
+glow = volume_root(smoke(blackbody=0.5))['emission_color']
+power = 5.670373e-14 / math.pi * (1 + (2000.0 ** 4 - 1) * 0.5)
+want = [power * t * c for t, c in zip((1, 0.5, 1), export._blackbody_rgb(2000.0))]
+assert all(math.isclose(x, y, rel_tol=1e-6) for x, y in zip(glow, want)), (glow, want)
+assert volume_root(smoke())['emission_color'] == [0, 0, 0]
+n = smoke(blackbody=1.0)
+link(attribute('heat', 'OBJECT'), n, 'Temperature', output=2)
+assert volume_root(n)['emission_color'] == [0, 0, 0]
+# the grid: through reroutes; muted links and nodes read none
+assert export.density_grid(volume(smoke(grid='soot'))) == 'soot'
+r = reroute(smoke(grid='soot'))
+assert export.density_grid(volume(r)) == 'soot'
+r.inputs[0].links[0].is_muted = True
+assert export.density_grid(volume(r)) == 'density'
+n = smoke(grid='soot')
+n.mute = True
+assert export.density_grid(volume(n)) == 'density'
 
 # --- Color Ramp: other ramps than linear and constant ones are sampled, with few knots ----------------------------
 def ramp(mode, interpolation, evaluate, *stops):

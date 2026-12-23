@@ -4,14 +4,13 @@
 
 CORE and HOUDINI are the install folders of MoonRay core and of the Houdini delegate.
 HDMOONRAY_HUSK: another husk.exe."""
-import os
 import re
 import subprocess
 import sys
 from math import cos, pi
 from pathlib import Path
 
-from husk_compare import HERE, HUSK, ROOT, read
+from husk_compare import HERE, HUSK, environment, read
 
 failed = 0
 
@@ -47,11 +46,7 @@ class Rdla:
 
 def render(core, houdini, out, *args):
     out.with_suffix('.rdla').unlink(missing_ok=True)
-    env = dict(os.environ)
-    folders = [houdini / 'bin', core / 'bin', ROOT / 'build/vcpkg_installed/x64-windows/bin', ROOT / 'tools/oidn/bin']
-    env['PATH'] = os.pathsep.join(map(str, (*folders, env['PATH'])))
-    env.update(PXR_PLUGINPATH_NAME=str(houdini / 'plugin/pxr'), RDL2_DSO_PATH=str(core / 'rdl2dso'),
-               MOONRAY_CLASS_PATH=str(core / 'coredata'), HDMOONRAY_RDLA_OUTPUT=out.with_suffix('.rdla').as_posix())
+    env = {**environment(houdini, core), 'HDMOONRAY_RDLA_OUTPUT': out.with_suffix('.rdla').as_posix()}
     with open(out.with_suffix('.log'), 'wb') as log:
         code = subprocess.run([HUSK, '-R', 'HdMoonrayRendererPlugin', '-r', '64', '48', '-f', '10',
                                '-n', '1', '--threads', '4', *args, '-o', str(out), str(HERE / 'scene_checks.usda')],

@@ -2,13 +2,14 @@
 # renders that never end. No window. Run it in hython with the environment of scripts/houdini_env.ps1:
 #   hython tests/hydra_edits.py OUT_DIR
 # HDMOONRAY_EXEC_MODE picks the mode. An error Hydra reports fails it too.
+import ctypes
 import os
 import sys
 import time
 
 import numpy as np
 from PIL import Image
-from pxr import Gf, Usd, UsdAppUtils, UsdGeom, UsdImagingGL, UsdLux
+from pxr import Gf, Plug, Sdf, Usd, UsdAppUtils, UsdGeom, UsdImagingGL, UsdLux, UsdShade, Vt
 
 RENDERER = 'HdMoonrayRendererPlugin'
 OUT = sys.argv[1]
@@ -51,6 +52,81 @@ def link(target):
     links.CreateIncludesRel().SetTargets([target] if target else [])
 
 
+def surface(shader_class, **inputs):
+    shader.CreateIdAttr(shader_class)
+    for name, value in inputs.items():
+        kind = Sdf.ValueTypeNames.Float if isinstance(value, float) else Sdf.ValueTypeNames.Color3f
+        shader.CreateInput(name, kind).Set(value)
+
+
+def creases(indices):
+    blob.CreateCreaseIndicesAttr(indices)
+    blob.CreateCreaseLengthsAttr([len(indices)] if indices else [])
+    blob.CreateCreaseSharpnessesAttr([10] if indices else [])
+
+
+def corners(indices):
+    blob.CreateCornerIndicesAttr(indices)
+    blob.CreateCornerSharpnessesAttr([10] * len(indices))
+
+
+def glow(color):
+    glowing.CreateInput('emissiveColor', Sdf.ValueTypeNames.Color3f).Set(color)
+
+
+def lamp():
+    """A mesh that is a light, seen with its glowing material"""
+    mesh = UsdGeom.Mesh.Define(stage, '/world/lamp')
+    mesh.CreatePointsAttr([(-2, 0, 0), (2, 0, 0), (2, 2, 0), (-2, 2, 0)])
+    mesh.CreateFaceVertexCountsAttr([4])
+    mesh.CreateFaceVertexIndicesAttr([0, 1, 2, 3])
+    mesh.CreateDoubleSidedAttr(True)
+    mesh.CreateSubdivisionSchemeAttr('none')
+    mesh.AddTranslateOp().Set((0, -0.8, -1))
+    # An object's own setting, which its glow must not overwrite: the floor doesn't reflect it.
+    UsdGeom.PrimvarsAPI(mesh).CreatePrimvar('moonray:visible_diffuse_reflection', Sdf.ValueTypeNames.Bool).Set(False)
+    UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim()).Bind(UsdShade.Material(stage.GetPrimAtPath('/materials/glowing')))
+    lamp_light()
+
+
+def lamp_light():
+    prim = stage.GetPrimAtPath('/world/lamp')
+    UsdLux.MeshLightAPI.Apply(prim)
+    UsdLux.LightAPI(prim).CreateIntensityAttr(3)
+
+
+def light_filter(name, shader_class, **inputs):
+    """A light filter of this class with these settings only: those of its last class go."""
+    prim = stage.DefinePrim(f'/lights/{name}', 'PluginLightFilter')
+    for a in prim.GetAuthoredAttributes():
+        prim.RemoveProperty(a.GetName())
+    prim.CreateAttribute('moonray:class', Sdf.ValueTypeNames.Token).Set(shader_class)
+    for n, value in inputs.items():
+        kind = {bool: Sdf.ValueTypeNames.Bool, float: Sdf.ValueTypeNames.Float}.get(type(value), Sdf.ValueTypeNames.Color3f)
+        prim.CreateAttribute(f'moonray:{n}', kind).Set(value)
+
+
+def filter_red(*names):
+    red.CreateFiltersRel().SetTargets([f'/lights/{n}' for n in names])
+
+
+def combine(*names):
+    light_filter('both', 'CombineLightFilter')
+    stage.GetPrimAtPath('/lights/both').CreateRelationship('moonray:light_filters').SetTargets(
+        [f'/lights/{n}' for n in names])
+    filter_red('both')
+
+
+def curves(basis, counts, points):
+    c = UsdGeom.BasisCurves.Define(stage, '/world/curves')
+    c.CreateTypeAttr('cubic')
+    c.CreateBasisAttr(basis)
+    c.CreateCurveVertexCountsAttr(counts)
+    c.CreatePointsAttr(points)
+    c.CreateWidthsAttr([0.4])
+    c.SetWidthsInterpolation('constant')
+
+
 cube('/world/floor', (0, -1, 0), (12, 0.2, 8))
 left, right = cube('/world/left', (-2, 0, 0)), cube('/world/right', (2, 0, 0))
 instancer = UsdGeom.PointInstancer.Define(stage, '/world/instancer')
@@ -59,6 +135,25 @@ instancer.CreatePrototypesRel().SetTargets(['/world/instancer/cube'])
 instancer.CreateProtoIndicesAttr()
 instancer.CreatePositionsAttr()
 instances(3)
+# A cube that is a subdivision surface, with a material
+blob = UsdGeom.Mesh.Define(stage, '/world/blob')
+blob.CreatePointsAttr([(x, y, z) for z in (-1, 1) for y in (-1, 1) for x in (-1, 1)])
+blob.CreateFaceVertexCountsAttr([4] * 6)
+blob.CreateFaceVertexIndicesAttr([0, 2, 3, 1, 4, 5, 7, 6, 0, 1, 5, 4, 2, 6, 7, 3, 0, 4, 6, 2, 1, 3, 7, 5])
+blob.AddTranslateOp().Set((0, 0.6, 1.5))
+material = UsdShade.Material.Define(stage, '/materials/skin')
+shader = UsdShade.Shader.Define(stage, '/materials/skin/shader')
+surface('UsdPreviewSurface', diffuseColor=(0.8, 0.6, 0.2))
+material.CreateSurfaceOutput().ConnectToSource(shader.CreateOutput('surface', Sdf.ValueTypeNames.Token))
+material.CreateDisplacementOutput().ConnectToSource(shader.CreateOutput('displacement', Sdf.ValueTypeNames.Token))
+UsdShade.MaterialBindingAPI.Apply(blob.GetPrim()).Bind(material)
+glowing = UsdShade.Shader.Define(stage, '/materials/glowing/shader')
+glowing.CreateIdAttr('UsdPreviewSurface')
+glowing.CreateInput('diffuseColor', Sdf.ValueTypeNames.Color3f).Set((0.9, 0.1, 0.1))
+UsdShade.Material.Define(stage, '/materials/glowing').CreateSurfaceOutput().ConnectToSource(
+    glowing.CreateOutput('surface', Sdf.ValueTypeNames.Token))
+glow((0.2, 1, 0.2))
+WAVE = [(-3, 2, 1), (-1, 3, 1), (1, 1, 1), (3, 2, 1)]
 light('/lights/key', 3)
 red = light('/lights/red', -3, (1, 0.1, 0.1))
 
@@ -76,6 +171,51 @@ EDITS = {  # name: (edit, whether the image has to change)
     'hide': (lambda: UsdGeom.Imageable(right).MakeInvisible(), True),
     'show': (lambda: UsdGeom.Imageable(right).MakeVisible(), True),
     'color': (lambda: right.GetDisplayColorAttr().Set([(1, 0.5, 0)]), True),
+    'material color': (lambda: surface('UsdPreviewSurface', diffuseColor=(0.1, 0.3, 0.9)), True),
+    'displacement': (lambda: surface('UsdPreviewSurface', displacement=0.4), True),
+    'more displacement': (lambda: surface('UsdPreviewSurface', displacement=0.7), True),
+    'no displacement': (lambda: surface('UsdPreviewSurface', displacement=0.0), True),
+    'other shader class': (lambda: surface('DwaBaseMaterial', albedo=(0.1, 0.9, 0.1)), True),
+    'other shader': (lambda: surface('DwaBaseMaterial', albedo=(0.9, 0.1, 0.9)), True),
+    'first shader class': (lambda: surface('UsdPreviewSurface'), True),
+    'crease': (lambda: creases([0, 1, 3, 2, 0]), True),
+    'no crease': (lambda: creases([]), True),
+    'corner': (lambda: corners([5, 7]), True),
+    'no corner': (lambda: corners([]), True),
+    'unbind': (lambda: UsdShade.MaterialBindingAPI(blob).UnbindAllBindings(), True),
+    'bind': (lambda: UsdShade.MaterialBindingAPI(blob).Bind(material), True),
+    'delete': (lambda: stage.RemovePrim('/world/blob'), True),
+    'material without geometry': (lambda: surface('UsdPreviewSurface', diffuseColor=(1.0, 1.0, 1.0)), False),
+    'lamp': (lamp, True),
+    'hide lamp': (lambda: UsdGeom.Imageable(stage.GetPrimAtPath('/world/lamp')).MakeInvisible(), True),
+    'show lamp': (lambda: UsdGeom.Imageable(stage.GetPrimAtPath('/world/lamp')).MakeVisible(), True),
+    'no glow': (lambda: glow((0, 0, 0)), True),
+    'glow': (lambda: glow((0.2, 1, 0.2)), True),
+    'only a mesh': (lambda: stage.GetPrimAtPath('/world/lamp').RemoveAPI(UsdLux.MeshLightAPI), True),
+    'lamp again': (lamp_light, True),
+    'remove lamp': (lambda: stage.RemovePrim('/world/lamp'), True),
+    'no curves': (lambda: curves('catmullRom', [0], []), False),
+    'first curve': (lambda: curves('catmullRom', [4], WAVE), True),
+    'no curves again': (lambda: curves('catmullRom', [], []), True),
+    'other curve': (lambda: curves('bspline', [4], WAVE), True),
+    'remove curves': (lambda: stage.RemovePrim('/world/curves'), True),
+    # An rdl2 object can't change class: another one takes its place in the lights and combined filters
+    'filter': (lambda: (light_filter('filter', 'IntensityLightFilter', color=(0.1, 1.0, 0.1)), filter_red('filter')), True),
+    'other filter class': (lambda: light_filter('filter', 'DecayLightFilter', falloff_far=True, far_start=4.0,
+                                                far_end=7.0), True),
+    'third filter class': (lambda: light_filter('filter', 'BarnDoorLightFilter', projector_width=0.3), True),
+    'first filter class': (lambda: light_filter('filter', 'IntensityLightFilter', intensity=0.3), True),
+    'no such filter class': (lambda: light_filter('filter', 'NoSuchLightFilter'), True),
+    'filter class again': (lambda: light_filter('filter', 'IntensityLightFilter', intensity=2.0), True),
+    'combined filter': (lambda: (light_filter('part', 'IntensityLightFilter', intensity=0.5),
+                                 combine('filter', 'part')), True),
+    'other class in a combined filter': (lambda: light_filter('filter', 'DecayLightFilter', falloff_far=True,
+                                                              far_start=4.0, far_end=7.0), True),
+    'combined filter without parts': (lambda: light_filter('both', 'IntensityLightFilter', intensity=3.0), True),
+    'combined filter again': (lambda: combine('part'), True),
+    'two lobes': (lambda: red.CreateSpecularAttr(4.0), True),
+    'other class with two lobes': (lambda: light_filter('both', 'IntensityLightFilter', intensity=0.2), True),
+    'no filter': (lambda: filter_red(), True),
     'shutter': (lambda: (camera.CreateShutterOpenAttr(0), camera.CreateShutterCloseAttr(1)), False),
     'camera': (lambda: camera.GetOrderedXformOps()[0].Set((2, 2, 8)), True),
     'no lights': (lambda: [stage.RemovePrim(p) for p in ('/lights/key', '/lights/red')], True),
@@ -88,6 +228,7 @@ def recorder():
     r.SetRendererPlugin(RENDERER)
     r.SetImageWidth(96)
     r.SetCameraLightEnabled(False)
+    r.SetComplexity(1.2)  # subdivision surfaces
     return r
 
 
@@ -133,6 +274,16 @@ steps += [(engine.SetRendererSetting, setting) for setting in (
     ('enableMotionBlur', False), ('executionMode', 'scalar'), ('executionMode', 'vectorized'),
     ('executionMode', 'scalar'), ('executionMode', 'vectorized'))]
 steps += [(size, s) for s in ((33, 17), (200, 120), (1, 1), (96, 64))]
+
+
+def during(*calls):
+    size(640, 480)  # enough to be still rendering at the calls
+    engine.Render(stage.GetPseudoRoot(), render)
+    for call in calls:
+        getattr(engine, call)()
+
+
+steps += [(during, calls) for calls in (('ResumeRenderer',), ('PauseRenderer', 'ResumeRenderer'))]
 for function, args in steps:
     function(*args)
     end = time.time() + 30
@@ -143,6 +294,41 @@ for function, args in steps:
     ok = engine.IsConverged()
     failed += not ok
     print(f"{'ok  ' if ok else 'FAIL'} {function.__name__}{args}", flush=True)
+
+# husk changes a setting before it reads a partial image: that must not start the frame again.
+size(1600, 1200)
+clock = []
+for value in (1, 2):
+    engine.Render(stage.GetPseudoRoot(), render)
+    time.sleep(1)
+    engine.Render(stage.GetPseudoRoot(), render)
+    clock.append(engine.GetRenderStats().get('totalClockTime', 0))  # only while it renders
+    engine.SetRendererSetting('husk:snapshot', value)
+ok = 0 < clock[0] < clock[1] - 0.9
+failed += not ok
+print(f"{'ok  ' if ok else 'FAIL'} a setting that isn't MoonRay's: {clock} s after the frame's start")
+
+# A frame that can't start (MoonRay takes 6 of these names) tells a host why, until the next one starts.
+plugin = ctypes.CDLL(Plug.Registry().GetPluginWithName('hd_moonray_debug').path)
+
+
+def error():
+    text = ctypes.create_string_buffer(200)
+    return plugin.hdMoonray_lastRenderError(0, text, len(text)), text.value.decode()
+
+
+size(96, 64)
+errors = []
+for names in ('abcdefg', 'a'):
+    engine.SetRendererSetting('moonray:sceneVariable:deep_id_attribute_names', Vt.StringArray(list(names)))
+    end = time.time() + 30
+    engine.Render(stage.GetPseudoRoot(), render)
+    while not engine.IsConverged() and time.time() < end:
+        engine.Render(stage.GetPseudoRoot(), render)
+    errors.append(error())
+ok = 'deep ID' in errors[0][1] and errors[0][0] == len(errors[0][1]) and errors[1] == (0, '')
+failed += not ok
+print(f"{'ok  ' if ok else 'FAIL'} the error of a frame that can't start: {errors}")
 
 # Two viewers drawing in turns, which share MoonRay's render driver: they restarted each other for ever.
 other = UsdImagingGL.Engine(parameters)

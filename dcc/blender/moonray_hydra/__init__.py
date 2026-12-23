@@ -1,4 +1,6 @@
 # MoonRay for Blender: registers the hdMoonray Hydra delegate and exposes it as a render engine.
+import ctypes
+import functools
 import json
 import math
 import os
@@ -7,7 +9,7 @@ from pathlib import Path
 
 import bpy
 
-from . import bake, camera, export, host, nodes, objects, panels, partial, passes, settings, world
+from . import bake, camera, export, host, motion, nodes, objects, panels, partial, passes, settings, world
 
 DELEGATE_ID = 'HdMoonrayRendererPlugin'
 
@@ -26,6 +28,20 @@ def _setup_runtime():
 
     from pxr import Plug
     Plug.Registry().RegisterPlugins([absp(paths['plugin_dir'])])
+
+
+@functools.cache
+def _last_render_error():
+    from pxr import Plug
+    delegate = ctypes.CDLL(Plug.Registry().GetPluginWithName('hd_moonray_debug').path)
+    return getattr(delegate, 'hdMoonray_lastRenderError', None)  # an older delegate has none
+
+
+def _render_error(kind=0):
+    """Why the last frame of a render (kind 0), viewport (1) or preview (2) didn't start, or '': Blender shows no error of a
+    delegate (RndrRenderer.cc)."""
+    text, read = ctypes.create_string_buffer(1000), _last_render_error()
+    return text.value.decode('utf-8', 'replace') if read and read(kind, text, len(text)) else ''
 
 
 def _frame_path(path, frame):
@@ -53,7 +69,7 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
         self._store = objects.Store()
         self._depsgraph = self._context = None  # of the update in progress: get_render_settings() doesn't get them
         self._updated = None  # viewport: original IDs whose geometry settings are out of date
-        self._motion = None  # an objects.Motion: final renders with motion blur
+        self._motion = None  # a motion.Motion: final renders with motion blur
         self._crypto_meta = {}
         self._checkpoint_path = None  # of the render in progress
         self._share = None  # metadata of one machine's share of a frame
@@ -62,11 +78,11 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
     def update(self, data, depsgraph):
         self._depsgraph, self._context, self._updated, self._motion = depsgraph, None, None, None
         if not (self.is_preview or bake.active()):
-            if self.engine_ptr and objects.shutter(depsgraph.scene_eval):
+            if self.engine_ptr and motion.shutter(depsgraph.scene_eval):
                 # Persistent Data: sampling moves the depsgraph, which then forgets what was edited since the last render.
                 import _bpy_hydra
                 _bpy_hydra.engine_update(self.engine_ptr, depsgraph, None)
-            self._motion = objects.sample_motion(self, depsgraph)
+            self._motion = motion.sample(self, depsgraph)
         super().update(data, depsgraph)
 
     def view_update(self, context, depsgraph):
@@ -82,12 +98,12 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
         parts = [self._scene_overrides(engine_type, scene),
                  # Baking renders through a camera of its own.
                  {} if bake.active() else camera.camera_overrides(depsgraph, engine_type, self._context, materials),
-                 objects.motion_overrides(self._motion),
+                 motion.overrides(self._motion),
                  materials,
                  world.world_overrides(depsgraph),
                  passes.lightgroup_labels(depsgraph),
                  objects.object_overrides(depsgraph, self._store, reads, self._motion, self._updated),
-                 bake.bake_overrides(depsgraph)]
+                 bake.bake_overrides(depsgraph, materials)]
         if engine_type != 'VIEWPORT':
             aovs, self._crypto_meta = passes.pass_overrides(depsgraph)
             parts += [aovs, self._partial_overrides(depsgraph, aovs)]
@@ -95,7 +111,7 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
 
     def _frame(self, scene):
         # With motion blur the depsgraph is at shutter open, maybe in the frame before.
-        return math.floor(self._motion.frame) if self._motion else scene.frame_current
+        return math.floor(self._motion.time.frame) if self._motion else scene.frame_current
 
     def _partial_overrides(self, depsgraph, aovs):
         """Checkpoints, or one machine's share of the frame. The variables are always sent: "" doesn't reset them."""
@@ -157,6 +173,7 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
         render = {'executionMode': s.execution_mode,
                   'denoise': s.denoiser if (s.viewport_denoise if viewport else final and s.denoise) else None,
                   'denoiseProgressive': viewport,
+                  'preview': self.is_preview,
                   'reloadTextures': panels.texture_reloads,
                   'deepOutput': _frame_path(s.deep_path, frame) if files and s.use_deep else None,
                   # Alpha 1 where the camera sees the world, as Cycles does (MoonRay leaves it 0 where it sees lights).
@@ -171,7 +188,9 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
             super().render(depsgraph)
         finally:
             if self._motion:  # the depsgraph is at shutter open
-                objects.frame_set(self, self._motion.frame)
+                motion.frame_set(self, self._motion.time.frame)
+        if self.engine_ptr and (error := _render_error(2 if self.is_preview else 0)):
+            self.report({'ERROR'}, f"MoonRay couldn't render the frame: {error}")
         if self._checkpoint_path and os.path.exists(self._checkpoint_path + partial.PART):
             self.report({'ERROR'}, f"The last checkpoint is incomplete or couldn't replace {self._checkpoint_path}, "
                                    f"which another program may have open: it is {partial.PART} next to it")
@@ -181,6 +200,11 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
             result = self.get_result()
             for key, value in stamp.items():
                 result.stamp_data_add_field(key, value)
+
+    def view_draw(self, context, depsgraph):
+        super().view_draw(context, depsgraph)
+        if self.engine_ptr and (error := _render_error(1)):
+            self.update_stats("MoonRay couldn't render", error)  # Blender drops the reports of a viewport
 
     def update_render_passes(self, scene, render_layer):
         for name, _, channels, chan_id, kind in passes.enabled_passes(render_layer, scene):

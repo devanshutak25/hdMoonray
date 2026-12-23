@@ -14,7 +14,7 @@ MoonRay core (scene_rdl2, moonray, moonshine shaders, mcrt_denoise)   <- built o
         |
 hdMoonray (Hydra delegate)  <- built once per DCC, against that DCC's USD
         |
-  Houdini 22 (USD 26.05)  Solaris render delegate + soho params + moonray_dcc_plugins HDAs (all upstream)
+  Houdini 22 (USD 26.05)  Solaris render delegate + upstream's VOPs, rebuilt + our LOPs and tabs (dcc/houdini)
   Blender 5.3 (usd_ms)    Python add-on subclassing bpy.types.HydraRenderEngine
   Maya 2026 (USD 25.05)   MayaUSD export -> hdMoonray render; IPR later via maya-hydra
 ```
@@ -29,8 +29,8 @@ Upstream MoonRay supports Linux/macOS only. The Windows port started from the co
 | `patches/` | The Windows port: one mailbox of commits per OpenMoonRay repository, against the commit in `patches/UPSTREAM` |
 | `scripts/` | Toolchain, source checkout, environment, packaging and metadata scripts |
 | `ports/`, `triplets/`, `vcpkg.json` | Third-party dependencies ([ports/README.md](../ports/README.md)) |
-| `dcc/` | hdMoonray built per DCC, the Blender extension, the Houdini package |
-| `tests/` | Render tests run inside Blender and Houdini |
+| `dcc/` | hdMoonray built per DCC, the Blender extension, the Houdini package, the Maya module |
+| `tests/` | Tests: plain Python, and renders in Blender, Houdini and Maya |
 | `src/`, `tools/`, `build/`, `install/` | Generated, ignored by git |
 
 ### Changing the MoonRay sources
@@ -38,34 +38,63 @@ Upstream MoonRay supports Linux/macOS only. The Windows port started from the co
 `scripts\setup_source.ps1` puts `src\openmoonray` and every ported submodule on a branch `win`. Commit there, then run
 `pwsh -File scripts\export_patches.ps1` and commit the changed files in `patches/`.
 
+### Release build
+
+```powershell
+pwsh -File scripts\build_release.ps1 -Jobs 8    # core, houdini, blender, maya and Houdini's node files into build\v1_final
+. scripts\env.ps1
+python scripts\package.py --install build\v1_final                      # three zips into build\dist
+python tests\run.py --install build\v1_final --core build\v1_final\core
+```
+
+`build_release.ps1` builds everything from `src\openmoonray` in folders of its own (`build\rel`), so
+`build\core` and `install` stay as they are. A second run builds only what changed; delete
+`build\rel` after changes in shared `.ispc` files. `package.py` stops if a delegate DLL is older than the newest
+commit of hdMoonray: commit first, then build.
+
 ## Test commands
 
-Run from the repository root. `tests/run.py` needs plain Python, Blender 5.3 (`HDMOONRAY_BLENDER` names another
-`blender.exe`) and the installed delegate:
+Run from the repository root. `tests/run.py` needs plain Python, and for each host its program and installed delegate;
+it lists what it skips. `HDMOONRAY_BLENDER`, `HDMOONRAY_HUSK` and `HDMOONRAY_MAYA` name another `blender.exe`,
+`husk.exe` (with its `hython.exe`) and `mayapy.exe`. `maya_features` needs MtoA too:
 
 ```powershell
 python tests\run.py                      # everything that checks itself: minutes, longer on a busy machine
 python tests\run.py test_host blender_objects
+python tests\run.py -j 1 maya_render maya_scene maya_features
+python tests\run.py -j 1 --threads 8    # one script at a time, on 8 processors
+python tests\run.py --core build\stage\core moonray_unicode moonray_normal_maps
+python tests\run.py --install build\stage      # other delegates than install\blender, houdini and maya; --core: MoonRay
 python tests\run.py --addon build\dist\stage   # an installed or packaged copy (the folder that holds moonray_hydra)
 python tests\run.py --record before      # then edit, record again and compare
 python tests\run.py --record after
 python tests\run.py --compare before after
 ```
 
-It copies the extension from the working tree into `build\tests` together with the installed `paths.json`, so edits are
-tested without installing. Images and logs go to `build\tests\run` (`run2` if another run is using it), emptied by each
-run. `-j N` sets how many scripts run at a time.
+It copies the Blender extension and the Maya module from the working tree into `build\tests`, each with the installed
+`paths.json`, so edits are tested without installing. Images and logs go to `build\tests\run` (`run2` if another run is
+using it), emptied by each run. `-j N` sets how many scripts run at a time. `--threads N` keeps each script, with all it
+starts, on N of the machine's processors, whatever the host. Without it they share all of them: MoonRay in Blender and
+Houdini starts a thread for nearly every one, and `blender -t` doesn't change that. A script that takes an hour is stopped, with
+all it started, and fails.
 
 A recording holds every setting the extension sends to Hydra, per script and output file, so a refactoring should give 0
 differences. Renders take 1 sample then: a script's own checks may fail, which is noted, not counted as a failure.
 
-`test_*.py` need no Blender (`tests/plain.py` loads the extension's modules). The Blender scripts share
-`tests/harness.py`; the comment at the top of each says what it checks. Only when named:
+`moonray_*.py` run the programs of the core that `--core` names, in the environment of `scripts\moonray_env.ps1`:
+`moonray_unicode` (files in folders that aren't ASCII) and `moonray_normal_maps` (normal maps on mirrored UVs).
+
+`test_*.py` need no Blender or Maya (`tests/plain.py` loads the extension's modules, `tests/plain_maya.py` stands in for
+Maya). `tests/nd_classes.txt` lists MoonRay's `ND_*` classes: `test_nd_classes.py` compares it with the installed core,
+and says when it is out of date. The Blender scripts share `tests/harness.py`; the comment at the top of each says what
+it checks. Only when named:
 
 - judged by eye, mostly `*_moonray.png` / `*_cycles.png` pairs: `blender_bump`, `blender_cameras`, `blender_cornell`,
   `blender_lights`, `blender_material_gallery`, `blender_materials`, `blender_showcase`, `blender_world`;
 - opening a Blender window: `blender_ui` (screenshots of the Properties tabs and some nodes, to review the layout) and
-  `blender_viewport_gui` (checks the viewport by screenshot).
+  `blender_viewport_gui` (checks the viewport by screenshot);
+- needing the zips of `scripts\package.py` in `build\dist`: `package_blender`, `package_houdini`, `package_maya`. Each
+  installs one in a new folder, renders with it and checks where the DLLs came from.
 
 Some scripts take extra arguments (a test or case name, a Cryptomatte type, an execution mode). Run those directly; all
 have the same command line, with absolute paths:
@@ -77,7 +106,7 @@ have the same command line, with absolute paths:
 # Debug: $env:HDMOONRAY_RDLA_OUTPUT='build/blender_scene.rdla'; $env:HDM_LOG_FILE='stdout' (prim syncs)
 ```
 
-MoonRay itself (`python tests\moonray_normal_maps.py` checks normal maps on mirrored UVs in it), and Houdini:
+MoonRay itself, and Houdini:
 
 ```powershell
 . scripts\moonray_env.ps1               # runtime PATH, RDL2_DSO_PATH, MOONRAY_CLASS_PATH
@@ -167,13 +196,15 @@ How the extension gets around Blender's Hydra export (all render settings, from 
   `view_layer_eval`, only they have the frame's animation. The same for the add-on's own properties. Blender copies an
   assignment from Python to the evaluated ID only if the property has an update callback: `objects.tagged` gives every
   property one. Adding or removing collection items (light filters) in Python needs `update_tag()` on the ID.
+- **Errors**: Blender shows none of the delegate's. When a frame doesn't start, `render()` and `view_draw()` get the reason
+  from `hdMoonray_lastRenderError` (`RndrRenderer.cc`) through ctypes: a report, or text in the viewport's corner.
 - **Changed settings without a dirty prim**: `RenderDelegate::applyHostOverrides()` runs in every `_Execute` and
   re-applies the JSON that changed. A property that *replaces* Hydra data (subdivision) tags the mesh instead, so that
   Blender sends the original again.
 - **Light linking**: `lightLink`/`shadowLink` in the light's JSON name a category; objects list theirs. Light sets are
-  cached by a hash of their contents, so a changed link drops the cache and relinks every geometry.
-- **Motion blur** (final renders): the engine moves the depsgraph to shutter close (`RenderEngine.frame_set`), records
-  transforms and points, then renders at shutter open. Shading is therefore evaluated at shutter open, not mid-frame.
+  found by their contents (`LightLinks.cc`), and a changed link relinks every geometry.
+- **Motion blur** (final renders, `motion.py`): the engine moves the depsgraph to shutter close
+  (`RenderEngine.frame_set`), records transforms and points, then renders at shutter open. Shading is therefore evaluated at shutter open, not mid-frame.
   Instances (along straight lines, also when they turn) and particle hair: instances are matched by emitter, source and persistent ID and
   go to `xform_list_1`, an attribute our core patch adds to RdlInstancerGeometry: **build core and delegate together**.
 - **Denoising**: `moonray:denoise` in `RndrRenderer.cc` (`mcrt_denoise`, OIDN or OptiX), with albedo and normal guides.
@@ -187,8 +218,9 @@ How the extension gets around Blender's Hydra export (all render settings, from 
   does nothing to prims from scene indices. `RenderDelegate::markAllRprimsDirty` and `resync` sync them directly.
 - **AOVs in Houdini 22** are named after their render var (the node); `sourceAovName` in `RenderBuffer.cc` takes the
   source instead. Husk reads the format it asked for (the LOP's default is one channel), so `Resolve` converts.
-  Cryptomatte: a render var with the source `cryptomatte:0` (then 1, 2; plain `cryptomatte` is the first) and `color4f`,
-  and `deep_id_attribute_names` = `prim_id` in the render settings.
+  Cryptomatte: render vars with the source `CryptoObject00` (then 01, 02), `CryptoMaterial00` or `CryptoAsset00` and
+  `color4f`; the file gets the names. `cryptomatte:0` is a layer of the ids that `deep_id_attribute_names` in the render
+  settings names, without names.
 - **An AOV without pixels loses the whole file**: husk stops with "Unable to write image data - is disk full?" and leaves
   a black image. `bind` must give every AOV a buffer, whatever its source is.
 - **Nothing per process in the delegate**: a static camera pointer made two viewers restart each other for ever.
@@ -196,10 +228,10 @@ How the extension gets around Blender's Hydra export (all render settings, from 
 
 Features on top of MoonRay's own renderer:
 
-- **Velocity and curved blur** (`objects._path`): both become point samples plus `velocity_list_0/1` (MoonRay's Hermite
+- **Velocity and curved blur** (`motion.py`): both become point samples plus `velocity_list_0/1` (MoonRay's Hermite
   mode), scaled for the scene variable `fps` = 24, which nobody sets. Setting it breaks curved paths.
 - **Velocities**: Blender's `velocity` attribute is in units per second, in Cycles too, and right for Alembic caches. Liquid
-  meshes have it times (frame rate / 25) without the domain's Time Scale (`objects._velocity_unit` corrects it, Cycles
+  meshes have it times (frame rate / 25) without the domain's Time Scale (`motion._velocity_unit` corrects it, Cycles
   doesn't), and all zeros unless the cache format is Uni Cache. Points only change at whole frames when the topology does.
 - **Checkpoints** (`partial.py`, `RndrRenderer::setCheckpoint`): core's render driver writes and reads them. Background and
   two-stage writing stay off (a use after free on cancel, an unlink Windows refuses). A changed scene can't be detected.
@@ -275,30 +307,59 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
 
 ## Known limitations
 
-- Translator approximations left (warned on the console): Add Shader of two non-emissive shaders is a 50/50 mix;
-  Hosek / Wilkie skies are multiple scattering with fitted dust; Gabor is Perlin; Voronoi points differ from Cycles, 2D/4D are 3D,
-  Detail is ignored, Smooth F1 Color/Position use the nearest cell; Light Path outputs are constants except
-  ray-type -> Mix Shader -> Output (RaySwitchMaterial); Bevel, Ambient Occlusion, Shader to RGB, Holdout, Thin Film
-  unsupported; equidistant fisheye on non-square images is circular;
-  mirror ball, lens polynomial, central cylindrical render perspective; tangent normal maps are a little off on
-  unevenly scaled objects (the tangent frame is in world space); Vector Displacement in World space is sent as object space (needs a world->object transform). Subsurface
-  looks more saturated than Cycles' random walk; a Diffuse+Glossy mix is darker; Cycles' bump shadowing term is
-  not reproduced.
+- Translator approximations left (warned on the console): Add Shader of two non-emissive shaders is a 50/50 mix
+  (MoonRay mixes parameters, not lobes, and clamps colours at 1, so doubling the colours doesn't undo the half);
+  Hosek / Wilkie skies are multiple scattering with fitted dust; Gabor is Perlin; Voronoi points differ from Cycles,
+  1D/2D/4D are 3D, Detail is ignored, Smooth F1 Color/Position use the nearest cell; Light Path outputs are constants
+  except ray-type -> Mix Shader -> Output (RaySwitchMaterial); Bevel, Ambient Occlusion, Shader to RGB, Thin Film
+  unsupported; Holdout is transparent; equidistant fisheye on non-square images is circular (Cycles' is an
+  ellipse; `FisheyeCamera` has one scale for both axes);
+  mirror ball, lens polynomial, central cylindrical and cubemap face cameras render perspective;
+  tangent normal maps are a little off on unevenly scaled objects (the tangent frame is in world space).
+  Subsurface looks more saturated than Cycles' random walk; a Diffuse+Glossy mix is darker; Cycles' bump shadowing term is not reproduced.
+- Blender, seen next to Cycles: ellipse area lights are disks (Blender's export makes them so), the edge of a spot
+  light is softer, equisolid fisheyes aren't cut off at their field of view, and objects without a material are darker
+  and glossy.
 - Glitter in vectorized mode can be much slower than scalar with few large or extremely dense flakes (a four-sphere
   sheet with densities 4-1000: 375 s vs 82 s); equal at the defaults (density 100, size 0.01). Not looked into.
-- Checker Texture with Generated coordinates on a flat plane is speckled: rounding at a cell boundary.
 - `Rgb` sockets can't go below 0 (TMI, ImageMap offset); shader nodes can't reference objects, so the ProjectCamera*
   maps are left out of the Add menu (`nodes.UNLISTED`).
-- Only one Cryptomatte type per render. `RndrRenderer.cc` declares three `pbr::CryptomatteBuffer` methods itself
+- Only one Cryptomatte type (object, material or asset) per render, in every host: MoonRay keeps one id per sample. The
+  render vars of a second type are black. `RndrRenderer.cc` declares three `pbr::CryptomatteBuffer` methods itself
   (`Cryptomatte.h` isn't installed; `shortcut:` comment).
-- Emissive light group labels follow the material.
-- An unlinked light added to existing light sets leaves their hash keys stale (duplicate sets only).
+- Emissive light group labels follow the material: it gets none if its objects are in different groups.
 - No motion blur for volumes or the viewport; no shadow catcher or holdout (MoonRay has
   neither); see `dcc/blender/README.md`.
 - Arras distributed rendering and the Qt apps are not ported. Unit tests are off.
-- Houdini: the dome light is not visible to the camera. Geometry lights (MeshLightAPI) give no light, and light filters
-  lose their class and attributes on the way through scene indices (they become a DecayLightFilter with defaults).
-  Cryptomatte covers meshes only and has no manifest or metadata in the file, so tools can't show names.
+- Houdini: the dome light is not visible to the camera.
+- Houdini's ramps: the delegate can't read the interpolation Houdini writes and keeps the default list, so MoonRay refuses
+  a ramp with another number of points than the default. Materials with ramps log an error even when they are fine, like
+  Base Material's `iridescence_interpolations: cannot convert TfToken to IntVector`.
+- Display filter VOPs have no effect in Houdini: the delegate reads display filters from AOVs only. They are not in the
+  Tab menu.
+- VOP parameters that name another object are hidden, as the delegate takes no node path: `projector`, `sss_trace_set`,
+  `camera`, `object`, `object_space` and `openvdb_geometry`.
+- Houdini's Depth AOV is infinite where nothing is.
+- Material AOVs of labelled objects need three dots: `'name'...albedo`.
+- Nodes in scenes from before may keep their old "Moonray" tab until they are made again.
+- Checkpoints are for final renders: turn Write Checkpoints off while you work in Houdini's viewport. No deep image is
+  written with them.
+- Volumes: the fields of a USD volume must be named density, velocity or emission; others are ignored.
+- Mesh lights (MeshLightAPI, GeometryLight): a light the camera sees is added to what is behind it, instead of hiding it.
+  Instanced meshes give no light, with a warning. One material per lamp: geometry subsets don't tint the light.
+- Lights with different `inputs:diffuse` and `inputs:specular` (Blender: Influence) become two lights in MoonRay. Volumes
+  get the light of both. Cycles ignores these factors.
+- `inputs:shaping:focus` and IES profiles only give a warning.
+- Light links per instance work for native instances, not for point instancers and nested instances: those get the links
+  of the whole instancer. Each distinct set of links copies the prototype mesh, so time and memory grow with the
+  number of different sets.
+- `vec4` primvars lose their fourth component.
+- Loop subdivision becomes Catmull-Clark, with a warning.
+- Linear curves are shaded as flat ribbons and come out brighter than in Karma.
+- husk lights a scene without lights by itself, from the camera. It can miss geometry lights and add that light to them:
+  `--headlight none` turns it off.
+- husk sometimes aborts when it ends, with exit code 0xC0000409, after its image is written: USD frees its cached stages
+  through TBB, too late. Older builds do it too. Run it again if a farm goes by the exit code.
 - Displacement on a polygon mesh without normals is stepped, as it goes along the faces' normals; Karma smooths them.
   Give the mesh normals or subdivide it.
 - Creased edges of subdivision surfaces have a thin dark line (a pixel wide, wider on instances of dense meshes seen
@@ -306,14 +367,14 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
 - Instanced meshes aren't tessellated adaptively: above complexity level 3 each gets at most 131072 quads, or level 3.
 - Two renderers in one process: a finished frame that its host doesn't read within about 2 s is lost when the other wants
   MoonRay's driver, and renders again.
-- `disableDepthOfField` of the render settings is ignored.
 - Several renderers in one process take turns (`RndrRenderer`, `sDriverMutex`), as MoonRay has one render driver. A viewport
   gives way to final renders and previews, then starts again; a preview waits for a running final render; after a
   cancelled render the next one can wait 2 s. Tested with nested previews and two Hydra engines, not with real windows.
-- With Persistent Data: a changed frame is prepared twice; passes that are turned off go on rendering until the engine is
+- With Persistent Data: passes that are turned off go on rendering until the engine is
   freed; a moved camera loads geometry and shaders again, so that Normal and Position stay in camera space.
 - Orbiting a viewport doesn't do that: Normal and Position stay in the space of its first camera.
-- A frame that fails to start leaves the previous image in Blender, with only an error on the console.
+- A frame that fails to start is black in Blender, or the previous image with Persistent Data. Blender reports why,
+  and an animation stops there without writing that frame.
 - World volumes hide the sky, so light portals give no light in them.
 - Two-stage EXR output of `moonray.exe` writes to `/tmp` and fails: set `two_stage_output` to false.
 
@@ -546,9 +607,9 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
   - Hydra 2.0 drops implicit prims unless the delegate registers `HdsiImplicitSurfaceSceneIndex`; see
     `hd_moonray_debug/ImplicitSurfaceSceneIndexPlugin.cc`.
   - Without Arras, `hd_moonray_debug` registers as `HdMoonrayRendererPlugin` / "Moonray", so upstream Houdini files
-    apply unchanged.
+    apply unchanged. `dcc/houdini/UsdRenderers.json` names it "MoonRay" in Solaris' menus.
   - `moonray_dcc_plugins` can't be checked out on Windows (HDA names contain `::`).
-    `scripts/stage_houdini.py` exports them from git objects with `_`.
+    `scripts/stage_houdini.py` exports them from git objects with `_`, rebuilds them and copies `dcc/houdini` on top.
 - **Line endings.** `core.autocrlf=true` is global, so the CRLF warnings on commit are noise. Scripted edits
   write LF; git normalizes.
 

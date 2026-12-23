@@ -14,7 +14,7 @@ import math
 import mathutils
 
 from . import host, images, nodes, sky
-from .export import C3, FLOAT, TRANSLATORS, V, V3, Builder, _blackbody_rgb
+from .export import C3, FLOAT, TRANSLATORS, V, V3, Builder, feeding
 
 
 class WorldBuilder(Builder):
@@ -151,14 +151,8 @@ WORLD_TRANSLATORS = {'ShaderNodeTexEnvironment': _environment, 'ShaderNodeTexIma
 
 
 def _linked_node(socket):
-    while socket is not None and socket.is_linked:
-        link = socket.links[0]
-        if link.is_muted:
-            return None
-        if link.from_node.bl_idname != 'NodeReroute':
-            return link.from_node
-        socket = link.from_node.inputs[0]
-    return None
+    link = feeding(socket)
+    return link and link.from_node
 
 
 def _rotation_only(n):
@@ -195,6 +189,8 @@ def _override(world):
     if not out:
         return None
     node = _linked_node(out.inputs['Surface'])
+    while node is not None and node.mute:  # it passes its first shader on, as in Builder._emit
+        node = next((_linked_node(s) for s in node.inputs if s.type == 'SHADER' and s.enabled), None)
     if node is None:
         return {'params': {'intensity': 0.0}}
     warnings = []
@@ -220,10 +216,10 @@ def _override(world):
             params.update(texture="", color=list(color_in.default_value)[:3], intensity=strength_in.default_value)
             return result
         if not strength_in.is_linked and src is not None and src.bl_idname == 'ShaderNodeTexEnvironment' \
-                and src.projection == 'EQUIRECTANGULAR':
+                and not src.mute and src.projection == 'EQUIRECTANGULAR':
             vec = _linked_node(src.inputs['Vector'])
             plain = vec is None or vec.bl_idname == 'ShaderNodeTexCoord' or (
-                vec.bl_idname == 'ShaderNodeMapping' and _rotation_only(vec))
+                vec.bl_idname == 'ShaderNodeMapping' and not vec.mute and _rotation_only(vec))
             # Without a warning: an image the EnvLight can't take goes on to the ImageMap below, which gives its own.
             texture = plain and images.texture(src.image, lambda message: None)
             if texture:
@@ -254,37 +250,8 @@ def _override(world):
             print(f"MoonRay: world '{world.name}': {w}")
 
 
-# Volume shaders of a world: node type -> (inputs, function of their values giving the scattering, absorption and
-# emission coefficients), as in Cycles' svm/closure.h.
-def _scatter(color, density):
-    return [c * density for c in color], (0.0,) * 3, (0.0,) * 3
-
-
-def _absorption(color, density):
-    return (0.0,) * 3, [max(1 - c, 0.0) * density for c in color], (0.0,) * 3
-
-
-def _coefficients(scatter, absorption, emission):
-    return scatter, absorption, emission
-
-
-def _principled(color, density, absorption, strength, emission, blackbody, tint, temperature):
-    absorbed = [max(1 - c, 0.0) * max(1 - math.sqrt(max(a, 0.0)), 0.0) * density for c, a in zip(color, absorption)]
-    glow = [max(strength, 0.0) * c for c in emission]
-    if blackbody > 0:  # Stefan-Boltzmann
-        power = 5.670373e-14 / math.pi * (1 + (max(temperature, 0.0) ** 4 - 1) * blackbody)
-        glow = [g + power * t * c for g, t, c in zip(glow, tint, _blackbody_rgb(temperature))]
-    return [c * density for c in color], absorbed, glow
-
-
-VOLUMES = {
-    'ShaderNodeVolumeScatter': ({'Color': C3, 'Density': FLOAT}, _scatter),
-    'ShaderNodeVolumeAbsorption': ({'Color': C3, 'Density': FLOAT}, _absorption),
-    'ShaderNodeVolumeCoefficients': ({'Scatter Coefficients': C3, 'Absorption Coefficients': C3,
-                                      'Emission Coefficients': C3}, _coefficients),
-    'ShaderNodeVolumePrincipled': ({'Color': C3, 'Density': FLOAT, 'Absorption Color': C3, 'Emission Strength': FLOAT,
-                                    'Emission Color': C3, 'Blackbody Intensity': FLOAT, 'Blackbody Tint': C3,
-                                    'Temperature': FLOAT}, _principled)}
+VOLUMES = ('ShaderNodeVolumeScatter', 'ShaderNodeVolumeAbsorption', 'ShaderNodeVolumeCoefficients',
+           'ShaderNodeVolumePrincipled')
 
 
 def _volume(world):
@@ -299,36 +266,24 @@ def _volume(world):
             warnings.append(f"world volume from {node.bl_idname} isn't supported; ignored")
             return None
         b = WorldBuilder(f'{host.WORLD}/mr_volume', warnings)
-        inputs, coefficients = VOLUMES[node.bl_idname]
-        values = {k: b.inp(node, k, t).const for k, t in inputs.items()}
         # shortcut: the fog is a cube of 1e6 units, a procedural world's dome only 1e4 away: fog thinner than ~1e-3
         # hides an image but not such a dome; make the dome as big if that matters.
         # shortcut: constants only; MoonRay would bake textures into a grid over the whole fog, far too coarse.
-        textured = [k for k, v in values.items() if v is None]
-        if textured:
-            warnings.append(f"a world volume can't be textured ({', '.join(textured)}); it is ignored")
+        fog = b.network(b.emit(node, node.outputs[0]))
+        shader = fog['nodes'][-1]
+        textured, p = {c[3] for c in fog['connections'] if c[2] == shader['path']}, shader['params']
+        if textured - {'anisotropy'}:
+            warnings.append("a world volume can't be textured; it is ignored")
             return None
-        if 'Density' in values:
-            values['Density'] = max(values['Density'], 0.0)
-        scatter, absorption, emission = coefficients(*values.values())
-        extinction = [max(s, 0.0) + max(a, 0.0) for s, a in zip(scatter, absorption)]
-        if any(e > 0 and not x for e, x in zip(emission, extinction)):
+        if textured:
+            warnings.append("a world volume's Anisotropy can't be textured; using 0")
+            p['anisotropy'] = 0.0
+        extinction = [c * p['attenuation_intensity'] for c in p['attenuation_color']]
+        if any(e > 0 and not x for e, x in zip(p.get('emission_color', ()), extinction)):
             warnings.append("a world volume only emits light where it also absorbs or scatters it")
         if not any(extinction):
             return None
-        params = {'attenuation_color': extinction, 'attenuation_intensity': 1.0,
-                  'diffuse_color': [max(s, 0.0) / x if x else 0.0 for s, x in zip(scatter, extinction)],
-                  'emission_color': list(emission), 'emission_intensity': 1.0}
-        if any(scatter):
-            phase = getattr(node, 'phase', 'HENYEY_GREENSTEIN')
-            if phase != 'HENYEY_GREENSTEIN':
-                warnings.append(f"volume phase {phase} is approximated by Henyey-Greenstein")
-            # Rayleigh scatters as much forwards as backwards; its hidden Anisotropy may keep an old value.
-            g = 0.0 if phase == 'RAYLEIGH' else b.inp(node, 'Anisotropy', FLOAT).const
-            if g is None:
-                warnings.append("a world volume's Anisotropy can't be textured; using 0")
-            params['anisotropy'] = g or 0.0
-        return {'volume': b.network(b.node('BaseVolume', 'volume', params))}
+        return {'volume': {'nodes': [shader], 'connections': []}}
     finally:
         for w in warnings:
             print(f"MoonRay: world '{world.name}': {w}")

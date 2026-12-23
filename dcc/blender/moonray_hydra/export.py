@@ -22,6 +22,8 @@ LUMINANCE = (0.2126, 0.7152, 0.0722)  # Blender's linear Rec.709 luminance, for 
 SOCKET_TYPES = {'VALUE': FLOAT, 'INT': FLOAT, 'BOOLEAN': FLOAT, 'RGBA': C3, 'VECTOR': V3, 'SHADER': 'shader'}
 # Ops with an ND_<op>_<type>FA variant (vector or colour op float).
 FA_OPS = {'add', 'subtract', 'multiply', 'divide', 'modulo', 'power', 'max', 'min'}
+# Ops without an ND_<op>_color3.
+VECTOR_OPS = {'sin', 'cos', 'tan', 'sqrt', 'exp', 'ln', 'asin', 'acos'}
 
 
 FLT_MAX = 3.4028234663852886e38
@@ -58,6 +60,15 @@ PY_UNARY = {'sin': math.sin, 'cos': math.cos, 'tan': math.tan, 'absval': abs, 'f
             'asin': lambda x: math.asin(max(-1.0, min(1.0, x))), 'acos': lambda x: math.acos(max(-1.0, min(1.0, x)))}
 
 
+def _hsv_to_rgb(c):
+    """Cycles' hsv_to_rgb(): a hue outside 0-1 doesn't wrap like colorsys'."""
+    h, s, v = c
+    return colorsys.hsv_to_rgb(h, s, v) if 0 <= h <= 1 else (v, v * (1 - s), v * (1 - s * (h * 6 % 1)))
+
+
+PY_COLOR = {'rgbtohsv': lambda c: colorsys.rgb_to_hsv(*c) if max(c) else (0.0, 0.0, 0.0), 'hsvtorgb': _hsv_to_rgb}
+
+
 class V:
     """A typed value: a constant (float or tuple) or the output of a network node (ref = node path).
     Types: float, vector2, vector3, color3, color4, and shader, volume, normal, displacement for MoonRay objects."""
@@ -90,6 +101,19 @@ def _cast_const(v, t):
     out = list(c)[:SIZE[t]]
     out += [1.0 if t == C4 and len(out) == 3 else 0.0] * (SIZE[t] - len(out))
     return V(t, tuple(out))
+
+
+def feeding(socket):
+    """The link that feeds an input socket, behind any reroutes, or None. Its node may be muted: that is up to the
+    caller."""
+    while socket.is_linked:
+        link = socket.links[0]
+        if not link.is_valid or link.is_muted:
+            return None
+        if link.from_node.bl_idname != 'NodeReroute':
+            return link
+        socket = link.from_node.inputs[0]
+    return None
 
 
 class Builder:
@@ -281,6 +305,10 @@ class Builder:
             if a.t == FLOAT:
                 return V(FLOAT, float(PY_UNARY[op](a.const)))
             return V(a.t, tuple(float(PY_UNARY[op](x)) for x in a.const))
+        if a.const is not None and op in PY_COLOR:
+            return V(a.t, PY_COLOR[op](a.const))
+        if a.t == C3 and op in VECTOR_OPS:
+            return self.cast(self.unary(op, self.cast(a, V3)), C3)
         return self.nd(op, a.t, **{'in': a})
 
     def add(self, a, b): return self.binop('add', a, b)
@@ -291,17 +319,20 @@ class Builder:
     def f(self, x):
         return V(FLOAT, float(x))
 
-    def mix(self, a, b, fac, t=None):
-        """a * (1 - fac) + b * fac."""
+    def mix(self, a, b, fac, t=None, bounded=True):
+        """a * (1 - fac) + b * fac. bounded=False: a linked fac may be outside 0-1."""
         t = t or (a.t if SIZE.get(a.t, 1) >= SIZE.get(b.t, 1) else b.t)
         fac = self.cast(fac, FLOAT)
         if fac.const is not None:
-            if fac.const <= 0:
+            if fac.const == 0:
                 return self.cast(a, t)
-            if fac.const >= 1:
+            if fac.const == 1:
                 return self.cast(b, t)
+            bounded = 0 < fac.const < 1
         if all(v.const is not None for v in (a, b, fac)):
             return self.add(self.mul(self.cast(a, t), self.f(1 - fac.const)), self.mul(self.cast(b, t), fac))
+        if not bounded and t != V3:  # ND_mix clamps floats and colours to 0, but not vectors
+            return self.cast(self.mix(self.cast(a, t), self.cast(b, t), fac, V3), t)
         return self.nd('mix', t, bg=self.cast(a, t), fg=self.cast(b, t), mix=fac)
 
     def clamp(self, v, lo=0.0, hi=1.0):
@@ -321,19 +352,38 @@ class Builder:
         return self.nd('combine3', t, in1=parts[0], in2=parts[1], in3=parts[2])
 
     def dot(self, a, b):
-        return self.nd('dotproduct', FLOAT, 'vector3', in1=self.cast(a, V3), in2=self.cast(b, V3))
+        a, b = self.cast(a, V3), self.cast(b, V3)
+        if a.const is not None and b.const is not None:
+            return self.f(sum(x * y for x, y in zip(a.const, b.const)))
+        return self.nd('dotproduct', FLOAT, 'vector3', in1=a, in2=b)
 
     def length(self, v):
-        return self.nd('magnitude', FLOAT, 'vector3', **{'in': self.cast(v, V3)})
+        v = self.cast(v, V3)
+        if v.const is not None:
+            return self.f(math.hypot(*v.const))
+        return self.nd('magnitude', FLOAT, 'vector3', **{'in': v})
 
     def normalize(self, v):
-        return self.nd('normalize', V3, **{'in': self.cast(v, V3)})
+        v = self.cast(v, V3)
+        if v.const is not None:
+            return self.div(v, self.length(v))
+        return self.nd('normalize', V3, **{'in': v})
 
     def ifgreater(self, value1, value2, in1, in2, t=None):
         """in1 if value1 > value2 else in2."""
         t = t or (in1.t if SIZE.get(in1.t, 1) >= SIZE.get(in2.t, 1) else in2.t)
-        return self.nd('ifgreater', t, value1=self.cast(value1, FLOAT), value2=self.cast(value2, FLOAT),
-                       in1=self.cast(in1, t), in2=self.cast(in2, t))
+        value1, value2 = self.cast(value1, FLOAT), self.cast(value2, FLOAT)
+        if value1.const is not None and value2.const is not None:
+            return self.cast(in1 if value1.const > value2.const else in2, t)
+        return self.nd('ifgreater', t, value1=value1, value2=value2, in1=self.cast(in1, t), in2=self.cast(in2, t))
+
+    def unless_zero(self, c, r, other):
+        """r where c isn't 0, else other (Cycles' guards), per channel if c has more than one."""
+        if c.const is not None and all(c.const if isinstance(c.const, tuple) else (c.const,)):
+            return r
+        if c.t == FLOAT:
+            return self.ifgreater(self.unary('absval', c), self.f(0), r, other)
+        return self.combine(r.t, *(self.unless_zero(*(self.extract(v, i) for v in (c, r, other))) for i in range(3)))
 
     def normal_map(self, v):
         """A Blender normal (vector) as a MoonRay NormalMap object, for input_normal and friends."""
@@ -414,18 +464,12 @@ class Builder:
     # -- walking the Blender tree ----------------------------------------------------------------------------
     def source(self, socket):
         """The V feeding an input socket, exporting upstream nodes first; None if unconnected."""
-        while socket.is_linked:
-            link = socket.links[0]
-            if not link.is_valid or link.is_muted:
-                return None
-            node = link.from_node
-            if node.bl_idname == 'NodeReroute':
-                socket = node.inputs[0]
-                continue
-            if node.bl_idname == 'NodeGroupInput':
-                return self._group_input(link.from_socket)
-            return self.emit(node, link.from_socket)
-        return None
+        link = feeding(socket)
+        if link is None:
+            return None
+        if link.from_node.bl_idname == 'NodeGroupInput':
+            return self._group_input(link.from_socket)
+        return self.emit(link.from_node, link.from_socket)
 
     def _group_input(self, socket):
         if not self.groups:
@@ -560,7 +604,13 @@ def principled(b, n, out):
          'thin_geometry': bool(_const_or_default(b, b.inp(n, 'Thin Wall', FLOAT), 0.0, "Thin Wall")),
          'specular_model': 'GGX'}
     # Specular IOR Level 0.5 is the IOR's own reflectance: MoonRay's specular weight 1.
-    p['specular'] = b.mul(b.inp(n, 'Specular IOR Level', FLOAT), b.f(2.0))
+    p['specular'], metallic = b.mul(b.inp(n, 'Specular IOR Level', FLOAT), b.f(2.0)), p['metallic']
+    if (p['specular'].ref or p['specular'].const < 1) and metallic.const != 0:
+        # The level doesn't count for metal, but MoonRay's metal has the weight specular * metallic.
+        p['specular'] = b.binop('max', p['specular'], metallic)
+        p['metallic'] = b.div(metallic, b.binop('max', b.binop('min', p['specular'], b.f(1)), b.f(1e-6)))
+        if p['metallic'].const == 1 and metallic.const < 1:
+            p['metallic'] = b.f(0.9999)  # a constant 1 turns the diffuse part off
     # Blender tints metals' edges with Specular Tint (F82), MoonRay with metallic_edge_color.
     p['metallic_edge_color'] = b.inp(n, 'Specular Tint', C3)
     p['anisotropy'] = b.inp(n, 'Anisotropic', FLOAT)
@@ -590,7 +640,7 @@ def principled(b, n, out):
                  clearcoat_attenuation_color=b.inp(n, 'Coat Tint', C3))
         tint = p['clearcoat_attenuation_color']
         if tint.ref or tint.const != (1.0, 1.0, 1.0):
-            p['clearcoat_thickness'] = 1.0  # MoonRay only tints a coat with thickness
+            p['clearcoat_thickness'] = 0.5  # MoonRay tints by the way in and out: once head-on, like Cycles
         coat_normal = b.normal_map(b.source(_socket(n, 'Coat Normal', True)))
         if coat_normal is not None:
             p.update(use_independent_clearcoat_normal=True, independent_clearcoat_normal=coat_normal)
@@ -732,8 +782,8 @@ def eevee_specular(b, n, out):
 
 
 def _is_transparent(socket):
-    return (socket.is_linked and socket.links[0].from_node.bl_idname == 'ShaderNodeBsdfTransparent'
-            and not socket.links[0].from_node.mute)
+    link = feeding(socket)
+    return link is not None and link.from_node.bl_idname == 'ShaderNodeBsdfTransparent' and not link.from_node.mute
 
 
 def _shader_input(b, n, key):
@@ -772,11 +822,8 @@ RAY_SWITCH = {'Is Camera Ray': ('camera_ray_material',),
 def _ray_switch(b, n):
     """Mix Shader by a Light Path ray type, straight into the Material Output: a RaySwitchMaterial, else None.
     MoonRay switches only the material a ray hits (its root material), so nested mixes keep the constants."""
-    sock = _socket(n, 'Fac', True)
-    link = sock.links[0] if sock.is_linked else None
-    while link and link.from_node.bl_idname == 'NodeReroute' and link.from_node.inputs[0].is_linked:
-        link = link.from_node.inputs[0].links[0]
-    if (not link or link.is_muted or link.from_node.bl_idname != 'ShaderNodeLightPath' or link.from_node.mute or
+    link = feeding(_socket(n, 'Fac', True))
+    if (not link or link.from_node.bl_idname != 'ShaderNodeLightPath' or link.from_node.mute or
             link.from_socket.identifier not in RAY_SWITCH or b.groups or not n.outputs[0].links or
             any(x.to_node.bl_idname != 'ShaderNodeOutputMaterial' for x in n.outputs[0].links)):
         return None
@@ -814,17 +861,19 @@ def _grid_read(*sockets):
     """Name of the first volume grid that what is linked to the sockets reads, or None."""
     ahead, seen = list(sockets), set()
     while ahead:
-        socket = ahead.pop()
-        for link in socket.links:
-            node = link.from_node
-            if node.bl_idname in ('ShaderNodeAttribute', 'ShaderNodeVolumePrincipled'):
-                name = node.attribute_name if node.bl_idname == 'ShaderNodeAttribute' else \
-                    node.inputs['Density Attribute'].default_value
-                if name:
-                    return name
-            if node not in seen:
-                seen.add(node)
-                ahead += [i for i in node.inputs if i.is_linked]
+        link = feeding(ahead.pop())
+        if link is None:
+            continue
+        node = link.from_node
+        # A muted node reads nothing itself, but may pass on what is linked to it.
+        if not node.mute and node.bl_idname in ('ShaderNodeAttribute', 'ShaderNodeVolumePrincipled'):
+            name = node.attribute_name if node.bl_idname == 'ShaderNodeAttribute' else \
+                node.inputs['Density Attribute'].default_value
+            if name:
+                return name
+        if node not in seen:
+            seen.add(node)
+            ahead += [i for i in node.inputs if i.is_linked]
 
 
 def density_grid(material):
@@ -838,13 +887,15 @@ def _volume(b, n, scatter, absorption, density=None, emission=None):
     """A BaseVolume of Cycles' coefficients (svm/closure.h; colours, all but the emission times the density). On a
     Volume object MoonRay multiplies them, and the emission, by the density grid (objects.density_grid)."""
     extinction = b.add(scatter, absorption)
+    # Constants divide by 0 safely, MoonRay's nodes don't.
+    divisor = extinction if extinction.const is not None else b.binop('max', extinction, V(C3, (1e-6,) * 3))
     phase = getattr(n, 'phase', 'HENYEY_GREENSTEIN')
     if phase != 'HENYEY_GREENSTEIN':
         b.warn(f"volume phase {phase} is approximated by Henyey-Greenstein")
     # Rayleigh scatters as much forwards as backwards; its hidden Anisotropy may keep an old value.
     anisotropy = b.f(0) if phase == 'RAYLEIGH' or 'Anisotropy' not in n.inputs else b.inp(n, 'Anisotropy', FLOAT)
-    p = {'attenuation_color': extinction, 'attenuation_intensity': density or b.f(1), 'anisotropy': anisotropy,
-         'diffuse_color': b.div(scatter, b.binop('max', extinction, V(C3, (1e-6,) * 3)))}
+    p = {'attenuation_color': extinction, 'anisotropy': anisotropy, 'diffuse_color': b.div(scatter, divisor),
+         'attenuation_intensity': b.binop('max', density, b.f(0)) if density else b.f(1)}
     if emission is not None:
         p.update(emission_color=emission, emission_intensity=1.0)
     return b.node('BaseVolume', 'volume', p)
@@ -858,9 +909,20 @@ def _absorbed(b, color):
 def volume_principled(b, n, out):
     color = b.inp(n, 'Color', C3)
     absorption = b.mul(_absorbed(b, color), _absorbed(b, b.unary('sqrt', b.inp(n, 'Absorption Color', C3))))
-    emission = b.mul(b.inp(n, 'Emission Color', C3), b.inp(n, 'Emission Strength', FLOAT))
-    if b.inp(n, 'Blackbody Intensity', FLOAT).const != 0:
-        b.warn("Blackbody emission of volumes isn't supported")
+    emission = b.mul(b.inp(n, 'Emission Color', C3), b.binop('max', b.inp(n, 'Emission Strength', FLOAT), b.f(0)))
+    blackbody = b.inp(n, 'Blackbody Intensity', FLOAT)
+    if blackbody.ref or blackbody.const > 0:
+        temperature, tint = b.inp(n, 'Temperature', FLOAT), b.inp(n, 'Blackbody Tint', C3)
+        if blackbody.ref or temperature.ref or tint.ref:
+            b.warn("the blackbody emission of a volume can't be textured; it is ignored")
+        else:
+            if b.volume_grid and n.inputs['Temperature Attribute'].default_value:
+                b.warn("the blackbody emission of a volume can't follow a temperature grid: it is the same wherever "
+                       "there is density")
+            # Stefan-Boltzmann
+            power = 5.670373e-14 / math.pi * (1 + (max(temperature.const, 0.0) ** 4 - 1) * blackbody.const)
+            emission = b.add(emission, b.mul(b.mul(tint, V(C3, _blackbody_rgb(temperature.const))),
+                                             b.f(max(power, 0.0))))
     if _grid_read(n.inputs['Emission Color'], n.inputs['Emission Strength']):
         b.warn("the emission of a volume can't follow a grid: it is the same wherever there is density")
     return _volume(b, n, color, absorption, b.inp(n, 'Density', FLOAT), emission)
@@ -901,6 +963,8 @@ def displacement(b, n, out):
 @translator('ShaderNodeVectorDisplacement')
 def vector_displacement(b, n, out):
     vec = b.sub(b.inp(n, 'Vector', V3), b.cast(b.inp(n, 'Midlevel', FLOAT), V3))
+    if n.space == 'WORLD':
+        vec = b.nd('transformvector', V3, **{'in': vec, 'fromspace': 'world', 'tospace': 'object'})
     scale = _const_or_default(b, b.inp(n, 'Scale', FLOAT), 1.0, "Vector Displacement scale")
     return b.node('VectorDisplacement', 'displacement',
                   {'vector': vec, 'factor': scale, 'source_space': 'tangent' if n.space == 'TANGENT' else 'object'})
@@ -1141,12 +1205,12 @@ def info_defaults(b, n, out):
 
 # --- colour -------------------------------------------------------------------------------------------------
 
-def _blend(b, mode, a, c, fac):
-    """Blender's ramp_blend(): colour a blended with c by fac."""
+def _blend(b, mode, a, c, fac, bounded=True):
+    """Blender's ramp_blend(): colour a blended with c by fac. bounded: see Builder.mix."""
     a, c = b.cast(a, C3), b.cast(c, C3)
     one = V(C3, (1.0, 1.0, 1.0))
     if mode == 'MIX':
-        return b.mix(a, c, fac)
+        return b.mix(a, c, fac, bounded=bounded)
     if mode in ('ADD', 'SUBTRACT', 'MULTIPLY', 'DIVIDE', 'DARKEN', 'LIGHTEN', 'DIFFERENCE', 'EXCLUSION', 'SCREEN',
                 'OVERLAY', 'SOFT_LIGHT', 'BURN', 'DODGE'):
         if mode == 'ADD':
@@ -1156,7 +1220,8 @@ def _blend(b, mode, a, c, fac):
         elif mode == 'MULTIPLY':
             r = b.mul(a, c)
         elif mode == 'DIVIDE':
-            r = b.div(a, c)
+            # Cycles leaves a channel as it is where c is 0: divide by 1 there.
+            r = b.div(a, b.add(c, b.sub(one, b.unary('absval', b.unary('sign', c)))))
         elif mode == 'DARKEN':
             r = b.binop('min', a, c)
         elif mode == 'LIGHTEN':
@@ -1176,15 +1241,17 @@ def _blend(b, mode, a, c, fac):
             r = b.nd('burn', C3, fg=c, bg=a)
         else:
             r = b.nd('dodge', C3, fg=c, bg=a)
-        return b.mix(a, r, fac)
+        r = b.mix(a, r, fac, bounded=bounded)
+        return b.binop('max', r, b.f(0)) if mode == 'EXCLUSION' else r
     if mode == 'LINEAR_LIGHT':
         return b.add(a, b.mul(b.sub(b.mul(c, b.f(2)), b.f(1)), b.cast(fac, FLOAT)))
     # HSV component swaps.
     ha, hc = b.unary('rgbtohsv', a), b.unary('rgbtohsv', c)
     take = {'HUE': (1, 0, 0), 'SATURATION': (0, 1, 0), 'VALUE': (0, 0, 1), 'COLOR': (1, 1, 0)}[mode]
     parts = [b.extract(hc if t else ha, i) for i, t in enumerate(take)]
-    r = b.unary('hsvtorgb', b.combine(C3, *parts))
-    return b.mix(a, r, fac)
+    r = b.mix(a, b.unary('hsvtorgb', b.combine(C3, *parts)), fac, bounded=bounded)
+    # Greys have no hue to give, and none to saturate.
+    return r if mode == 'VALUE' else b.unless_zero(b.extract(ha if mode == 'SATURATION' else hc, 1), r, a)
 
 
 @translator('ShaderNodeMix')
@@ -1202,16 +1269,16 @@ def mix_node(b, n, out):
         fac = b.clamp(fac)
     a, c = b.inp(n, f'A_{suffix}', t), b.inp(n, f'B_{suffix}', t)
     if t == C3:
-        r = _blend(b, n.blend_type, a, c, fac)
+        r = _blend(b, n.blend_type, a, c, fac, n.clamp_factor)
         return b.clamp(r) if n.clamp_result else r
     if fac.t == V3:
         return b.add(a, b.mul(b.sub(c, a), fac))
-    return b.mix(a, c, fac, t)
+    return b.mix(a, c, fac, t, n.clamp_factor)
 
 
 @translator('ShaderNodeMixRGB')
 def mix_rgb(b, n, out):
-    r = _blend(b, n.blend_type, b.inp(n, 'Color1', C3), b.inp(n, 'Color2', C3), b.inp(n, 'Fac', FLOAT))
+    r = _blend(b, n.blend_type, b.inp(n, 'Color1', C3), b.inp(n, 'Color2', C3), b.clamp(b.inp(n, 'Fac', FLOAT)))
     return b.clamp(r) if n.use_clamp else r
 
 
@@ -1265,8 +1332,6 @@ def _rgb_to_hsl(b, c, i):
 
 def _hsl_to_rgb(b, h, s, light):
     """Cycles' hsl_to_rgb()."""
-    if all(x.const is not None for x in (h, s, light)):
-        return V(C3, colorsys.hls_to_rgb(h.const, light.const, s.const))
     # (|6h - 3| - 1, 2 - |6h - 2|, 2 - |6h - 4|), clamped
     k = b.unary('absval', b.sub(b.cast(b.mul(h, b.f(6)), C3), V(C3, (3.0, 2.0, 4.0))))
     k = b.clamp(b.add(b.mul(k, V(C3, (1.0, -1.0, -1.0))), V(C3, (-1.0, 2.0, 2.0))))
@@ -1293,11 +1358,7 @@ def combine_color(b, n, out):
     mode = getattr(n, 'mode', 'HSV' if n.bl_idname.endswith('HSV') else 'RGB')
     if mode == 'HSL':
         return _hsl_to_rgb(b, *parts)
-    if mode != 'RGB':
-        if c.const is not None:
-            return V(C3, colorsys.hsv_to_rgb(*c.const))
-        c = b.unary('hsvtorgb', c)
-    return c
+    return c if mode == 'RGB' else b.unary('hsvtorgb', c)
 
 
 @translator('ShaderNodeSeparateXYZ')
@@ -1473,7 +1534,7 @@ def _fract(b, a):
 
 def _wrap(b, v, hi, lo):
     r = b.sub(hi, lo)
-    return b.sub(v, b.mul(r, b.unary('floor', b.div(b.sub(v, lo), r))))
+    return b.unless_zero(r, b.sub(v, b.mul(r, b.unary('floor', b.div(b.sub(v, lo), r)))), lo)
 
 
 def _smooth_min(b, a, c, k):
@@ -1520,7 +1581,7 @@ def _math(b, op, a, c, d):
     if op == 'FRACT':
         return _fract(b, a)
     if op == 'MODULO':
-        return b.sub(a, b.mul(c, _trunc(b, b.div(a, c))))
+        return b.unless_zero(c, b.sub(a, b.mul(c, _trunc(b, b.div(a, c)))), const(0.0, a.t))
     if op == 'WRAP':
         return _wrap(b, a, c, d)
     if op == 'SNAP':
@@ -1710,7 +1771,7 @@ def normal_map(b, n, out):
     vec = b.sub(b.mul(b.cast(color, V3), b.f(2)), b.f(1))
     if n.space in ('OBJECT', 'BLENDER_OBJECT'):
         vec = b.nd('transformnormal', V3, **{'in': vec, 'fromspace': 'object', 'tospace': 'world'})
-    return b.normalize(b.mix(b.normal('world'), vec, strength, V3))
+    return b.normalize(b.mix(b.normal('world'), vec, b.binop('max', strength, b.f(0)), V3))
 
 
 @translator('ShaderNodeBump')
@@ -2021,13 +2082,13 @@ def brick(b, n, out):
     height = b.inp(n, 'Row Height', FLOAT)
     row = b.unary('floor', b.div(py, height))
     offset = b.f(0)
-    if n.offset_frequency and n.offset:
-        # Every offset_frequency-th row is shifted by offset * brick width.
-        hit = b.binop('modulo', row, b.f(n.offset_frequency))
-        offset = b.ifgreater(hit, b.f(0.5), b.f(0), b.mul(width, b.f(n.offset)))
     if n.squash_frequency and n.squash != 1.0:
         hit = b.binop('modulo', row, b.f(n.squash_frequency))
         width = b.ifgreater(hit, b.f(0.5), width, b.mul(width, b.f(n.squash)))
+    if n.offset_frequency and n.offset:
+        # Every offset_frequency-th row is shifted by offset * its brick width.
+        hit = b.binop('modulo', row, b.f(n.offset_frequency))
+        offset = b.ifgreater(hit, b.f(0.5), b.f(0), b.mul(width, b.f(n.offset)))
     xo = b.add(px, offset)
     col = b.unary('floor', b.div(xo, width))
     x = b.sub(xo, b.mul(width, col))

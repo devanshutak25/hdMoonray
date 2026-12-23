@@ -1,5 +1,5 @@
 {
-    "enable": true,
+    "enable": "houdini_version >= '22.0' and houdini_version < '22.1'",
     "load_package_once": true,
     "env": [
         { "MOONRAY_HOUDINI": "@CMAKE_INSTALL_PREFIX@" },
@@ -14,5 +14,5 @@
         { "RDL2_DSO_PATH": "$MOONRAY_CORE/rdl2dso" },
         { "MOONRAY_CLASS_PATH": "$MOONRAY_CORE/coredata" }
     ],
-    "path": "$MOONRAY_HOUDINI/plugin/houdini"
+    "hpath": "$MOONRAY_HOUDINI/plugin/houdini"
 }

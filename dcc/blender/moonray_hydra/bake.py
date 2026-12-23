@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import bpy
 import numpy as np
 
-from . import export, host, objects
+from . import host, objects
 
 # type -> (label, kind and expression of the AOV that holds it: panels.MoonRayAOV; None: the Combined pass). New types
 # go last: files store their position.
@@ -47,10 +47,10 @@ def _diffuse(surface, path):
         **params, 'albedo': [1.0, 1.0, 1.0], 'show_specular': False, 'specular': 0.0}}], 'connections': connections}
 
 
-def _materials(depsgraph, wanted):
-    """Material overrides with _diffuse() surfaces, for the surfaces wanted(network or None) picks."""
+def _materials(materials, wanted):
+    """Those of export.material_overrides() with _diffuse() surfaces, for the surfaces wanted(network or None) picks."""
     out = {}
-    for block, networks in export.material_overrides(depsgraph)[0]['material'].items():
+    for block, networks in materials['material'].items():
         surface = (networks or {}).get('surface')
         if wanted(surface):
             out[block] = {**(networks or {}), 'surface': _diffuse(surface, f'{host.address(block)}/mr_surface/bake')}
@@ -61,8 +61,9 @@ def _is_emission(surface):
     return bool(surface and surface['nodes'] and surface['nodes'][-1]['type'] == 'DwaEmissiveMaterial')
 
 
-def bake_overrides(depsgraph):
-    """Replaces the render camera while baking, and the materials and lights where the type needs it."""
+def bake_overrides(depsgraph, materials):
+    """Replaces the render camera while baking, and the materials (given: export.material_overrides) and lights where
+    the type needs it."""
     if _job is None:
         return {}
     ob = next(i for i in depsgraph.ids if isinstance(i, bpy.types.Object) and i.original == _job.object)
@@ -85,10 +86,10 @@ def bake_overrides(depsgraph):
                   if isinstance(i, bpy.types.Object) and i.type == 'LIGHT'}
         lights[host.WORLD] = {'params': {'texture': "", 'color': [1.0, 1.0, 1.0], 'intensity': 1.0,
                                          'max_shadow_distance': _job.distance}}
-        out.update(light=lights, material=_materials(depsgraph, lambda surface: True),
+        out.update(light=lights, material=_materials(materials, lambda surface: True),
                    variable={'enable_shadowing': True})
     elif _job.type in NORMALS:
-        out['material'] = _materials(depsgraph, _is_emission)  # nothing scatters light there: no normal
+        out['material'] = _materials(materials, _is_emission)  # nothing scatters light there: no normal
         # MoonRay's normals are in the render camera's space.
         _job.camera = np.array(camera.matrix_world.normalized().to_3x3())
         if _job.type == 'NORMAL_TANGENT':

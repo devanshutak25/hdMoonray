@@ -1,0 +1,187 @@
+#usda 1.0
+(
+    doc = "What husk_delegate.py renders: light sets, render vars of every format, primvars and materials that fail"
+    upAxis = "Y"
+)
+
+def Camera "camera"
+{
+    float2 clippingRange = (0.1, 1000)
+    double3 xformOp:translate = (0, 0, 9)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+}
+
+def Scope "lights"
+{
+    # The names M1 + M4 and M2 + M3 have the same hash sum, which mixed the two sets up
+    def SphereLight "M1" (prepend apiSchemas = ["CollectionAPI:lightLink"])
+    {
+        float inputs:intensity = 20
+        uniform bool collection:lightLink:includeRoot = 0
+        rel collection:lightLink:includes = </a>
+        double3 xformOp:translate = (-3, 3, 3)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def SphereLight "M2" (prepend apiSchemas = ["CollectionAPI:lightLink"])
+    {
+        float inputs:intensity = 20
+        uniform bool collection:lightLink:includeRoot = 0
+        rel collection:lightLink:includes = </b>
+        double3 xformOp:translate = (-1, 3, 3)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def SphereLight "M3" (prepend apiSchemas = ["CollectionAPI:lightLink"])
+    {
+        float inputs:intensity = 20
+        uniform bool collection:lightLink:includeRoot = 0
+        rel collection:lightLink:includes = </b>
+        double3 xformOp:translate = (1, 3, 3)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def SphereLight "M4" (prepend apiSchemas = ["CollectionAPI:lightLink"])
+    {
+        float inputs:intensity = 20
+        uniform bool collection:lightLink:includeRoot = 0
+        rel collection:lightLink:includes = </a>
+        double3 xformOp:translate = (3, 3, 3)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+}
+
+def Mesh "a" (prepend apiSchemas = ["MaterialBindingAPI"])
+{
+    int[] faceVertexCounts = [4]
+    int[] faceVertexIndices = [0, 1, 2, 3]
+    point3f[] points = [(-3, -1, 0), (-1, -1, 0), (-1, 1, 0), (-3, 1, 0)]
+    int[] primvars:ids = [7] (interpolation = "uniform")
+}
+
+def Mesh "b" (prepend apiSchemas = ["MaterialBindingAPI"])
+{
+    int[] faceVertexCounts = [4]
+    int[] faceVertexIndices = [0, 1, 2, 3]
+    point3f[] points = [(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0)]
+}
+
+def Mesh "broken" (prepend apiSchemas = ["MaterialBindingAPI"])
+{
+    int[] faceVertexCounts = [4]
+    int[] faceVertexIndices = [0, 1, 2, 3]
+    point3f[] points = [(1, -1, 0), (3, -1, 0), (3, 1, 0), (1, 1, 0)]
+    rel material:binding = </noSurface>
+}
+
+def Material "noSurface"
+{
+    token outputs:surface.connect = </noSurface/shader.outputs:surface>
+
+    def Shader "shader"
+    {
+        uniform token info:id = "NoSuchMaterial"
+        color3f inputs:color.connect = </noSurface/pattern.outputs:result>
+        token outputs:surface
+    }
+
+    def Shader "pattern"
+    {
+        uniform token info:id = "UsdPrimvarReader_float3"
+        string inputs:varname = "displayColor"
+        float3 outputs:result
+    }
+}
+
+def Scope "Render"
+{
+    def RenderSettings "settings"
+    {
+        string[] moonray:sceneVariable:deep_id_attribute_names = ["prim_id"]
+        rel camera = </camera>
+        rel products = </Render/product>
+        uniform int2 resolution = (64, 48)
+    }
+
+    # More deep ids than MoonRay takes: its frame doesn't start
+    def RenderSettings "tooManyIds"
+    {
+        string[] moonray:sceneVariable:deep_id_attribute_names = ["a", "b", "c", "d", "e", "f", "g"]
+        rel camera = </camera>
+        rel products = </Render/small>
+        uniform int2 resolution = (64, 48)
+    }
+
+    def RenderProduct "product"
+    {
+        rel orderedVars = [</Render/beauty>, </Render/beauty_half>, </Render/beauty_byte>, </Render/N_float>, </Render/N_half>, </Render/Z_float>, </Render/Z_half>]
+        token productName = "delegate.exr"
+    }
+
+    def RenderProduct "small"
+    {
+        rel orderedVars = [</Render/beauty>]
+        token productName = "fails.exr"
+    }
+
+    def RenderVar "beauty"
+    {
+        uniform token dataType = "color4f"
+        token driver:parameters:aov:husk:format = "color4f"
+        string driver:parameters:aov:husk:name = "beauty"
+        uniform string sourceName = "C.*[LO]"
+        uniform token sourceType = "lpe"
+    }
+
+    def RenderVar "beauty_half"
+    {
+        uniform token dataType = "color4h"
+        token driver:parameters:aov:husk:format = "color4h"
+        string driver:parameters:aov:husk:name = "beauty_half"
+        uniform string sourceName = "C.*[LO]"
+        uniform token sourceType = "lpe"
+    }
+
+    def RenderVar "beauty_byte"
+    {
+        uniform token dataType = "color3u8"
+        token driver:parameters:aov:husk:format = "color3u8"
+        string driver:parameters:aov:husk:name = "beauty_byte"
+        uniform string sourceName = "C.*[LO]"
+        uniform token sourceType = "lpe"
+    }
+
+    def RenderVar "N_float"
+    {
+        uniform token dataType = "normal3f"
+        token driver:parameters:aov:husk:format = "normal3f"
+        string driver:parameters:aov:husk:name = "N_float"
+        uniform string sourceName = "N"
+    }
+
+    def RenderVar "N_half"
+    {
+        uniform token dataType = "normal3h"
+        token driver:parameters:aov:husk:format = "normal3h"
+        string driver:parameters:aov:husk:name = "N_half"
+        uniform string sourceName = "N"
+    }
+
+    def RenderVar "Z_float"
+    {
+        uniform token dataType = "float"
+        token driver:parameters:aov:husk:format = "float"
+        string driver:parameters:aov:husk:name = "Z_float"
+        uniform string sourceName = "cameraDepth"
+    }
+
+    def RenderVar "Z_half"
+    {
+        uniform token dataType = "half"
+        token driver:parameters:aov:husk:format = "half"
+        string driver:parameters:aov:husk:name = "Z_half"
+        uniform string sourceName = "cameraDepth"
+    }
+
+}

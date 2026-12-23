@@ -1,21 +1,21 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Mon, 7 Apr 2025 00:13:51 +1000
-Subject: [PATCH 01/28] microhttpd needs to link with DL
+Subject: [PATCH 01/30] microhttpd needs to link with DL
 
 (cherry picked from commit 4486ba1af38dfc30810b00ce1047637d7ea860d2)
 
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Mon, 7 Apr 2025 00:14:31 +1000
-Subject: [PATCH 02/28] Explicit casting needed in recent ISPC versions
+Subject: [PATCH 02/30] Explicit casting needed in recent ISPC versions
 
 (cherry picked from commit 3b09e1e0fb16eeeb71ef571486670037c169a842)
 
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:23:43 +1000
-Subject: [PATCH 03/28] Initial CMake changes to build on windows/MSVC
+Subject: [PATCH 03/30] Initial CMake changes to build on windows/MSVC
 
 (cherry picked from commit c58098fecae9bfa441eee85fdab69eca8129c937)
 ---
@@ -488,7 +488,7 @@ index b15a1fc38e862905680456683c14634b6fb80a4d..9e29cd8ca66739450ff99e6a427f6e53
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:23:57 +1000
-Subject: [PATCH 04/28] Separate endian handling into its own file to better
+Subject: [PATCH 04/30] Separate endian handling into its own file to better
  abstract for OSes, and remove platform header to avoid conflicts bringing in
  winsock2 into everything
 
@@ -686,7 +686,7 @@ index 9572a4648db6a9689182e812fb21b30e65c5ca7a..a6af9823ba9726bdef263dfe1e627f6a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:23:59 +1000
-Subject: [PATCH 05/28] Set text writing to binary to avoid CRLF line endings
+Subject: [PATCH 05/30] Set text writing to binary to avoid CRLF line endings
  on windows
 
 (cherry picked from commit fef527ee222e9a3887c0d6f55a8dc9e03af60ef1)
@@ -750,7 +750,7 @@ index b9979d1f65bb2712894aafc0fcfd86229ea2ad50..1812bd1155cf0f11e54b4c83657cb42b
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:02 +1000
-Subject: [PATCH 06/28] Log4cplus windows unicode abstraction (wchar)
+Subject: [PATCH 06/30] Log4cplus windows unicode abstraction (wchar)
 
 (cherry picked from commit f2f05f7192695e5ea3501309c9dc549b5f680cfb)
 ---
@@ -902,7 +902,7 @@ index c70797c50c0129746a1d586f9a237bb5350b2aa0..ac4c55686d1d0b1d3e21a2f1dde004c6
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:06 +1000
-Subject: [PATCH 07/28] Rename DECLARE_HANDLE to RDL2_DECLARE_HANDLE, to avoid
+Subject: [PATCH 07/30] Rename DECLARE_HANDLE to RDL2_DECLARE_HANDLE, to avoid
  windows.h conflicts
 
 (cherry picked from commit 1621997bf9ab01a5c2f00e0a07f6e90268c80d9f)
@@ -986,7 +986,7 @@ index 14d874b44891ac2f10377c89299e4f1835e1dad0..e3c6f4f76af4cea80824cb64251bce72
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:08 +1000
-Subject: [PATCH 08/28] Adding RDL2_DSO_BUILTIN_API which abstracts
+Subject: [PATCH 08/30] Adding RDL2_DSO_BUILTIN_API which abstracts
  dllimport/dllexport for windows - on other platforms it just sets default
  visbility
 
@@ -1972,7 +1972,7 @@ index 473c97bd143fa8241d2222b383cb9dcae42df35e..ad93ffd8a6c196dfd106155ad5cb4ac7
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:10 +1000
-Subject: [PATCH 09/28] Windows support for common/platform
+Subject: [PATCH 09/30] Windows support for common/platform
 
 (cherry picked from commit 55fa8697bc02cf34ec51b934c31fa1b83bba8062)
 ---
@@ -2320,7 +2320,7 @@ index aabb83a420713115c48c2441c55afccaf2ed2afb..e8ddabd4115251e6be79d97101b14580
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:13 +1000
-Subject: [PATCH 10/28] Windows support for math library (todo: proper sincos
+Subject: [PATCH 10/30] Windows support for math library (todo: proper sincos
  fused function)
 
 (cherry picked from commit b747396d93298f02528df7167e75cce02ed9513b)
@@ -2455,7 +2455,7 @@ index 369da195e593b3a1c0a47551977593780a4b0f25..9daf43b6b63697dfdcc1ab7096f5746d
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:15 +1000
-Subject: [PATCH 11/28] Windows common/rec_time support
+Subject: [PATCH 11/30] Windows common/rec_time support
 
 (cherry picked from commit 787242a47981535cad9a9f8a30767063f0e7a822)
 ---
@@ -2661,7 +2661,7 @@ index 2e97307fee95ff0ce257059d72ec44d45caa6522..d9b0725aac48fd28dd1e380cd1dd47cd
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:17 +1000
-Subject: [PATCH 12/28] Windows support for common/fb_util
+Subject: [PATCH 12/30] Windows support for common/fb_util
 
 (cherry picked from commit 6c86a6c188a916b5d8b24de243d8ee48aa77cf20)
 ---
@@ -2751,7 +2751,7 @@ index 024c07ba5761471bb01f3c572d588829f5742a44..f809758eb399fad1d68a12a34f02b91b
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:19 +1000
-Subject: [PATCH 13/28] Windows support for common/grid_util - winsock2
+Subject: [PATCH 13/30] Windows support for common/grid_util - winsock2
  implementation for sockets, ShmFootmark is commented out
 
 (cherry picked from commit 8d41bda6cafab9fc48014d2977a001449b9404b0)
@@ -3209,7 +3209,7 @@ index 6b7b2720d378ac6977b8bca9a24bc46a0a8b5c54..0b419f240fb26e4edce20b9d8cd54366
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:21 +1000
-Subject: [PATCH 14/28] Windows pdevunit
+Subject: [PATCH 14/30] Windows pdevunit
 
 (cherry picked from commit bc00ca52ff823dd25d32a820c357aa3292600e02)
 ---
@@ -3237,7 +3237,7 @@ index c71418f6d5a7aebe64ff6c952d8dc2a9067f4176..05217fbe71a5732c68a4de159be479c6
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:23 +1000
-Subject: [PATCH 15/28] Windows render/util support - CPU affinity/mask not
+Subject: [PATCH 15/30] Windows render/util support - CPU affinity/mask not
  supported - zero-copy files not supported - floating-point exceptions needs
  testing
 
@@ -4429,7 +4429,7 @@ index 82c67c5adabb2f52787e40936cddb99aa14a2db8..c4f1d8e96ffaab7a8a8837eb616ba2d8
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:25 +1000
-Subject: [PATCH 16/28] Small fix for ValueContainerDequeue MSVC
+Subject: [PATCH 16/30] Small fix for ValueContainerDequeue MSVC
 
 (cherry picked from commit 2e876fdf4fbc868db734217068804f58bc405ead)
 ---
@@ -4455,7 +4455,7 @@ index 542e224f8276ed84b6e3c11c5a21f6fc2d686970..b404ae5f4512f9f3b9c233c37d2339c1
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:27 +1000
-Subject: [PATCH 17/28] Windows scene/rdl2 support - DSO loading abstraction
+Subject: [PATCH 17/30] Windows scene/rdl2 support - DSO loading abstraction
 
 (cherry picked from commit c1593e52d0be660efec9698d1f42e6325a03f301)
 ---
@@ -4717,7 +4717,7 @@ index e19a544a21fc7f29996244868effbaca0dfdaa0d..d19eac2d1d411b0f79e08de5d425a898
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:29 +1000
-Subject: [PATCH 18/28] Small fixes for rdl2_cmd - windows
+Subject: [PATCH 18/30] Small fixes for rdl2_cmd - windows
 
 (cherry picked from commit e081ef8d89c722f376622c2e1ce5024841384e3d)
 ---
@@ -4762,7 +4762,7 @@ index 57517e48e1b75b0dd1257d70a9e481a3c2369daa..6b07520cf068e4efe809e8b0c14c61f1
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:31 +1000
-Subject: [PATCH 19/28] Warning removals of bool tests - windows
+Subject: [PATCH 19/30] Warning removals of bool tests - windows
 
 (cherry picked from commit 7ac6a090b99046256f76fcc5a04613474b11daf8)
 ---
@@ -4954,7 +4954,7 @@ index 13822588c08f5b19f8a4152e75d54fecdab0b9a8..5179dcbd7d4a4f80a3d2f8725fe8c47f
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Wed, 21 Aug 2024 23:24:35 +1000
-Subject: [PATCH 20/28] Unit-test fixups for windows - some commented out for
+Subject: [PATCH 20/30] Unit-test fixups for windows - some commented out for
  now
 
 (cherry picked from commit 79a9840dc1db7dffefe7f6111af9c4590986ad80)
@@ -5583,7 +5583,7 @@ index 1ed4941debc57555a9776b7ea24e157a688ae786..c71791cd67d4a64588172f3311e5cee5
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 03:29:39 +0530
-Subject: [PATCH 21/28] Windows: port grid_util, rec_time, Files and fix
+Subject: [PATCH 21/30] Windows: port grid_util, rec_time, Files and fix
  PixelBuffer deleter
 
 - grid_util: PosixCompatWin.h shim (SysV shm/sem fail with ENOSYS), NumaUtil takes the
@@ -6578,7 +6578,7 @@ index bb9e349b17e464bd81245a04ce04f00bb1ad454f..ae92f7b63dbb07c37412b4ed5c753d77
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 04:05:17 +0530
-Subject: [PATCH 22/28] SceneRdl2Config: find Lua with find_package and an
+Subject: [PATCH 22/30] SceneRdl2Config: find Lua with find_package and an
  INTERFACE target
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -6611,7 +6611,7 @@ index 541d3197728002192af0937027397eb1dd54cc32..9a9654c2f84a1e0b6667f4edf793d7bc
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 21:00:03 +0530
-Subject: [PATCH 23/28] findFile: ';' separates search paths on Windows
+Subject: [PATCH 23/30] findFile: ';' separates search paths on Windows
 
 Splitting on ':' turned "D:/dsos" into "D" and "/dsos", which only resolved
 while the current drive was D:. Blender started from its own folder on C: found
@@ -6652,7 +6652,7 @@ index 59959ba4d0726d351e84084cce91eaac53d4dc13..c2284da76d8bcc393a9c6d38b2e7eff1
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 29 Nov 2026 22:20:13 +0530
-Subject: [PATCH 24/28] AsciiWriter: escape strings as Lua literals
+Subject: [PATCH 24/30] AsciiWriter: escape strings as Lua literals
 
 Windows paths in RDLA dumps had unescaped backslashes and didn't re-read.
 
@@ -6717,7 +6717,7 @@ index 1812bd1155cf0f11e54b4c83657cb42b3808158a..d944621759e1be6d6e3e6603956c8811
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 21 Dec 2026 01:31:21 +0530
-Subject: [PATCH 25/28] ThreadExecutor: 8 MB stacks on Windows
+Subject: [PATCH 25/30] ThreadExecutor: 8 MB stacks on Windows
 
 Threads got the host's stack size, 2 MB in Blender. Glitter's
 StochasticFlakesBsdfLobe_sample has a 2.8 MB frame, so it overflowed the
@@ -6802,7 +6802,7 @@ index ec4bde04b78d732dfab287bedd275cba31b38c1f..303c572552362801a07751ec15e83976
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 21 Dec 2026 01:31:31 +0530
-Subject: [PATCH 26/28] DsoFinder, SceneContext: skip unreadable directories on
+Subject: [PATCH 26/30] DsoFinder, SceneContext: skip unreadable directories on
  search paths
 
 PATH can hold directories the process may not read (the SYSTEM profile's
@@ -6865,7 +6865,7 @@ index bc8f948b29077acd75076f88c1f710f2f2b8d75b..40afce259d9a4bf00e2b9c81b309d20f
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 22 Dec 2026 14:54:51 +0530
-Subject: [PATCH 27/28] Windows: createDirectories skips the drive
+Subject: [PATCH 27/30] Windows: createDirectories skips the drive
 
 _mkdir("D:") fails unless D: is the current drive, so RDLA files were
 silently not written.
@@ -6891,7 +6891,7 @@ index c2284da76d8bcc393a9c6d38b2e7eff1a3fbf088..9aecb6fd43454044b3e91aed09243a7e
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 22 Dec 2026 20:59:15 +0530
-Subject: [PATCH 28/28] Fix two 32-bit long casts: .rdlb files and time strings
+Subject: [PATCH 28/30] Fix two 32-bit long casts: .rdlb files and time strings
 
 deqVLSizeT and deqVLLongVector decoded into size_t and int64_t storage
 through a long reference, which left the upper half undefined on Windows: no
@@ -6942,3 +6942,129 @@ index d19eac2d1d411b0f79e08de5d425a898c1c81298..09b5d765358de5ba14c950a91ce035df
          VALUE_CONTAINER_DEQ_DEBUG_MSG("  deqVLLongVector() vec[" << i << "]:>" << vec[i] << "<\n");
      }
  }
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Wed, 23 Dec 2026 04:18:38 +0530
+Subject: [PATCH 29/30] RDL files: names are UTF-8, also in hosts with another
+ code page
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ lib/scene/rdl2/AsciiReader.cc  | 4 +++-
+ lib/scene/rdl2/AsciiWriter.cc  | 3 ++-
+ lib/scene/rdl2/BinaryReader.cc | 3 ++-
+ lib/scene/rdl2/BinaryWriter.cc | 3 ++-
+ 4 files changed, 9 insertions(+), 4 deletions(-)
+
+diff --git a/lib/scene/rdl2/AsciiReader.cc b/lib/scene/rdl2/AsciiReader.cc
+index f3db2d82f5748ab0b0e6d2dfba11eab0c4d8ab94..b736d846c41a9072e72686958517ddd51060f0c0 100644
+--- a/lib/scene/rdl2/AsciiReader.cc
++++ b/lib/scene/rdl2/AsciiReader.cc
+@@ -34,6 +34,7 @@
+ #include <lua.hpp>
+ 
+ #include <cstring>
++#include <filesystem>
+ #include <fstream>
+ #include <istream>
+ #include <ostream>
+@@ -254,7 +255,8 @@ void
+ AsciiReader::fromFile(const std::string& filename)
+ {
+     // Create an input file stream.
+-    std::ifstream in(filename.c_str(), std::ios::binary);
++    // u8path: the DLL also runs in hosts whose code page isn't UTF-8 (mayapy)
++    std::ifstream in(std::filesystem::u8path(filename), std::ios::binary);
+     if (!in) {
+         throw except::IoError("Could not open file for reading.");
+     }
+diff --git a/lib/scene/rdl2/AsciiWriter.cc b/lib/scene/rdl2/AsciiWriter.cc
+index d944621759e1be6d6e3e6603956c8811a6e4cf6a..0d05c0bbdd7040ee5c3b6ebdda3b79d8fceb3455 100644
+--- a/lib/scene/rdl2/AsciiWriter.cc
++++ b/lib/scene/rdl2/AsciiWriter.cc
+@@ -28,6 +28,7 @@
+ 
+ #include <algorithm>
+ #include <iomanip>
++#include <filesystem>
+ #include <fstream>
+ #include <numeric>
+ #include <ostream>
+@@ -770,7 +771,7 @@ AsciiWriter::toFile(const std::string& filename) const
+ {
+     // Create an output file stream.
+ 
+-    std::ofstream out(filename.c_str(), std::ios::trunc
++    std::ofstream out(std::filesystem::u8path(filename), std::ios::trunc
+ #ifdef _MSC_VER
+         // Makes sure line-endings are LF and not CRLF
+         | std::ios::binary
+diff --git a/lib/scene/rdl2/BinaryReader.cc b/lib/scene/rdl2/BinaryReader.cc
+index 9490bb1e8e96451bb5255970bb2fca50aabc0701..9cf44536e57b1d0c144f4003dbd7e173d1beffc9 100644
+--- a/lib/scene/rdl2/BinaryReader.cc
++++ b/lib/scene/rdl2/BinaryReader.cc
+@@ -27,6 +27,7 @@
+ #include <scene_rdl2/render/util/Strings.h>
+ 
+ #include <algorithm>
++#include <filesystem>
+ #include <fstream>
+ #include <istream>
+ #include <sstream>
+@@ -52,7 +53,7 @@ void
+ BinaryReader::fromFile(const std::string& filename)
+ {
+     // Create an input file stream.
+-    std::ifstream in(filename.c_str(), std::ios::binary);
++    std::ifstream in(std::filesystem::u8path(filename), std::ios::binary); // see AsciiReader::fromFile()
+     if (!in) {
+         std::stringstream errMsg;
+         errMsg << "Could not open file '" << filename << "' for reading with"
+diff --git a/lib/scene/rdl2/BinaryWriter.cc b/lib/scene/rdl2/BinaryWriter.cc
+index f4832210b9a1b994bc04218a46b3e872076af9ea..1358af09254bbff5ec3e782a36e74b4505246ff1 100644
+--- a/lib/scene/rdl2/BinaryWriter.cc
++++ b/lib/scene/rdl2/BinaryWriter.cc
+@@ -16,6 +16,7 @@
+ #include <scene_rdl2/common/except/exceptions.h>
+ 
+ #include <cstddef>
++#include <filesystem>
+ #include <fstream>
+ #include <ostream>
+ #include <sstream>
+@@ -55,7 +56,7 @@ void
+ BinaryWriter::toFile(const std::string& filename) const
+ {
+     // Create an output file stream.
+-    std::ofstream out(filename.c_str(), std::ios::trunc | std::ios::binary);
++    std::ofstream out(std::filesystem::u8path(filename), std::ios::trunc | std::ios::binary);
+     if (!out) {
+         std::stringstream errMsg;
+         errMsg << "Could not open file '" << filename << "' for writing with"
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Wed, 23 Dec 2026 04:31:02 +0530
+Subject: [PATCH 30/30] createDirectories: names are UTF-8, also in hosts with
+ another code page
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ lib/render/util/Files.cc | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/lib/render/util/Files.cc b/lib/render/util/Files.cc
+index 9aecb6fd43454044b3e91aed09243a7e5c05d92f..6dc61310904401ae5d6d44d8d85ee1e091f2c7a6 100644
+--- a/lib/render/util/Files.cc
++++ b/lib/render/util/Files.cc
+@@ -324,7 +324,8 @@ createDirectories(const std::string& path)
+         std::string dir = path.substr(0, pos);
+         #if defined(_WIN32)
+             if (dir.back() == ':') continue; // a drive: _mkdir fails unless it is the current one
+-            if (_mkdir(dir.c_str()) != 0 && errno != EEXIST) {
++            // u8path: the DLL also runs in hosts whose code page isn't UTF-8 (mayapy)
++            if (_wmkdir(std::filesystem::u8path(dir).c_str()) != 0 && errno != EEXIST) {
+         #else
+             if (mkdir(dir.c_str(), 0777) != 0 && errno != EEXIST) {
+         #endif

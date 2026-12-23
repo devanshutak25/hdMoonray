@@ -1,0 +1,14 @@
+Operator:     moonray::rendersettings::1.0
+Label:        MoonRay Render Settings
+Path:         oplib:/moonray::Lop/rendersettings::1.0?moonray::Lop/rendersettings::1.0
+Icon:         LOP_rendersettings
+Table:        Lop
+License:      
+Extra:        
+User:         
+Inputs:       0 to 1
+Subnet:       false
+Python:       true
+Empty:        false
+Modified:     Wed Dec 23 00:00:00 2026
+

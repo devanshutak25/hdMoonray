@@ -99,10 +99,18 @@ tree = ob.data.materials[0].node_tree
 shader = next(n for n in tree.nodes if n.type == 'PRINCIPLED_VOLUME')
 shader.inputs['Density Attribute'].default_value = 'heat'
 compare('grid_heat')
+layer = bpy.context.view_layer
+layer.material_override = ob.data.materials[0].copy()
 shader.inputs['Density Attribute'].default_value = 'density'
+compare('override_heat')
+layer.material_override = None
 shader.inputs['Emission Strength'].default_value = 0.5
 compare("emission")
 shader.inputs['Emission Strength'].default_value = 0
+shader.inputs['Temperature Attribute'].default_value = ''  # MoonRay can't read it
+shader.inputs['Blackbody Intensity'].default_value, shader.inputs['Temperature'].default_value = 1, 1500
+compare('blackbody')
+shader.inputs['Blackbody Intensity'].default_value = 0
 shader.inputs['Color'].default_value = 0.9, 0.3, 0.1, 1
 compare('colour')
 
