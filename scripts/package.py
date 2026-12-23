@@ -4,9 +4,11 @@ Each zip carries the delegate, MoonRay core (bin, rdl2dso, coredata, shaders) an
 binaries import, with relative paths instead of this machine's build paths, and the licence texts of all of them. Stops
 if a piece is missing. Scripts and Houdini's node files come from the sources, not from the install folder.
 
-Run from a shell with the MSVC environment (dumpbin), after `ninja install` in build\core, hd-blender, hd-houdini
-and hd-maya:
-  . scripts\env.ps1; python scripts\package.py [blender houdini maya] [--out build\dist] [--install install]
+Run from a shell with the MSVC environment (dumpbin), after scripts\build_release.ps1:
+  . scripts\env.ps1; python scripts\package.py [blender houdini maya] --install build\v1_final [--out build\dist]
+
+Without --install it takes the development builds in install. Stops if a delegate is older than the newest commit of its
+sources.
 
 Writes moonray_<host>_<version>.zip. Blender: Preferences > Get Extensions > Install from Disk. Houdini and Maya: unzip
 into the packages or modules folder, see README.txt inside. Test them with tests\package_check.py.
@@ -31,6 +33,9 @@ SYSTEM = (r'api-ms-win-.*|(advapi32|bcrypt|cfgmgr32|crypt32|dbgeng|gdi32|kernel3
           r'msvcp140|vcruntime140|vcruntime140_1|nvcuda)\.dll')
 HOST = {'blender': r'(usd_ms|python313)\.dll', 'houdini': r'(libpxr_\w+|python313)\.dll',
         'maya': r'(usd_\w+|python311)\.dll'}
+# Houdini's own libraries, among them its OpenVDB, for the DLL that reads its volumes (plugin/houdini_fields). That one
+# must not find ours, which have other names and another build of OpenVDB.
+HOUDINI_FIELDS = r'(lib(ce|geo|gt|gu|ut)|openvdb_sesi)\.dll'
 # vcpkg packages compiled into the DLLs: static libraries and headers whose licences ask for a notice in binaries.
 COMPILED_IN = ('minizip-ng', 'opensubdiv', 'pystring', 'random123', 'robin-map')
 
@@ -116,9 +121,24 @@ def licenses(files, ours, owners):
     return texts
 
 
+def check_age(dlls, repository):
+    """Stops if a DLL is older than the newest commit of its sources."""
+    committed = int(subprocess.check_output(['git', '-C', repository, 'log', '-1', '--format=%ct'], text=True))
+    if old := [str(d) for d in dlls if d.stat().st_mtime < committed]:
+        raise SystemExit(f"Older than the newest commit in {repository}: {', '.join(old)}. Build them again "
+                         "(scripts/build_release.ps1)")
+
+
 def stage(dcc, dst, install, core):
     """Copy delegate + core into dst (packaged() in runtime_layout.py), with their licences."""
     src = install / dcc
+    check_age([src / 'bin/hydramoonray.dll', *(src / 'plugin').rglob('*.dll')],
+              ROOT / 'src/openmoonray/moonray/hydra/hdMoonray')
+    fields = src / 'plugin/houdini_fields/hdMoonrayHoudiniFields.dll'
+    if fields.is_file() != (dcc == 'houdini'):
+        raise SystemExit(f"{fields} {'is missing' if dcc == 'houdini' else 'is for Houdini only'}")
+    if dcc == 'houdini':
+        closure([str(fields)], {}, f'{SYSTEM}|{HOUDINI_FIELDS}')
     shutil.copytree(src / 'plugin', dst / 'plugin')
     for d in ('rdl2dso', 'coredata', 'shaders'):
         shutil.copytree(core / d, dst / d)
@@ -198,12 +218,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('hosts', nargs='*', metavar='host', help='blender, houdini, maya (default: all)')
     ap.add_argument('--out', type=Path, default=ROOT / 'build/dist')
-    ap.add_argument('--install', type=Path, default=ROOT / 'install', help='the folder of the installed delegates')
-    ap.add_argument('--core', type=Path, default=ROOT / 'install/core', help='the installed MoonRay core')
+    ap.add_argument('--install', type=Path, default=ROOT / 'install', help='the prefix with the installed delegates and MoonRay core (default install)')
+    ap.add_argument('--core', type=Path, help='another MoonRay core than the one in --install')
     args = ap.parse_args()
     if unknown := set(args.hosts) - set(hosts):
         ap.error(f"unknown host {', '.join(sorted(unknown))}")
-    install, core = args.install.resolve(), args.core.resolve()
+    install, core = args.install.resolve(), (args.core or args.install / 'core').resolve()
     for host in args.hosts or hosts:
         # Only what this script made: --out may hold other things.
         work = args.out.resolve() / 'stage' / ('moonray_hydra' if host == 'blender' else host)

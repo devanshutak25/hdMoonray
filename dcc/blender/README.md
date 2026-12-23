@@ -16,6 +16,7 @@ it (`tests/blender_*.py`).
 | Ray visibility per object and light | Camera tested | Object > Ray Visibility |
 | Light and shadow linking, lights without shadow | Tested | Object > Shading |
 | Light filters: gobo, barn doors, blocker, decay, color by distance, intensity | Tested | Light > Light Filters |
+| Diffuse and glossy influence (Cycles ignores it) | Tested | Light |
 | Light textures, spread, two-sided, shadow distances | Built, not tested | Light |
 | Motion blur: object, deformation, camera | Tested | Render > Motion Blur |
 | Motion blur: instances, particle hair | Tested | Render > Motion Blur |
@@ -51,8 +52,7 @@ Nodes: `node_layout.py`, each change with its reason. Render settings: `DEFAULTS
 
 ## What hcycles has and this doesn't
 
-- **MoonRay has no equivalent:** shadow catcher, holdout, per-light bounce limits, fractional diffuse/specular light
-  influence (0 works), OSL, path guiding, DLSS, shadow colors.
+- **MoonRay has no equivalent:** shadow catcher, holdout, per-light bounce limits, OSL, path guiding, DLSS, shadow colors.
 - **Blender's Hydra export doesn't send it:** point clouds, per-instance attributes.
 - **Not done:** motion blur of volumes and in the viewport; textured world volumes; baking from selected to active; resuming a
   stopped render; choosing GPU devices; stopping farm renders on missing textures.

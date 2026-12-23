@@ -1,4 +1,5 @@
-# The brightness of a white floor under each type of light, against Cycles.
+# The brightness of a white floor under each type of light, against Cycles, and of its Diffuse and Glossy influence, which
+# Cycles ignores.
 #   blender.exe -b --factory-startup --python tests\blender_light_strength.py -- <addon_parent> <out_dir>
 import sys
 from pathlib import Path
@@ -48,5 +49,28 @@ for name, kind, props in (
     print('ok  ' if abs(ours / cycles - 1) < 0.02 else 'DIFF', text, flush=True)
     if abs(ours / cycles - 1) >= 0.02:
         failures.append(text)
+
+# Blender's export sends the influence as inputs:diffuse and inputs:specular: each lobe should follow its own factor.
+glossy = nodes.new('ShaderNodeBsdfGlossy')
+glossy.inputs['Roughness'].default_value = 0.5
+light = bpy.data.lights.new('influence', 'POINT')
+light.energy, light.shadow_soft_size = 1000, 0.5
+ob = bpy.data.objects.new('influence', light)
+ob.location.z = 8
+scene.collection.objects.link(ob)
+r.engine = 'HYDRA_MOONRAY'
+for shader, lobe in ((diffuse, 0), (glossy, 1)):
+    floor.node_tree.links.new(shader.outputs[0], output.inputs['Surface'])
+    full = None
+    for factors in ((1, 1), (0.5, 0.5), (0.5, 2), (1, 0.25), (0, 0.5), (0.5, 0)):
+        light.diffuse_factor, light.specular_factor = factors
+        harness.render(out_dir / 'influence.exr')
+        value = harness.read_exr(out_dir / 'influence.exr')[0]['G'].mean()
+        full = full or value
+        text = f"{('diffuse', 'glossy')[lobe]} floor, influence {factors}: {value / full:.3f} of the full light"
+        good = abs(value / full - factors[lobe]) < 0.02
+        print('ok  ' if good else 'DIFF', text, flush=True)
+        if not good:
+            failures.append(text)
 
 harness.finish(failures)

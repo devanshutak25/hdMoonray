@@ -513,12 +513,6 @@ def _light_params(ob):
     light, s = ob.data, ob.data.moonray
     params = _visibility(ob)
     params['visible_in_camera'] = 'use default' if ob.visible_camera else 'force off'
-    for factor, lobes in ((light.diffuse_factor, 'diffuse'), (light.specular_factor, ('glossy', 'mirror'))):
-        if factor == 0:
-            params.update({k: False for k in params if any(lobe in k for lobe in (
-                (lobes,) if isinstance(lobes, str) else lobes))})
-        elif factor != 1:
-            _warn_once(f"light '{ob.name}': MoonRay has no fractional Diffuse/Specular influence; only 0 turns it off")
     params.update(max_shadow_distance=s.max_shadow_distance, min_shadow_distance=s.min_shadow_distance,
                   ray_termination=s.ray_termination)
     if light.type == 'AREA':

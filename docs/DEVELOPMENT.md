@@ -38,6 +38,20 @@ Upstream MoonRay supports Linux/macOS only. The Windows port started from the co
 `scripts\setup_source.ps1` puts `src\openmoonray` and every ported submodule on a branch `win`. Commit there, then run
 `pwsh -File scripts\export_patches.ps1` and commit the changed files in `patches/`.
 
+### Release build
+
+```powershell
+pwsh -File scripts\build_release.ps1 -Jobs 8    # core, houdini, blender, maya and Houdini's node files into build\v1_final
+. scripts\env.ps1
+python scripts\package.py --install build\v1_final                      # three zips into build\dist
+python tests\run.py --install build\v1_final --core build\v1_final\core
+```
+
+`build_release.ps1` builds everything from `src\openmoonray` in folders of its own (`build\rel`), so
+`build\core` and `install` stay as they are. A second run builds only what changed; delete
+`build\rel` after changes in shared `.ispc` files. `package.py` stops if a delegate DLL is older than the newest
+commit of hdMoonray: commit first, then build.
+
 ## Test commands
 
 Run from the repository root. `tests/run.py` needs plain Python, and for each host its program and installed delegate;
@@ -204,8 +218,9 @@ How the extension gets around Blender's Hydra export (all render settings, from 
   does nothing to prims from scene indices. `RenderDelegate::markAllRprimsDirty` and `resync` sync them directly.
 - **AOVs in Houdini 22** are named after their render var (the node); `sourceAovName` in `RenderBuffer.cc` takes the
   source instead. Husk reads the format it asked for (the LOP's default is one channel), so `Resolve` converts.
-  Cryptomatte: a render var with the source `cryptomatte:0` (then 1, 2; plain `cryptomatte` is the first) and `color4f`,
-  and `deep_id_attribute_names` = `prim_id` in the render settings.
+  Cryptomatte: render vars with the source `CryptoObject00` (then 01, 02), `CryptoMaterial00` or `CryptoAsset00` and
+  `color4f`; the file gets the names. `cryptomatte:0` is a layer of the ids that `deep_id_attribute_names` in the render
+  settings names, without names.
 - **An AOV without pixels loses the whole file**: husk stops with "Unable to write image data - is disk full?" and leaves
   a black image. `bind` must give every AOV a buffer, whatever its source is.
 - **Nothing per process in the delegate**: a static camera pointer made two viewers restart each other for ever.
@@ -306,15 +321,27 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
   sheet with densities 4-1000: 375 s vs 82 s); equal at the defaults (density 100, size 0.01). Not looked into.
 - `Rgb` sockets can't go below 0 (TMI, ImageMap offset); shader nodes can't reference objects, so the ProjectCamera*
   maps are left out of the Add menu (`nodes.UNLISTED`).
-- Only one Cryptomatte type per render. `RndrRenderer.cc` declares three `pbr::CryptomatteBuffer` methods itself
+- Only one Cryptomatte type (object, material or asset) per render, in every host: MoonRay keeps one id per sample. The
+  render vars of a second type are black. `RndrRenderer.cc` declares three `pbr::CryptomatteBuffer` methods itself
   (`Cryptomatte.h` isn't installed; `shortcut:` comment).
 - Emissive light group labels follow the material: it gets none if its objects are in different groups.
 - No motion blur for volumes or the viewport; no shadow catcher or holdout (MoonRay has
   neither); see `dcc/blender/README.md`.
 - Arras distributed rendering and the Qt apps are not ported. Unit tests are off.
-- Houdini: the dome light is not visible to the camera. Geometry lights (MeshLightAPI) give no light, and light filters
-  lose their class and attributes on the way through scene indices (they become a DecayLightFilter with defaults).
-  Cryptomatte covers meshes only and has no manifest or metadata in the file, so tools can't show names.
+- Houdini: the dome light is not visible to the camera.
+- Volumes: the fields of a USD volume must be named density, velocity or emission; others are ignored.
+- Mesh lights (MeshLightAPI, GeometryLight): a light the camera sees is added to what is behind it, instead of hiding it.
+  Instanced meshes give no light, with a warning. One material per lamp: geometry subsets don't tint the light.
+- Lights with different `inputs:diffuse` and `inputs:specular` (Blender: Influence) become two lights in MoonRay. Volumes
+  get the light of both. Cycles ignores these factors.
+- `inputs:shaping:focus` and IES profiles only give a warning.
+- Light links per instance work for native instances, not for point instancers and nested instances: those get the links
+  of the whole instancer. Each distinct set of links copies the prototype mesh, so time and memory grow with the
+  number of different sets.
+- `vec4` primvars lose their fourth component.
+- Loop subdivision becomes Catmull-Clark, with a warning.
+- husk sometimes aborts when it ends, with exit code 0xC0000409, after its image is written: USD frees its cached stages
+  through TBB, too late. Older builds do it too. Run it again if a farm goes by the exit code.
 - Displacement on a polygon mesh without normals is stepped, as it goes along the faces' normals; Karma smooths them.
   Give the mesh normals or subdivide it.
 - Creased edges of subdivision surfaces have a thin dark line (a pixel wide, wider on instances of dense meshes seen
@@ -322,7 +349,6 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
 - Instanced meshes aren't tessellated adaptively: above complexity level 3 each gets at most 131072 quads, or level 3.
 - Two renderers in one process: a finished frame that its host doesn't read within about 2 s is lost when the other wants
   MoonRay's driver, and renders again.
-- `disableDepthOfField` of the render settings is ignored.
 - Several renderers in one process take turns (`RndrRenderer`, `sDriverMutex`), as MoonRay has one render driver. A viewport
   gives way to final renders and previews, then starts again; a preview waits for a running final render; after a
   cancelled render the next one can wait 2 s. Tested with nested previews and two Hydra engines, not with real windows.

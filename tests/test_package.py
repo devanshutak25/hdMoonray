@@ -1,6 +1,7 @@
 # scripts/package.py and runtime_layout.py: one version, one layout, and no DLL without a licence or an origin:
 #   python tests/test_package.py
 import json
+import os
 import re
 import sys
 import tempfile
@@ -76,6 +77,22 @@ idx, outside = {n: n for n in imports}, f"{package.SYSTEM}|{package.HOST['maya']
 assert package.closure(['a.dll'], idx, outside).keys() == imports.keys()
 del idx['c.dll']
 assert 'c.dll (for b.dll)' in stops(package.closure, ['a.dll'], idx, outside)
+
+# Houdini's OpenVDB is only allowed to the DLL that reads its volumes; our DLLs aren't, to that one.
+imports['fields.dll'] = {'openvdb_sesi.dll', 'libgu.dll'}
+fields = f'{package.SYSTEM}|{package.HOUDINI_FIELDS}'
+assert not package.closure(['fields.dll'], {}, fields)
+assert 'openvdb_sesi.dll' in stops(package.closure, ['fields.dll'], idx, f"{package.SYSTEM}|{package.HOST['houdini']}")
+imports['fields.dll'].add('openvdb_omr.dll')
+assert 'openvdb_omr.dll' in stops(package.closure, ['fields.dll'], {}, fields)
+
+# A delegate older than the newest commit of its sources stops it too.
+with tempfile.TemporaryDirectory() as tmp:
+    dll = Path(tmp, 'a.dll')
+    dll.touch()
+    package.check_age([dll], ROOT)
+    os.utime(dll, (0, 0))
+    assert 'a.dll' in stops(package.check_age, [dll], ROOT)
 
 with tempfile.TemporaryDirectory() as tmp:
     ours, share = Path(tmp, 'ours'), Path(tmp, 'vcpkg')

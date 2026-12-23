@@ -74,8 +74,7 @@ assert objects._filter(ob, f, None)['params']['vdb_map'] == 'C:/scene/own.vdb'
 def light_params(light_type, angle=0.0, **kw):
     s = with_defaults(objects.MoonRayLightSettings, texture=None, two_sided=False, ray_termination=False, **kw)
     visible = {f'visible_{k}': True for k in ('camera', 'diffuse', 'glossy', 'transmission')}
-    return objects._light_params(NS(name='lamp', data=NS(type=light_type, moonray=s, diffuse_factor=1,
-                                                         specular_factor=1, energy=2.0, angle=angle, normalize=True),
+    return objects._light_params(NS(name='lamp', data=NS(type=light_type, moonray=s, energy=2.0, angle=angle, normalize=True),
                                      **visible))
 
 
