@@ -20,7 +20,7 @@ import os
 
 import maya.api.OpenMaya as om
 import maya.cmds as cmds
-from pxr import Sdf, UsdGeom, UsdLux, UsdShade, Vt
+from pxr import Sdf, Usd, UsdGeom, UsdLux, UsdShade, Vt
 
 import moonray_lights
 import moonray_materials
@@ -144,9 +144,96 @@ RENDER_STATS = {
 }
 
 
+# What MayaUSD leaves out, or MoonRay renders wrong.
+UNSUPPORTED = ('aiPhotometricLight', 'aiStandIn', 'aiVolume', 'ambientLight', 'bifrostGraphShape', 'fluidShape',
+               'gpuCache', 'imagePlane', 'pfxHair', 'stroke', 'subdiv', 'volumeLight',
+               'xgmDescription', 'xgmSplineDescription')
+SPHERES = 4, 7, 8  # Particle Render Type: Spheres, Blobby Surface, Cloud
+
+
+def _visible(shape):
+    selection = om.MSelectionList()
+    selection.add(shape)
+    return selection.getDagPath(0).isVisible()
+
+
+def _warn_unsupported(stage, scene):
+    known = set(cmds.allNodeTypes())
+    for kind in UNSUPPORTED:
+        names = []
+        for shape in cmds.ls(type=kind, long=True) or () if kind in known else ():
+            if not _visible(shape):
+                continue
+            prim = '->' not in shape and _prim(stage, shape)  # an image plane's path has it, and no prim
+            if not prim and kind != 'imagePlane':
+                continue
+            if prim and prim.HasAPI(UsdLux.LightAPI):
+                prim.SetTypeName('Xform')
+            elif prim and any(UsdGeom.PointBased(p).GetPointsAttr().Get(Usd.TimeCode.EarliestTime())
+                              for p in Usd.PrimRange(prim) if p.IsA(UsdGeom.PointBased)):
+                continue  # MayaUSD made geometry of it
+            names.append(cmds.ls(shape)[0])
+        if names:
+            scene.warn(f"{kind} is not supported, left out: {', '.join(names[:5])}"
+                       + (f' and {len(names) - 5} more' if len(names) > 5 else ''))
+    for shape in cmds.ls(type='particle', long=True) or ():  # nParticle too
+        prim = _prim(stage, shape)
+        if prim and prim.IsA(UsdGeom.Points) and scene.get(shape, 'particleRenderType') not in SPHERES:
+            _set(prim, 'visibility', Sdf.ValueTypeNames.Token, 'invisible')
+            if _visible(shape) and not cmds.listConnections(shape, type='instancer'):
+                scene.warn(f'{shape}: particles only render as spheres: set Particle Render Type to Spheres')
+
+
+def _nurbs_point(points, knots, degree, t):
+    """De Boor's algorithm."""
+    k = max(i for i in range(degree, len(points)) if knots[i] <= t and knots[i] < knots[i + 1])
+    d = list(points[k - degree:k + 1])
+    for r in range(1, degree + 1):
+        for j in range(degree, r - 1, -1):
+            i = j + k - degree
+            a = (t - knots[i]) / (knots[i + degree - r + 1] - knots[i])
+            d[j] = d[j - 1] * (1 - a) + d[j] * a
+    return d[degree]
+
+
+def _smooth_curve(prim):
+    """A NURBS curve as a polyline along it: Hydra gives renderers the hull of its control points."""
+    curve = UsdGeom.NurbsCurves(prim)
+    knots, degree = curve.GetKnotsAttr().Get(), curve.GetOrderAttr().Get()[0] - 1
+    start, end = curve.GetRangesAttr().Get()[0]
+    steps = 1 if degree == 1 else 16  # for each span
+    inner = sorted({k for k in knots if start <= k <= end})
+    parameters = [a + (b - a) * i / steps for a, b in zip(inner, inner[1:]) for i in range(steps)] + [end]
+    attribute = curve.GetPointsAttr()
+    for time in attribute.GetTimeSamples() or [Usd.TimeCode.Default()]:
+        points = attribute.Get(time)
+        attribute.Set(Vt.Vec3fArray([_nurbs_point(points, knots, degree, t) for t in parameters]), time)
+    prim.SetTypeName('BasisCurves')
+    curve = UsdGeom.BasisCurves(prim)
+    curve.CreateTypeAttr('linear')
+    curve.CreateCurveVertexCountsAttr([len(parameters)])
+
+
+def _surfaces(stage):
+    """(shape, prim, whether it is a copy for a particle instancer) of the meshes and NURBS surfaces."""
+    kinds = {'type': ('mesh', 'nurbsSurface'), 'noIntermediate': True}
+    for shape in cmds.ls(allPaths=True, long=True, **kinds) or ():
+        yield shape, _prim(stage, shape), False
+    for node in cmds.ls(type='instancer', long=True) or ():
+        instancer = UsdGeom.PointInstancer(stage.GetPrimAtPath(usd_name(node)))
+        copies = instancer.GetPrototypesRel().GetTargets() if instancer else ()
+        for copy, source in zip(copies, cmds.listConnections(node + '.inputHierarchy', destination=False) or ()):
+            source = cmds.ls(source, long=True)[0]
+            for shape in cmds.listRelatives(source, allDescendents=True, fullPath=True, **kinds) or ():
+                path = str(copy) + usd_name(shape[len(source):])
+                yield shape, stage.GetPrimAtPath(path) or stage.GetPrimAtPath(path.rpartition('/')[0]), True
+
+
 def write_objects(stage, scene, materials):
     """materials: shading group to material path."""
     for node in cmds.ls(dagObjects=True, allPaths=True, long=True):
+        if '->' in node:  # an image plane, below its camera
+            continue
         if cmds.getAttr(node + '.template') or cmds.getAttr(node + '.overrideEnabled') and (
                 not cmds.getAttr(node + '.overrideVisibility') or cmds.getAttr(node + '.overrideDisplayType') == 1):
             prim = _prim(stage, node) if cmds.objectType(node, isAType='shape') else \
@@ -158,17 +245,19 @@ def write_objects(stage, scene, materials):
         if prim and scene.get(curve, 'aiRenderCurve'):
             UsdGeom.PrimvarsAPI(prim).CreatePrimvar('widths', Sdf.ValueTypeNames.FloatArray, 'constant').Set(
                 Vt.FloatArray([scene.get(curve, 'aiCurveWidth', 0.01)]))
+            if prim.IsA(UsdGeom.NurbsCurves):
+                _smooth_curve(prim)
         elif prim and prim.IsA(UsdGeom.Curves):
             prim.SetTypeName('Xform')  # not hidden: geometry can be below it, as with rig controls
-    for shape in cmds.ls(type=('mesh', 'nurbsSurface'), allPaths=True, long=True, noIntermediate=True) or ():
-        prim = _prim(stage, shape)
+    for shape, prim, copy in _surfaces(stage):
         if not prim:
             continue
-        if prim.IsInstance():
-            # MayaUSD leaves an instance's material out. A material each, but none for single faces.
+        if copy or prim.IsInstance():
+            # MayaUSD leaves its material out. A material each, but none for single faces.
             group = next(iter(cmds.listSets(object=shape, type=1) or ()), None)
             if group in materials:
                 UsdShade.MaterialBindingAPI.Apply(prim).Bind(UsdShade.Material.Get(stage, materials[group]))
+        if prim.IsInstance():
             prim = next((p for spec in prim.GetPrimStack() for p in stage.GetPrimAtPath(spec.path).GetAllChildren()
                          if not spec.path.HasPrefix(prim.GetPath()) and p.IsA(UsdGeom.Gprim)), None)
             if not prim:
@@ -181,6 +270,7 @@ def write_objects(stage, scene, materials):
         if cmds.nodeType(shape) == 'mesh' and (cmds.getAttr(shape + '.displaySmoothMesh') or
                                                scene.get(shape, 'aiSubdivType') == 1):
             _smooth(prim, scene, shape, primvars)
+    _warn_unsupported(stage, scene)
 
 
 def _smooth(prim, scene, shape, primvars):
@@ -244,37 +334,36 @@ def write_names(stage, scene, materials):
 
 def write_lights(stage, scene, textures):
     known = set(cmds.allNodeTypes())
-    geometry = set(cmds.ls(geometry=True, allPaths=True, long=True, noIntermediate=True) or ())
+    surfaces = [(shape, prim.GetPath()) for shape, prim, _ in _surfaces(stage) if prim]
     for mesh in cmds.ls(type='mesh', long=True, noIntermediate=True) or ():
         if scene.get(mesh, 'aiTranslator') == 'mesh_light':
             scene.warn(f"{mesh}: the Arnold translator mesh_light is not supported, use Arnold's Mesh Light")
     for shape in cmds.ls(type=[t for t in moonray_lights.LIGHTS if t in known], long=True) or ():
+        if cmds.nodeType(shape) not in moonray_lights.LIGHTS:
+            continue  # a volumeLight is a pointLight too
         prim = _mesh_light(stage, scene, shape) if cmds.nodeType(shape) == 'aiMeshLight' else _prim(stage, shape)
         if prim:
             _light(prim, *moonray_lights.light(scene, textures, shape))
             light = UsdLux.LightAPI(prim)
-            _link(stage, light.GetLightLinkCollectionAPI(), shape, geometry, shadow=False)
-            _link(stage, light.GetShadowLinkCollectionAPI(), shape, geometry, shadow=True)
+            _link(light.GetLightLinkCollectionAPI(), shape, surfaces, shadow=False)
+            _link(light.GetShadowLinkCollectionAPI(), shape, surfaces, shadow=True)
 
 
-def _link(stage, collection, light, geometry, shadow):
-    """Maya's light or shadow links, unless the light has all the geometry."""
+def _link(collection, light, surfaces, shadow):
+    """Maya's light or shadow links. Only surfaces have any: curves and particles get every light."""
     linked = cmds.lightlink(query=True, light=light, shadow=shadow) or ()
-    linked = geometry.intersection(cmds.ls(linked, long=True, allPaths=True) if linked else ())
-    if linked == geometry:
-        return
-    targets = {prim.GetPath() for prim in (_prim(stage, shape) for shape in linked) if prim}
-    collection.CreateIncludeRootAttr(False)
-    collection.CreateIncludesRel().SetTargets(sorted(targets))
+    linked = set(cmds.ls(linked, long=True, allPaths=True) if linked else ())
+    excluded = {path for shape, path in surfaces if shape not in linked}
+    if excluded:
+        collection.CreateIncludeRootAttr(True)
+        collection.CreateExcludesRel().SetTargets(sorted(excluded))
 
 
 def _mesh_light(stage, scene, shape):
     """A prim for an aiMeshLight, which MayaUSD leaves out, with its mesh as moonray:geometry (moonray_translate.py)."""
     mesh = scene.source(shape, 'inMesh')
     target = mesh and cmds.nodeType(mesh[0]) == 'mesh' and _prim(stage, cmds.ls(mesh[0], long=True)[0])
-    selection = om.MSelectionList()
-    selection.add(shape)
-    if not selection.getDagPath(0).isVisible():
+    if not _visible(shape):
         return None
     if not target or target.IsInstance():
         scene.warn(f'{shape}: a mesh light needs a mesh of its own, not an instance')

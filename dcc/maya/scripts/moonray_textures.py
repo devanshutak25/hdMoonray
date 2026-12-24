@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 import maya.api.OpenMaya as om
 import maya.cmds as cmds
 
-from moonray_maya import _short
+from moonray_maya import _short, _temp
 
 
 class Textures:
@@ -33,7 +33,7 @@ class Textures:
     @functools.cached_property
     def folder(self):
         """The cache folder. MoonRay reads its path in the Windows code page: only ASCII is safe."""
-        folder = os.environ.get('MOONRAY_TX_CACHE') or os.path.join(tempfile.gettempdir(), 'moonray_tx')
+        folder = os.environ.get('MOONRAY_TX_CACHE') or os.path.join(_temp(), 'moonray_tx')
         os.makedirs(folder, exist_ok=True)  # only what exists has a short path
         folder = _short(folder)
         if not folder.isascii():
@@ -121,7 +121,7 @@ class Textures:
 
     def _can_bake(self, node):
         nodes = {node, *(cmds.listHistory(node) or ())}
-        if any({'texture3d', 'samplerInfo', 'projection'} & {cmds.nodeType(n), *cmds.nodeType(n, inherited=True)}
+        if any({'texture3d', 'samplerInfo', 'particleSamplerInfo', 'projection'} & {cmds.nodeType(n), *cmds.nodeType(n, inherited=True)}
                for n in nodes):
             return False
         # Maya bakes file textures without color management: colors would come out wrong.
