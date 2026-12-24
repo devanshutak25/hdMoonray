@@ -11,6 +11,7 @@ import traceback
 HERE = os.path.abspath(__file__).replace("\\", "/")
 out = os.environ["MOONRAY_TEST_OUT"].replace("\\", "/")
 LOG, RESULTS = out + "/script_editor.txt", out + "/results.txt"
+EXIT_SECONDS = int(os.environ.get("MOONRAY_TEST_EXIT_SECONDS", "60"))  # Maya takes a few to quit
 THREADS = int(os.environ.get("MOONRAY_TEST_THREADS", "4"))
 
 if not os.environ.get("MOONRAY_TEST_IN_MAYA"):
@@ -22,14 +23,27 @@ if not os.environ.get("MOONRAY_TEST_IN_MAYA"):
     os.makedirs(out + "/temp", exist_ok=True)
     maya = os.path.join(os.path.dirname(sys.executable), "maya.exe")
     command = f"python(\"exec(compile(open('{HERE}', encoding='utf-8').read(), '{HERE}', 'exec'), {{'__name__': 'gui', '__file__': '{HERE}'}})\")"
-    try:
-        code = subprocess.run([maya, "-command", command], env=env, timeout=1500).returncode
-    except subprocess.TimeoutExpired:  # a dialog waits for an answer?
-        code = -1
-    text = open(RESULTS, encoding="utf-8").read() if os.path.exists(RESULTS) else "Maya wrote no results\n"
-    print(text)
-    print("maya.exe exit code", hex(code & 0xFFFFFFFF))
-    if code or "\nDONE" not in text or "FAIL" in text:
+    sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)) + "/dcc/maya/scripts")
+    from moonray_job import Job
+    process = subprocess.Popen([maya, "-command", command], env=env)
+    job = Job(kill_on_close=True)  # Maya ends with this process, however that ends
+    job.add(process)
+    end, text, done = time.time() + 1500, "", None
+    while process.poll() is None and time.time() < end:  # a dialog could wait for an answer
+        time.sleep(0.5)
+        if not done and os.path.exists(RESULTS):
+            text = open(RESULTS, encoding="utf-8").read()
+            if "\nDONE" in text:
+                done = time.time()
+                end = done + EXIT_SECONDS
+    hung = process.poll() is None
+    took = f"{time.time() - done:.1f} s after its results" if done else "without all its results"
+    if hung:
+        job.stop()
+    code = process.wait()
+    print(open(RESULTS, encoding="utf-8").read() if os.path.exists(RESULTS) else "Maya wrote no results")
+    print("FAIL maya.exe hung," if hung else "maya.exe ended", took, "exit code", hex(code & 0xFFFFFFFF))
+    if hung or code or not done or "FAIL" in text:
         sys.exit(1)
     print("MOONRAY_TEST_OK")
     sys.exit(0)
@@ -151,8 +165,10 @@ def mean(rows):
 
 def same(what, name):
     """Checks that the Render View shows the first image again."""
-    got = mean(shown(name))
-    check(what, got == mean(full), got)
+    rows = shown(name)
+    differ = [abs(a - b) for x, y in zip(rows, full) for p, q in zip(x, y) for a, b in zip(p, q)]
+    check(what, sum(differ) / len(differ) < 0.5,
+          f"{mean(rows)}, {sum(map(bool, differ))} of {len(differ)} values differ, by up to {max(differ)}")
 
 
 def running():
@@ -231,9 +247,10 @@ def region():
     inside = [row[left:right + 1] for row in rows[269 - top:270 - bottom]]
     whole = [row[left:right + 1] for row in full[269 - top:270 - bottom]]
     outside = [row[:left] + row[right + 1:] for row in rows]
-    close = all(abs(a - b) < 0.5 for a, b in zip(mean(inside), mean(whole)))  # noise depends on the threads
-    check("render region", close and right - left > 100 and max(mean(outside)) == 0,
-          f"{seconds:.1f} s, {left} to {right}, {bottom} to {top}, average {mean(inside)}, whole {mean(whole)}")
+    differ = [abs(a - b) for x, y in zip(inside, whole) for p, q in zip(x, y) for a, b in zip(p, q)]
+    check("render region", sum(differ) / len(differ) < 0.5 and right - left > 100 and max(mean(outside)) == 0,
+          f"{seconds:.1f} s, {left} to {right}, {bottom} to {top}, average {mean(inside)}, "
+          f"{sum(map(bool, differ))} of {len(differ)} values differ from the whole image's, by up to {max(differ)}")
     check("render region is put back", cmds.getAttr(GLOBALS + ".useRenderRegion") == before)
 
 
