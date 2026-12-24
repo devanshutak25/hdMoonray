@@ -177,6 +177,51 @@ def engine_volumes(stage, out):
                        (half, 'half.vdb')):
         node.geometry().saveToFile((out / name).as_posix())
 
+    warm, red = volume('temperature', '@P.x < 0 ? 1 : 0', True), volume('red', '@P.x < 0 ? 1 : 0.1', True)
+    blue, smoke = volume('blue', '@P.x < 0 ? 0.1 : 1', True), volume('smoke', '3', True)
+    for node, name in (warm, 'temperature'), (red, 'Cd_x'), (blue, 'Cd_z'), (smoke, 'smoke'), (hot, 'flame'):
+        node.geometry().saveToFile((out / f'{name}.vdb').as_posix())
+
+    # Shaders of Karma, as its nodes write them, and volumes without one of MoonRay
+    library = hou.node('/stage').createNode('materiallibrary')
+    for name, parms in {'orange': {'densityscale': 1, 'smokecolor': (0.9, 0.3, 0.1)},
+                        'fire': {'enablesmoke': 0, 'enablefire': 1, 'fireintscale': 2},
+                        'tint': {'densityscale': 1, 'tintwithcd': 1}}.items():
+        node = library.createNode('kma_pyroshader', name)
+        for parm, value in parms.items():
+            node.parmTuple(parm).set(value if isinstance(value, tuple) else (value,))
+        node.setMaterialFlag(True)
+    node = library.createNode('kma_volume', 'fog')
+    node.parmTuple('scattering').set((1, 1, 1))
+    library.parm('fillmaterials').pressButton()
+    stage = Usd.Stage.Open(library.stage().Flatten())
+    scene(stage)
+    UsdShade.Material.Define(stage, '/surface').CreateSurfaceOutput().ConnectToSource(
+        UsdShade.Shader.Define(stage, '/surface/shader').CreateOutput('surface', Sdf.ValueTypeNames.Token))
+    UsdShade.Shader.Get(stage, '/surface/shader').CreateIdAttr('UsdPreviewSurface')
+    shader = UsdShade.Shader.Define(stage, '/vdb/shader')
+    shader.CreateIdAttr('VdbVolume')
+    UsdShade.Material.Define(stage, '/vdb').CreateVolumeOutput('moonray').ConnectToSource(
+        shader.CreateOutput('volume', Sdf.ValueTypeNames.Token))
+    for i, (name, material, fields) in enumerate((
+            ('tint', '/materials/tint', ('density', 'Cd_x', 'Cd_z')), ('orange', '/materials/orange', ('density',)),
+            ('fog', '/materials/fog', None), ('fire', '/materials/fire', ('density', 'temperature')),
+            ('flame', '/glow', ('density', 'flame')), ('named', '/surface', ('smoke',)), ('dark', '/vdb', ('density',)),
+            ('asked', '/glow', ('density', 'smoke', 'temperature')))):
+        prim = UsdVol.Volume.Define(stage, f'/{name}') if fields else UsdGeom.Cube.Define(stage, f'/{name}')
+        prim.AddTranslateOp().Set((i % 4 * 2 - 3, 1.2 if i < 4 else -1.2, 0))
+        prim.AddScaleOp().Set((0.5, 0.5, 0.5))
+        for field in fields or ():
+            asset = UsdVol.OpenVDBAsset.Define(stage, prim.GetPath().AppendChild(field))
+            asset.CreateFilePathAttr({'density': './dense.vdb'}.get(field, f'./{field}.vdb'))
+            asset.CreateFieldNameAttr({'Cd_x': 'red', 'Cd_z': 'blue', 'flame': 'heat'}.get(field, field))
+            prim.CreateFieldRelationship(field, asset.GetPath())
+        UsdShade.MaterialBindingAPI.Apply(prim.GetPrim()).Bind(UsdShade.Material(stage.GetPrimAtPath(material)))
+    primvars = UsdGeom.PrimvarsAPI(stage.GetPrimAtPath('/asked'))
+    primvars.CreatePrimvar('moonray:density_grid', Sdf.ValueTypeNames.String).Set('smoke')
+    primvars.CreatePrimvar('moonray:emission_grid', Sdf.ValueTypeNames.String).Set('temperature')
+    stage.Export((out / 'karma.usda').as_posix())
+
     for old in 'volumes.usda', 'sequence.usda', 'partial.usda':
         (out / old).unlink(missing_ok=True)
     stage = Usd.Stage.CreateNew((out / 'volumes.usda').as_posix())
@@ -461,12 +506,37 @@ def check_volumes():
     for name, x in ('native', -2.2), ('split', 0.1), ('mixed', 2.4):
         hot, cold = (float(pixels['G'][120, int(160 + 42.4 * (x + dx))]) for dx in (-0.5, 0.5)) if pixels else (0, 0)
         check(f'{name}: density and emission of two files', hot > 0.2 and hot > 5 * cold, (hot, cold))
-    code, pixels, log = husk('partial', None, '-c', '/camera', '-r', '320', '240', scene=OUT / 'partial.usda')
+    code, pixels, log = husk('karma', None, '-c', '/camera', '-r', '320', '240', scene=OUT / 'karma.usda')
+    check('volumes with materials of Karma render', code == 0 and pixels, code)
+    if pixels:
+        def at(name, dx=0.0):
+            """The colour and alpha of a volume in the middle, or dx beside it"""
+            i = ('tint', 'orange', 'fog', 'fire', 'flame', 'named', 'dark', 'asked').index(name)
+            x, y = int(160 + 42.4 * (i % 4 * 2 - 3 + dx)), 120 - 51 if i < 4 else 120 + 51
+            return [float(pixels[c][y - 3:y + 4, x - 3:x + 4].mean()) for c in 'RGBA']
+        for name, depth in ('orange', 3), ('tint', 3), ('fog', 1), ('flame', 3), ('named', 3), ('dark', 3), ('asked', 3):
+            check(f'{name}: density', abs(at(name, 0.2)[3] - (1 - np.exp(-depth))) < 0.03, at(name, 0.2))
+        r, g, b, _ = at('orange')
+        check("orange: the pyro shader's smoke colour", r > 1.5 * g > 2 * b, (r, g, b))
+        hot, cold = at('fire', -0.25), at('fire', 0.25)
+        check('fire: the emission of the pyro shader', hot[0] > 1 and hot[0] > 2 * hot[1] > 4 * hot[2] and
+              cold[0] < 0.1 * hot[0], (hot, cold))
+        left, right = at('tint', -0.25), at('tint', 0.25)
+        check('tint: a colour of three fields', left[0] > 3 * left[2] and right[2] > 3 * right[0], (left, right))
+        for name in 'flame', 'asked':
+            hot, cold = at(name, -0.25)[1], at(name, 0.25)[1]
+            check(f'{name}: the field that glows', hot > 0.2 and hot > 5 * cold, (hot, cold))
+        check("dark: VdbVolume's default doesn't glow", at('dark')[1] < 0.05, at('dark'))
+        check('a warning for a material without a volume shader', 'has no volume shader' in log)
+    for _ in range(3):  # OpenVDB's own messages may land in the middle of another thread's
+        code, pixels, log = husk('partial', None, '-c', '/camera', '-r', '320', '240', scene=OUT / 'partial.usda')
+        warned = "/noGrid: can't read its emission" in log and "/noFile: can't read its velocity" in log
+        if warned:
+            break
     alpha = [float(pixels['A'][120, int(160 + 42.4 * x)]) if pixels else -1 for x in (-2.2, 0.1, 2.4)]
     check('a volume without the fields that can not be read', code == 0 and alpha[0] > 0.9 and alpha[1] > 0.9 and
           alpha[2] == 0, (code, alpha))
-    check('a warning for each such field', "/noGrid: can't read its emission" in log and
-          "/noFile: can't read its velocity" in log, [line for line in log.splitlines() if 'read' in line])
+    check('a warning for each such field', warned, [line for line in log.splitlines() if 'read' in line])
     code, _, _ = husk('frames.$F', None, '-c', '/camera', '-r', '320', '240', '-n', '2', scene=OUT / 'sequence.usda')
     sides = []
     for frame in 1, 2:
