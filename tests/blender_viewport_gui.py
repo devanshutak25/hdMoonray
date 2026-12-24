@@ -22,7 +22,7 @@ out_dir, *_args = harness.start_in_dir()
 
 scene = bpy.context.scene
 scene.render.engine = 'HYDRA_MOONRAY'
-scene.moonray.pixel_samples = 64  # slow enough to see progressive refinement
+scene.moonray.viewport_samples = 64  # slow enough to see progressive refinement
 bpy.context.preferences.view.show_splash = False
 cube, light, cam = bpy.data.objects['Cube'], bpy.data.objects['Light'], bpy.data.objects['Camera']
 bpy.ops.mesh.primitive_plane_add(size=12, location=(0, 0, -1))
@@ -323,7 +323,7 @@ def run():
           float(np.abs(shots[0][1] - shots[-1][1]).max()) > 0.02,
           noise=[x[2]['noise'] for x in shots], shots=[x[0] for x in shots])
     # Fewer samples from here on, so every edit converges within its wait: unchanged pixels then match exactly.
-    scene.moonray.pixel_samples = 8
+    scene.moonray.viewport_samples = 8
     redraw()
     yield 5
     last = shoot('00_baseline')[1]
@@ -341,6 +341,11 @@ def run():
         ok, info = test(last, a)
         check(name, ok, shot=path, **info)
         last = a
+    # Material Preview is EEVEE's, with every engine.
+    sp.shading.type = 'MATERIAL'
+    yield 10  # it may compile its shaders
+    path, a = shoot('89_material_preview')
+    check('material_preview', a.std() > 0.02, shot=path, **stats(a))
     # Solid and back, then toggle quickly.
     sp.shading.type = 'SOLID'
     yield 1.5

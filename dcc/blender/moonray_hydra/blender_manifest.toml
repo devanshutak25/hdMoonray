@@ -5,10 +5,13 @@ version = "1.0.0"
 name = "MoonRay"
 tagline = "MoonRay path tracer as a Hydra render engine"
 maintainer = "Devanshu Tak"
+website = "https://github.com/devanshutak25/hdMoonray"
 type = "add-on"
+tags = ["Render"]
 blender_version_min = "5.3.0"
+blender_version_max = "5.4.0"  # excluded: the delegate is built for the USD library of 5.3
 license = ["SPDX:Apache-2.0"]
 platforms = ["windows-x64"]
 
 [permissions]
-files = "Loads the MoonRay renderer libraries from the local install"
+files = "Read textures and caches, write renders and temporary files"

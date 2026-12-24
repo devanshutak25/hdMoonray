@@ -111,7 +111,7 @@ def _prop(a):
 def _annotations():
     ann = {n: _prop(a) for n, a in SCENE_VARIABLES.items()}
     # hdMoonray's own setting (not a scene variable): how MoonRay runs its integrator.
-    ann['execution_mode'] = EnumProperty(name="Device", default='auto', items=[
+    ann['execution_mode'] = EnumProperty(name="Device", default='auto', description="What MoonRay renders on", items=[
         ('auto', "CPU (Automatic)", "Vectorized where supported"),
         ('vectorized', "CPU (Vectorized)", "SIMD (ISPC) integrator"),
         ('scalar', "CPU (Scalar)", "Scalar integrator: slower, for comparing"),
@@ -122,7 +122,7 @@ def _annotations():
         description="Square root of the samples per pixel in the viewport: 8 gives 64. 0 uses the render's sampling")
     ann['denoise'] = BoolProperty(name="Render", default=True, description="Denoise the final image (Combined pass)")
     ann['viewport_denoise'] = BoolProperty(name="Viewport", description="Denoise the viewport while it refines")
-    ann['denoiser'] = EnumProperty(name="Denoiser", default='oidn', items=[
+    ann['denoiser'] = EnumProperty(name="Denoiser", default='oidn', description="What removes the noise", items=[
         ('oidn', "OpenImageDenoise", "Intel's denoiser, on the GPU or CPU"),
         ('optix', "OptiX", "NVIDIA's denoiser; needs an NVIDIA GPU")])
     ann['use_deep'] = BoolProperty(name="Deep EXR", description="Also write a deep EXR of the beauty in final renders")
@@ -152,10 +152,12 @@ def _annotations():
     ann['use_split'] = BoolProperty(
         name="Split Across Machines", description="Render this machine's share of the samples of every frame. Each "
                                                   "share is a complete, noisier image; merge them afterwards")
-    ann['split_machines'] = IntProperty(name="Machines", default=2, min=2, soft_max=64)
+    ann['split_machines'] = IntProperty(name="Machines", default=2, min=2, soft_max=64,
+                                        description="How many machines share the samples")
     ann['split_machine'] = IntProperty(name="This Machine", default=1, min=1, soft_max=64,
                                        description="From 1; another one on each machine")
-    ann['bake_type'] = EnumProperty(name="Bake Type", items=[(k, v[0], "") for k, v in bake.TYPES.items()])
+    ann['bake_type'] = EnumProperty(name="Bake Type", description="What to bake",
+                                    items=[(k, v[0], "") for k, v in bake.TYPES.items()])
     ann['bake_margin'] = IntProperty(name="Margin", default=16, min=0, soft_max=64, subtype='PIXEL',
                                      description="Extend the result past the UV islands")
     ann['bake_ao_distance'] = FloatProperty(name="Distance", default=1.0, min=0.0, subtype='DISTANCE',
@@ -231,6 +233,11 @@ def _draw_motion_blur(layout, context):
 def _draw_textures(layout, context):
     _draw(layout, context.scene.moonray, ('texture_cache_size', 'texture_file_handles', None, 'texture_blur'))
     layout.operator('moonray.reload_textures')
+
+
+def _draw_memory(layout, context):
+    _draw(layout, context.scene.moonray, ('fast_geometry_update',))
+    layout.prop(context.scene.render, 'use_persistent_data', text="Persistent Data")
 
 
 def _draw_bake(layout, context):
@@ -341,7 +348,7 @@ PANELS = [
     ('film', "Film", False, _draw_film),
     ('performance', "Performance", False, ()),
     ('performance.textures', "Textures", True, _draw_textures),
-    ('performance.memory', "Memory", True, ('fast_geometry_update',)),
+    ('performance.memory', "Memory", True, _draw_memory),
     ('partial', "Partial Renders", False, ()),
     ('partial.checkpoints', "Checkpoints", True, _draw_checkpoints),
     ('partial.split', "Split Across Machines", True, _draw_split),
