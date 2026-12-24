@@ -6,7 +6,9 @@ Changes since 0.2.1. There is now a zip for each of Blender 5.3, Houdini 22.0 an
 
 ### All plug-ins
 
-- The zips are self-contained and include the licences of everything in them.
+- The zips are self-contained and include the licences of everything in them, NVIDIA's too.
+  `SHA256SUMS.txt` has their checksums.
+- They need Windows 11 and a processor with AVX2.
 - Scenes and textures load and save in folders with accents or other scripts in their names.
 
 ### Blender
@@ -57,8 +59,10 @@ Changes since 0.2.1. There is now a zip for each of Blender 5.3, Houdini 22.0 an
 - husk adds a light at the camera when it finds none in the scene, and may overlook geometry lights: use
   `--headlight none`.
 - Linear curves look flat, and brighter than in Karma.
-- Houdini's ramps work only with as many points as the default. MoonRay's display filter nodes have no effect in Houdini
+- Houdini's ramps work with up to 10 points. MoonRay's display filter nodes have no effect in Houdini
   and are not in the Tab menu.
 - Turn Write Checkpoints off while you work in Houdini's viewport.
+- Maya's module doesn't render from a folder with accents or other scripts in its path. Unzip it elsewhere and add that
+  folder to `MAYA_MODULE_PATH`.
 - Houdini's viewport and Maya's Render View have not been tried by hand.
 - More: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#known-limitations).

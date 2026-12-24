@@ -1,5 +1,6 @@
-"""Installs a zip of scripts/package.py like a user, into a new folder with a space in its name. Renders a small image
-with the host's command-line program, clean preferences and no other MoonRay in sight. Checks where the DLLs came from:
+"""Installs a zip of scripts/package.py like a user, into a new folder with a space in its name (and an accent, but not
+for Maya). Renders a small image with the host's command-line program, clean preferences and no other MoonRay in sight.
+Checks where the DLLs came from:
 
   python tests/package_check.py blender|houdini|maya OUT_DIR [ZIP]
 
@@ -136,7 +137,9 @@ def check(host, found, unpacked):
 
 
 def main():
-    host, out = sys.argv[1], Path(sys.argv[2]).resolve() / 'clean user'
+    host = sys.argv[1]
+    # mayapy can't open the module's scripts in a folder with an accent.
+    out = Path(sys.argv[2]).resolve() / ('clean user' if host == 'maya' else 'Zo\u00eb user')
     package = Path(sys.argv[3]) if len(sys.argv) > 3 else ROOT / f'build/dist/moonray_{host}_{version()}.zip'
     out.mkdir(parents=True)  # fails if it exists: an earlier run's files would pass for this one's
     system = os.environ['SystemRoot']

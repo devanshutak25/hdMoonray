@@ -14,3 +14,13 @@ dcc/blender/moonray_hydra/shader_nodes.json, dcc/blender/moonray_hydra/scene_var
 ports/
   Modified copies of ports from vcpkg (https://github.com/microsoft/vcpkg), Copyright (c) Microsoft Corporation,
   licensed under the MIT License (ports/LICENSE.txt).
+
+Release zips
+  Contain OpenMoonRay, built from the sources above with patches/, and the third-party libraries whose licences are in
+  the folder "licenses" of each zip. OpenImageIO, OpenColorIO, OpenVDB and Embree are modified as in ports/: their DLLs
+  are renamed.
+  bin/rendering_rt.dll, bin/denoiser.dll and shaders/OptixGPUPrograms.ptx contain parts of the NVIDIA CUDA Toolkit 12.8
+  and the NVIDIA OptiX SDK 8.0, Copyright NVIDIA Corporation, in object code. NVIDIA's terms apply to those parts, not the
+  Apache License: licenses/nvidia-cuda-EULA.txt and licenses/nvidia-optix-LICENSE.txt. Among others, they are for use
+  with NVIDIA GPUs, and not to be reverse engineered or distributed on their own.
+  bin/OpenImageDenoise_device_cuda.dll is Intel's build and contains parts of the CUDA Toolkit too.

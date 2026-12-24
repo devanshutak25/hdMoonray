@@ -43,14 +43,16 @@ Upstream MoonRay supports Linux/macOS only. The Windows port started from the co
 ```powershell
 pwsh -File scripts\build_release.ps1 -Jobs 8    # core, houdini, blender, maya and Houdini's node files into build\v1_final
 . scripts\env.ps1
-python scripts\package.py --install build\v1_final                      # three zips into build\dist
+python scripts\package.py --install build\v1_final                      # three zips and SHA256SUMS.txt into build\dist
 python tests\run.py --install build\v1_final --core build\v1_final\core
 ```
 
 `build_release.ps1` builds everything from `src\openmoonray` in folders of its own (`build\rel`), so
 `build\core` and `install` stay as they are. A second run builds only what changed; delete
 `build\rel` after changes in shared `.ispc` files. `package.py` stops if a delegate DLL is older than the newest
-commit of hdMoonray: commit first, then build.
+commit of hdMoonray: commit first, then build. It also stops if a DLL has no licence text or a file holds the path of your
+user folder. DLLs still name their build folder (`D:\hdMoonray`) in assertions and debug entries; only libcrypto would look
+for files there, so `package.py` points it to `C:\Program Files\Common Files\SSL`.
 
 ## Test commands
 
@@ -332,9 +334,7 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
   neither); see `dcc/blender/README.md`.
 - Arras distributed rendering and the Qt apps are not ported. Unit tests are off.
 - Houdini: the dome light is not visible to the camera.
-- Houdini's ramps: the delegate can't read the interpolation Houdini writes and keeps the default list, so MoonRay refuses
-  a ramp with another number of points than the default. Materials with ramps log an error even when they are fine, like
-  Base Material's `iridescence_interpolations: cannot convert TfToken to IntVector`.
+- Houdini's ramps work with up to 10 points (`RAMP_MAX_POINTS`), with one interpolation for all of them.
 - Display filter VOPs have no effect in Houdini: the delegate reads display filters from AOVs only. They are not in the
   Tab menu.
 - VOP parameters that name another object are hidden, as the delegate takes no node path: `projector`, `sss_trace_set`,
