@@ -7,9 +7,10 @@ import os
 import sys
 import time
 
+import hou
 import numpy as np
 from PIL import Image
-from pxr import Gf, Plug, Sdf, Usd, UsdAppUtils, UsdGeom, UsdImagingGL, UsdLux, UsdShade, Vt
+from pxr import Gf, Plug, Sdf, Usd, UsdAppUtils, UsdGeom, UsdImagingGL, UsdLux, UsdShade, UsdVol, Vt
 
 RENDERER = 'HdMoonrayRendererPlugin'
 OUT = sys.argv[1]
@@ -117,6 +118,68 @@ def combine(*names):
     filter_red('both')
 
 
+def smoke():
+    """A volume with a shader of Karma, which hdMoonray evaluates for each voxel: its colour is that of a field"""
+    global smoke_scale, smoke_at, smoke_glow, smoke_vdb
+    path = os.path.join(OUT, 'smoke.vdb').replace('\\', '/')
+    geo = hou.node('/obj').createNode('geo')
+    merged = geo.createNode('merge')
+    # The density is negative in the corners, as noise often makes it: that crashed.
+    for i, (name, code) in enumerate({'density': '1 - length(@P)', 'Cd.x': '@P.x < 0 ? 1 : 0.1', 'Cd.y': '0.3',
+                                      'Cd.z': '@P.x < 0 ? 0.1 : 1'}.items()):
+        box, values = geo.createNode('volume'), geo.createNode('volumewrangle')
+        box.setParms({'name': name, 'divsize': 0.1})
+        box.parmTuple('size').set((2, 2, 2))
+        values.setInput(0, box)
+        values.parm('snippet').set(f'@density = {code};')
+        values.parm('bindeach').set(1)
+        merged.setInput(i, values)
+    vdb = geo.createNode('convertvdb')
+    vdb.setInput(0, merged)
+    vdb.parm('conversion').set('vdb')
+    vdb.geometry().saveToFile(path)
+
+    volume = UsdVol.Volume.Define(stage, '/world/smoke')
+    smoke_at = volume.AddTranslateOp()
+    smoke_at.Set((-0.5, 1.2, 2))
+    for name in 'density', 'Cd_x', 'Cd_y', 'Cd_z':
+        field = UsdVol.OpenVDBAsset.Define(stage, f'/world/smoke/{name}')
+        field.CreateFilePathAttr(path)
+        field.CreateFieldNameAttr(name.replace('_', '.'))
+        volume.CreateFieldRelationship(name, field.GetPath())
+
+    def node(name, shader_class, **inputs):
+        shader = UsdShade.Shader.Define(stage, f'/materials/smoke/{name}')
+        shader.CreateIdAttr(shader_class)
+        for n, value in inputs.items():
+            kind = {str: Sdf.ValueTypeNames.String, float: Sdf.ValueTypeNames.Float}.get(
+                type(value), Sdf.ValueTypeNames.Color3f)
+            made = shader.CreateInput(n, kind)
+            made.ConnectToSource(value) if isinstance(value, UsdShade.Output) else made.Set(value)
+        return shader.CreateOutput('out', Sdf.ValueTypeNames.Token)
+
+    material = UsdShade.Material.Define(stage, '/materials/smoke')
+    density = node('scale', 'ND_multiply_float', in2=2.0,
+                   in1=node('density', 'ND_geompropvalue_float', geomprop='density', default=0.0))
+    colour = node('colour', 'ND_multiply_color3FA', in2=density, in1=node('Cd', 'ND_geompropvalue_color3', geomprop='Cd'))
+    material.CreateVolumeOutput('kma').ConnectToSource(node('volume', 'kma_volume', scattering=colour, emission=(0, 0, 0)))
+    smoke_scale = stage.GetPrimAtPath('/materials/smoke/scale').GetAttribute('inputs:in2')
+    smoke_glow = stage.GetPrimAtPath('/materials/smoke/volume').GetAttribute('inputs:emission')
+    for name, shader_class in ('smoke_of_moonray', 'BaseVolume'), ('smoke_of_vdb', 'VdbVolume'):
+        other = UsdShade.Shader.Define(stage, f'/materials/{name}/shader')
+        other.CreateIdAttr(shader_class)
+        UsdShade.Material.Define(stage, f'/materials/{name}').CreateVolumeOutput('moonray').ConnectToSource(
+            other.CreateOutput('volume', Sdf.ValueTypeNames.Token))
+    smoke_vdb = other.GetPrim()
+    other = UsdShade.Shader.Get(stage, '/materials/smoke_of_moonray/shader')
+    other.CreateInput('diffuse_color', Sdf.ValueTypeNames.Color3f).Set((0.1, 0.9, 0.9))
+    smoke_material('/materials/smoke')
+
+
+def smoke_material(path):
+    UsdShade.MaterialBindingAPI.Apply(stage.GetPrimAtPath('/world/smoke')).Bind(UsdShade.Material.Get(stage, path))
+
+
 def curves(basis, counts, points):
     c = UsdGeom.BasisCurves.Define(stage, '/world/curves')
     c.CreateTypeAttr('cubic')
@@ -216,6 +279,27 @@ EDITS = {  # name: (edit, whether the image has to change)
     'two lobes': (lambda: red.CreateSpecularAttr(4.0), True),
     'other class with two lobes': (lambda: light_filter('both', 'IntensityLightFilter', intensity=0.2), True),
     'no filter': (lambda: filter_red(), True),
+    'smoke': (smoke, True),
+    'thicker smoke': (lambda: smoke_scale.Set(4), True),
+    'move smoke': (lambda: smoke_at.Set((0.5, 1.5, 2)), True),  # a map in its shader has to follow
+    'glowing smoke': (lambda: smoke_glow.Set((0, 1.5, 0)), True),
+    'other field': (lambda: stage.GetPrimAtPath('/world/smoke/Cd_x').GetAttribute('fieldName').Set('Cd.z'), True),
+    'smoke of MoonRay': (lambda: smoke_material('/materials/smoke_of_moonray'), True),
+    # The default glow of VdbVolume doesn't count without an emission field, but that is a rule for this class only
+    'smoke of VdbVolume': (lambda: smoke_material('/materials/smoke_of_vdb'), True),
+    'BaseVolume in place': (lambda: (smoke_vdb.GetAttribute('info:id').Set('BaseVolume'), smoke_vdb.CreateAttribute(
+        'inputs:emission_color', Sdf.ValueTypeNames.Color3f).Set((1, 0, 0))), True),
+    'VdbVolume in place': (lambda: smoke_vdb.GetAttribute('info:id').Set('VdbVolume'), True),
+    'VdbVolume with a glow': (lambda: smoke_vdb.CreateAttribute('inputs:incandescence_gain_mult',
+                                                                Sdf.ValueTypeNames.Color3f).Set((0, 2, 0)), True),
+    'VdbVolume without it': (lambda: smoke_vdb.RemoveProperty('inputs:incandescence_gain_mult'), True),
+    'smoke of Karma': (lambda: smoke_material('/materials/smoke'), True),
+    'smoke without material': (lambda: UsdShade.MaterialBindingAPI(stage.GetPrimAtPath('/world/smoke')).UnbindAllBindings(),
+                               True),
+    'smoke of Karma again': (lambda: smoke_material('/materials/smoke'), True),
+    'hide smoke': (lambda: UsdGeom.Imageable(stage.GetPrimAtPath('/world/smoke')).MakeInvisible(), True),
+    'show smoke': (lambda: UsdGeom.Imageable(stage.GetPrimAtPath('/world/smoke')).MakeVisible(), True),
+    'remove smoke': (lambda: stage.RemovePrim('/world/smoke'), True),
     'shutter': (lambda: (camera.CreateShutterOpenAttr(0), camera.CreateShutterCloseAttr(1)), False),
     'camera': (lambda: camera.GetOrderedXformOps()[0].Set((2, 2, 8)), True),
     'no lights': (lambda: [stage.RemovePrim(p) for p in ('/lights/key', '/lights/red')], True),
