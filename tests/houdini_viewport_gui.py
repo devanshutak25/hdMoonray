@@ -365,6 +365,8 @@ def script():
     next(d for d in hou.ui.desktops() if d.name() == 'Solaris').setAsCurrent()
     yield 3
     build()
+    if pixels(True).std() < 0.01:  # Windows doesn't draw windows then
+        return check('screen', False, error='The window is blank: is the screen locked or off?')
     viewer = hou.ui.paneTabOfType(hou.paneTabType.SceneViewer)
     viewer.setPwd(stage)
     viewer.referencePlane().setIsVisible(False)
