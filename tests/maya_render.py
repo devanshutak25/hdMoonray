@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 
+os.environ["MAYA_DISABLE_CER"] = "1"  # or the crash below shows a dialog
 import maya.standalone
 
 maya.standalone.initialize()
