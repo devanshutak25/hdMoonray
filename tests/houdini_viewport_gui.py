@@ -295,6 +295,20 @@ def flipbook():
     check('flipbook_image', len(colors) > 10, colors=len(colors))
 
 
+def final_files():
+    """The viewport gets the settings of the final render, but must not write over its files"""
+    checkpoint, deep = OUT / 'checkpoint.exr', OUT / 'deep.exr'
+    for file in checkpoint, deep:
+        file.write_bytes(b'of a final render')
+    settings(use_checkpoint=True, checkpoint_file=checkpoint.as_posix(), checkpoint_interval=0.1)()
+    yield from settled()
+    settings(use_checkpoint=False, use_deep=True, deep_file=deep.as_posix())()
+    yield from settled()
+    settings(use_deep=False)()
+    check('final_files_kept', all(f.read_bytes() == b'of a final render' for f in (checkpoint, deep)),
+          checkpoint=checkpoint.stat().st_size, deep=deep.stat().st_size)
+
+
 def undo_delete():
     with hou.undos.group('delete the ball'):
         node('ball').destroy()
@@ -324,6 +338,7 @@ STEPS = [
     ('frame_back', lambda: hou.setFrame(1), differs),
     ('settings_samples', settings(pixel_samples=3), same),
     ('settings_samples_back', settings(pixel_samples=2), same),
+    ('final_files', final_files, same),
     ('karma', renderer('Karma CPU'), None),
     ('karma_to_moonray', renderer('MoonRay'), differs),
     ('gl', renderer('Houdini VK'), None),

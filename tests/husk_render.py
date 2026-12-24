@@ -99,6 +99,15 @@ def engine_checkpoints(stage, out):
     small.finish()
     report('a checkpoint that was moved away is written again', wrote and (out / 'small.exr').is_file(), wrote)
 
+    # Houdini's viewport gets the render settings of the final render, and would replace its file.
+    kept = out / 'kept.exr'
+    kept.write_bytes(b'of a final render')
+    viewport = Engine(stage)
+    viewport.set(houdini__interactive='normal', moonray__checkpointFile=kept.as_posix(), moonray__resumeRender=True, **steps)
+    finished = viewport.finish()
+    report("a viewport leaves the final render's checkpoint alone",
+           finished and kept.read_bytes() == b'of a final render', (finished, kept.stat().st_size))
+
 
 def engine_settings(stage, out):
     """Settings that MoonRay can't use change nothing."""
@@ -325,6 +334,40 @@ def husk(name, settings, *args, scene=SCENE, seconds=200):
 
 def check_checkpoints():
     engine('checkpoints')
+    import OpenImageIO as oiio
+
+    def samples():
+        image = oiio.ImageInput.open(str(file)) if file.is_file() else None
+        return image.spec().getattribute('progressCheckpointTileSamples') if image else None
+
+    file, scene, found = OUT / 'husk_checkpoint.exr', OUT / 'husk_checkpoint.usda', []
+    file.unlink(missing_ok=True)
+    for resume, n in ((False, 4), (True, 8)):
+        scene.write_text(f'''#usda 1.0
+(
+    subLayers = [@{SCENE.as_posix()}@]
+)
+over "Render"
+{{
+    over "plain"
+    {{
+        string moonray:checkpointFile = "{file.as_posix()}"
+        bool moonray:resumeRender = {int(resume)}
+        int moonray:sceneVariable:pixel_samples = {n}
+    }}
+}}
+''')
+        code, pixels, log = husk(f'husk_checkpoint_{n}', 'plain', scene=scene)
+        found.append((code, samples(), float(pixels['beauty.G'].mean()) if pixels else None))
+        if not resume and file.is_file():  # its samples made black: a quarter of those of the resumed render
+            source = oiio.ImageBuf(str(file))
+            black = oiio.ImageBufAlgo.mul(source, [0.0 if c.startswith('checkpoint_beauty') else 1.0
+                                                   for c in source.spec().channelnames])
+            black.copy_metadata(source)
+            black.write(str(file), oiio.FLOAT)
+    (first, written, light), (second, more, part) = found
+    check('husk writes a checkpoint, and goes on from it', (first, written, second, more) == (0, 64 * 16, 0, 64 * 64)
+          and abs(part / light - 0.75) < 0.05, found)
 
 
 def check_settings():
