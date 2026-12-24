@@ -86,5 +86,6 @@ Compared with [hcycles](https://github.com/devanshutak25/hcycles) (Cycles for Ho
 
 - **MoonRay has no equivalent:** shadow catcher, holdout, per-light bounce limits, OSL, path guiding, DLSS, shadow colors.
 - **Blender's Hydra export doesn't send it:** point clouds, per-instance attributes.
-- **Not done:** motion blur of volumes and in the viewport; textured world volumes; baking from selected to active; resuming a
-  stopped render; choosing GPU devices; stopping farm renders on missing textures.
+- **Not done:** motion blur of volumes; motion blur in the viewport, where Blender sends one time sample and lets
+  engines change the frame only in final renders (Cycles' has none either); textured world volumes; baking from selected
+  to active; resuming a stopped render; choosing GPU devices; stopping farm renders on missing textures.

@@ -1,6 +1,6 @@
-"""Installs a zip of scripts/package.py like a user, into a new folder with a space in its name (and an accent, but not
-for Maya). Renders a small image with the host's command-line program, clean preferences and no other MoonRay in sight.
-Checks where the DLLs came from:
+"""Installs a zip of scripts/package.py like a user, into a new folder with a space and an accent in its name. Renders a
+small image with the host's command-line program, clean preferences and no other MoonRay in sight. Checks where the DLLs
+came from:
 
   python tests/package_check.py blender|houdini|maya OUT_DIR [ZIP]
 
@@ -8,6 +8,7 @@ ZIP: build/dist/moonray_<host>_<version>.zip. Needs OpenImageIO and numpy in Pyt
 HDMOONRAY_BLENDER, HDMOONRAY_HUSK, HDMOONRAY_MAYA: another blender.exe, husk.exe, mayapy.exe."""
 import ctypes
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -36,7 +37,9 @@ bpy.ops.render.render(write_still=True)
 '''
 # Maya's processes are moonray.exe, denoise.exe and MayaUSD's oiiotool.exe too.
 MAYA_SCRIPT = '''
-import maya.standalone, os, sys
+import os, sys
+os.environ['MAYA_DISABLE_CER'] = '1'  # or the crash below shows a dialog
+import maya.standalone
 maya.standalone.initialize()
 import maya.cmds as cmds
 cmds.loadPlugin("moonrayForMaya")
@@ -48,7 +51,7 @@ cmds.move(0, 0, 6, camera)
 moonray_maya.ensure_settings()
 for name, value in (("pixel_samples", 2), ("threads", int(sys.argv[2])), ("denoise", True), ("cryptomatte", 1)):
     cmds.setAttr("defaultRenderGlobals.moonray_" + name, value)
-moonray_maya.render_frame(camera, 64, 48, sys.argv[1])
+moonray_maya.render_frame(camera, 64, 48, os.path.abspath(sys.argv[1]).replace(chr(92), "/"))
 sys.stdout.flush()
 os._exit(0)  # maya.standalone can crash while it shuts down
 '''
@@ -138,8 +141,7 @@ def check(host, found, unpacked):
 
 def main():
     host = sys.argv[1]
-    # mayapy can't open the module's scripts in a folder with an accent.
-    out = Path(sys.argv[2]).resolve() / ('clean user' if host == 'maya' else 'Zo\u00eb user')
+    out = Path(sys.argv[2]).resolve() / 'Zo\u00eb user'
     package = Path(sys.argv[3]) if len(sys.argv) > 3 else ROOT / f'build/dist/moonray_{host}_{version()}.zip'
     out.mkdir(parents=True)  # fails if it exists: an earlier run's files would pass for this one's
     system = os.environ['SystemRoot']
@@ -169,7 +171,7 @@ def main():
             env['MAYA_APP_DIR'] = str(out / 'maya')
             script = out / 'render.py'
             script.write_text(MAYA_SCRIPT)
-            found = run('render', [MAYAPY, script, image.as_posix(), THREADS], env, out)
+            found = run('render', [MAYAPY, script.name, image.name, THREADS], env, out)
             programs = {name for _, name in found}
             assert {'moonray.exe', 'denoise.exe'} <= programs, programs
             # oiiotool.exe gave them this name. It can end before watch() sees it.
@@ -177,6 +179,9 @@ def main():
     assert unpacked.is_dir(), f'{unpacked} is missing: {package} has another layout'
     colour = [p for n, p in read(image).items() if n.rpartition('.')[2] in ('R', 'G', 'B')]
     assert colour and max(p.max() for p in colour) > 0.01, f'{image} is black'
+    # Maya's processes find the module through a link, where its own path isn't ASCII.
+    linked = re.compile(r'^.*\\moonray_maya_[^\\]+\\module(?=\\)')
+    found = {k: {Path(linked.sub(lambda _: str(unpacked), str(p))) for p in v} for k, v in found.items()}
     check(host, found, unpacked)
     print('MOONRAY_TEST_OK', image)
 

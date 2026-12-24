@@ -12,7 +12,7 @@
 ### Download
 | File | For |
 |---|---|
-| `moonray_blender_1.0.0.zip` | Blender 5.3 |
+| `moonray_blender_1.0.0.zip` | Blender 5.3 only, not 5.4 |
 | `moonray_houdini_1.0.0.zip` | Houdini 22.0 (tested with 22.0.429 and 22.0.508) |
 | `moonray_maya_1.0.0.zip` | Maya 2026 with MayaUSD 0.34.5 |
 | `SHA256SUMS.txt` | Checksums of the zips |
@@ -29,10 +29,11 @@ You need Windows 11 and a processor with AVX2. Houdini and Maya also need a rece
 [Install and first render](https://github.com/devanshutak25/hdMoonray/blob/v1.0.0/README.md#install) · [Known issues](https://github.com/devanshutak25/hdMoonray/blob/v1.0.0/README.md#known-issues) · [Changelog](https://github.com/devanshutak25/hdMoonray/blob/v1.0.0/CHANGELOG.md) · [Report a problem](https://github.com/devanshutak25/hdMoonray/issues)
 
 ### Good to know
-- Houdini's viewport and Maya's Render View have only been tested by scripts or in batch, not by hand.
-- Maya: final frames only, always as EXR. There is no viewport renderer. The module needs a folder without accents or other scripts in its path.
+- Houdini's viewport, and Maya's Render View, Render Sequence and Batch Render, are tested by scripts in the real windows.
+- Houdini: motion blur in the viewport needs time samples, as with Karma: files with samples blur; for LOP or SOP animation add a Motion Blur LOP and set its Camera Prim, or have a Render Settings LOP before it.
+- Blender: rendered viewports take turns, and have no motion blur.
+- Maya: final frames only, always as EXR. There is no IPR or viewport renderer. A region render is black outside the region.
 - One Cryptomatte type per render.
-- husk can end with exit code 0xC0000409 after it has written its image. The image is fine.
 - The zips contain NVIDIA code under NVIDIA's terms: see `NOTICE` and `licenses` in each zip.
 
 Based on [OpenMoonRay](https://github.com/OpenMoonRay/openmoonray) by DreamWorks Animation, and on the [Moonraker](https://github.com/mnraker) Windows port by Alex Fuller and Alex Santo. Not affiliated with or endorsed by DreamWorks Animation, the Blender Foundation, SideFX, Autodesk or NVIDIA.

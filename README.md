@@ -16,7 +16,7 @@ Read the [known issues](#known-issues) first. What changed: [CHANGELOG.md](CHANG
 | System | Windows 11 (64-bit). Not tested on Windows 10. No Linux or macOS builds here |
 | Processor | Any with AVX2: Intel from 2013 (Haswell), AMD from 2015 (Excavator) and all Ryzen. AVX-512 isn't needed |
 | GPU | Optional. XPU mode traces rays on an NVIDIA RTX GPU and shades on the CPU. Use driver 570 or newer; tested only on an RTX 4090. Without a usable GPU, MoonRay renders on the CPU and says so in its log |
-| Blender | 5.3 |
+| Blender | 5.3 only, not 5.4 |
 | Houdini | 22.0, tested in 22.0.429 and 22.0.508. Not 21 or 22.5 |
 | Maya | 2026, with MayaUSD that has USD 0.25.5, such as 0.34.5 |
 | Runtime | [Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe), a recent version, for Houdini and Maya. Blender brings its own |
@@ -34,8 +34,8 @@ compare with `Get-FileHash <zip>` in PowerShell.
 3. **First render:** in Render Properties, set Render Engine to **MoonRay** and press F12. For the GPU, set
    Device to **GPU + CPU (XPU)**.
 
-Update: turn the add-on off, restart Blender, then install the new zip. Uninstall: Preferences > Add-ons > MoonRay >
-Uninstall. Blender can't delete libraries it has loaded, so turn the add-on off and restart first.
+Update: install the new zip over the old one, then restart Blender. Uninstall: Preferences > Add-ons > MoonRay > Uninstall.
+It works while MoonRay is loaded; Blender deletes the remaining files at the next start.
 
 ### Houdini
 
@@ -62,24 +62,25 @@ Uninstall or update: close Maya and delete `moonray.mod` and `moonray_maya`.
 
 | Host | State |
 |---|---|
-| Blender | Final, viewport and preview renders, Blender and MoonRay shader nodes, physical skies, volumes, light filters, passes, light groups, Cryptomatte, motion blur, denoising, baking, checkpoints. Full list: [dcc/blender/README.md](dcc/blender/README.md) |
-| Houdini | Renders from the USD Render ROP and husk: MoonRay shader nodes and a material builder, LOPs for render settings and light filters, light linking, geometry lights, light filters, displacement, curves, volumes (VDB files and Houdini's own, also straight from SOPs), AOVs from render vars, Cryptomatte with names, deep images, camera exposure, motion blur of objects, deforming meshes and instancers. Interactive edits pass scripted tests, but **the viewport has not been tried by hand** |
-| Maya | Final frames only: Maya and Arnold standard surfaces, textures, displacement, lights, motion blur, AOVs, light groups, Cryptomatte, denoising. Tested on small scenes in batch, **not in the Render View or on production scenes**. See [dcc/maya/README.md](dcc/maya/README.md) |
+| Blender | Final, viewport and preview renders, Material Preview shading, Blender and MoonRay shader nodes, physical skies, volumes, light filters, passes, light groups, Cryptomatte, motion blur, denoising, baking, checkpoints. Full list: [dcc/blender/README.md](dcc/blender/README.md) |
+| Houdini | Renders in the Solaris viewport, from the USD Render ROP and in husk: MoonRay shader nodes and a material builder, LOPs for render settings and light filters, light linking, geometry lights, light filters, displacement, curves, volumes (VDB files and Houdini's own, also straight from SOPs), AOVs from render vars, Cryptomatte with names, deep images, camera exposure, motion blur of objects, deforming meshes and instancers. The viewport is tested by a script in Houdini's real window |
+| Maya | Final frames only: Maya and Arnold standard surfaces, textures, displacement, lights, motion blur, AOVs, light groups, Cryptomatte, denoising, particle instancers, sphere particles, smooth NURBS curves. The Render View, Render Sequence and Batch Render are tested in Maya's window, on small scenes, **not on those of a real production**. See [dcc/maya/README.md](dcc/maya/README.md) |
 
 ## Known issues
 
 The ones most likely to matter. All: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#known-limitations) and
 [Maya's limits](dcc/maya/README.md#limits).
 
-- **Processor without AVX2:** the host closes without a message when MoonRay loads (Houdini itself needs AVX2).
+- **Processor without AVX2:** Blender and Maya say that MoonRay can't load. Houdini itself needs AVX2.
 - **Cryptomatte:** one type (object, material or asset) per render.
-- **Blender:** no shadow catcher or holdout; some shader nodes are approximated, with a message on the console. No motion blur
-  in the viewport.
-- **Houdini:** husk sometimes ends with exit code 0xC0000409 after it has written its image. The image is fine. husk may
-  also add a light at the camera when it overlooks geometry lights: use `--headlight none`. Turn Write Checkpoints off while
-  you work in the viewport.
-- **Maya:** no viewport renderer; output is always EXR. The module doesn't render from a folder with accents or other
-  scripts in its path, such as a user name: unzip it elsewhere and add that folder to `MAYA_MODULE_PATH`.
+- **Blender:** no shadow catcher or holdout; some shader nodes are approximated, with a message on the console. No
+  motion blur in the viewport. Rendered viewports take turns.
+- **Houdini:** Motion blur in the viewport needs time samples, as with Karma: files with samples blur; for LOP or SOP
+  animation add a Motion Blur LOP and set its Camera Prim, or have a Render Settings LOP before it. husk may add a light
+  at the camera when it overlooks geometry lights: use `--headlight none`. Ramps use at most 10 points. Spheres look
+  faceted in the viewport. Turn Write Checkpoints off while you work there.
+- **Maya:** no IPR or viewport renderer; output is always EXR. A region render is black outside the region. Unsupported
+  objects are left out with a warning.
 
 ## Report a problem
 

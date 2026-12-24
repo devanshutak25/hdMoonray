@@ -8,7 +8,7 @@ Changes since 0.2.1. There is now a zip for each of Blender 5.3, Houdini 22.0 an
 
 - The zips are self-contained and include the licences of everything in them, NVIDIA's too.
   `SHA256SUMS.txt` has their checksums.
-- They need Windows 11 and a processor with AVX2.
+- They need Windows 11 and a processor with AVX2. Blender and Maya refuse to load MoonRay without it, with a message.
 - Scenes and textures load and save in folders with accents or other scripts in their names.
 
 ### Blender
@@ -17,6 +17,7 @@ Changes since 0.2.1. There is now a zip for each of Blender 5.3, Houdini 22.0 an
 - Materials are closer to Cycles: maths nodes, muted nodes, coat tint, metals without specular, world-space displacement.
 - The Diffuse and Glossy influence of a light takes any value, not only 0 and 1, and is in the Light panel. Cycles
   ignores both.
+- Material Preview shading works with MoonRay as the render engine.
 - Fog with a textured anisotropy stays, with a warning, instead of disappearing.
 
 ### Houdini
@@ -41,6 +42,10 @@ Changes since 0.2.1. There is now a zip for each of Blender 5.3, Houdini 22.0 an
 - The camera's exposure works, and the render settings can turn depth of field off.
 - Render vars keep the format they ask for: integers, half floats, 8 bits.
 - Geometry subsets can be animated, and hiding an instancer hides its instances.
+- Dome lights show as background with Visible in Camera (light) or Lights Visible in Camera (render settings).
+- husk exits fast after a render, as with Karma. That should avoid the exit code 0xC0000409 it sometimes ended with after
+  writing its image, but the crash was too rare to prove it.
+- The viewport is tested by a script in Houdini's real window.
 - Renders longer than the snapshot interval (5 minutes) no longer start again from zero. A frame that fails stops husk
   with an error.
 
@@ -50,19 +55,22 @@ Changes since 0.2.1. There is now a zip for each of Blender 5.3, Houdini 22.0 an
   material.
 - New: denoising, adaptive sampling and render regions.
 - Arnold's image node and mesh light render.
+- Particle instancers, sphere particles and smooth NURBS curves render. Unsupported objects are left out with a warning.
+- The Render View, Render Sequence and Batch Render are tested in Maya's window.
+- The module works from folders with accents.
 - What MoonRay reports shows in the Script Editor. Rendering ends with Maya, even if Maya is killed.
 
 ### Known limits
 
 - One Cryptomatte type per render.
-- husk sometimes ends with exit code 0xC0000409 after it has written its image. The image is fine.
 - husk adds a light at the camera when it finds none in the scene, and may overlook geometry lights: use
   `--headlight none`.
 - Linear curves look flat, and brighter than in Karma.
-- Houdini's ramps work with up to 10 points. MoonRay's display filter nodes have no effect in Houdini
-  and are not in the Tab menu.
+- Houdini: ramps use at most 10 points. MoonRay's display filter nodes have no effect and are not in the Tab menu.
+  Spheres look faceted in the viewport.
+- Houdini: motion blur in the viewport needs time samples, as with Karma: files with samples blur; for LOP or SOP
+  animation add a Motion Blur LOP and set its Camera Prim, or have a Render Settings LOP before it.
 - Turn Write Checkpoints off while you work in Houdini's viewport.
-- Maya's module doesn't render from a folder with accents or other scripts in its path. Unzip it elsewhere and add that
-  folder to `MAYA_MODULE_PATH`.
-- Houdini's viewport and Maya's Render View have not been tried by hand.
+- Blender: rendered viewports take turns, and have no motion blur.
+- Maya: no IPR. A region render is black outside the region.
 - More: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#known-limitations).

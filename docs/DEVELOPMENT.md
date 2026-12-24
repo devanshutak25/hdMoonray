@@ -16,7 +16,7 @@ hdMoonray (Hydra delegate)  <- built once per DCC, against that DCC's USD
         |
   Houdini 22 (USD 26.05)  Solaris render delegate + upstream's VOPs, rebuilt + our LOPs and tabs (dcc/houdini)
   Blender 5.3 (usd_ms)    Python add-on subclassing bpy.types.HydraRenderEngine
-  Maya 2026 (USD 25.05)   MayaUSD export -> hdMoonray render; IPR later via maya-hydra
+  Maya 2026 (USD 0.25.5)  MayaUSD export -> hdMoonray render; IPR later via maya-hydra
 ```
 
 Upstream MoonRay supports Linux/macOS only. The Windows port started from the community Moonraker port
@@ -95,6 +95,8 @@ it checks. Only when named:
   `blender_lights`, `blender_material_gallery`, `blender_materials`, `blender_showcase`, `blender_world`;
 - opening a Blender window: `blender_ui` (screenshots of the Properties tabs and some nodes, to review the layout) and
   `blender_viewport_gui` (checks the viewport by screenshot);
+- opening Houdini or Maya: `houdini_viewport_gui` and `maya_render_view`. Don't run other Houdini tests beside the first:
+  hython and husk waited until Houdini closed;
 - needing the zips of `scripts\package.py` in `build\dist`: `package_blender`, `package_houdini`, `package_maya`. Each
   installs one in a new folder, renders with it and checks where the DLLs came from.
 
@@ -330,11 +332,15 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
   render vars of a second type are black. `RndrRenderer.cc` declares three `pbr::CryptomatteBuffer` methods itself
   (`Cryptomatte.h` isn't installed; `shortcut:` comment).
 - Emissive light group labels follow the material: it gets none if its objects are in different groups.
-- No motion blur for volumes or the viewport; no shadow catcher or holdout (MoonRay has
-  neither); see `dcc/blender/README.md`.
+- No motion blur for volumes; no shadow catcher or holdout (MoonRay has neither); see `dcc/blender/README.md`.
+- No motion blur in Blender's viewport: Blender sends one time sample and lets engines change the frame only in final
+  renders. Cycles' viewport has none either.
+- Houdini: motion blur in the viewport needs time samples, as with Karma: files with samples blur; for LOP or SOP
+  animation add a Motion Blur LOP and set its Camera Prim, or have a Render Settings LOP before it.
+- Houdini: spheres (UsdGeomSphere) look faceted in the viewport: refine level 1, where Karma draws a smooth one.
 - Arras distributed rendering and the Qt apps are not ported. Unit tests are off.
-- Houdini: the dome light is not visible to the camera.
-- Houdini's ramps work with up to 10 points (`RAMP_MAX_POINTS`), with one interpolation for all of them.
+- Houdini: dome lights show as background with Visible in Camera (light) or Lights Visible in Camera (render settings).
+- Houdini's ramps use at most 10 points (`RAMP_MAX_POINTS`), with one interpolation for all of them.
 - Display filter VOPs have no effect in Houdini: the delegate reads display filters from AOVs only. They are not in the
   Tab menu.
 - VOP parameters that name another object are hidden, as the delegate takes no node path: `projector`, `sss_trace_set`,
@@ -358,8 +364,9 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
 - Linear curves are shaded as flat ribbons and come out brighter than in Karma.
 - husk lights a scene without lights by itself, from the camera. It can miss geometry lights and add that light to them:
   `--headlight none` turns it off.
-- husk sometimes aborts when it ends, with exit code 0xC0000409, after its image is written: USD frees its cached stages
-  through TBB, too late. Older builds do it too. Run it again if a farm goes by the exit code.
+- husk sometimes aborted when it ended, with exit code 0xC0000409, after its image was written: USD frees its cached
+  stages through TBB, too late. It now exits fast, as with Karma (`husk.fast-exit` in `UsdRenderers.json`), which skips
+  that. This is by design, not measured: the abort didn't come back in 20 renders without it either.
 - Displacement on a polygon mesh without normals is stepped, as it goes along the faces' normals; Karma smooths them.
   Give the mesh normals or subdivide it.
 - Creased edges of subdivision surfaces have a thin dark line (a pixel wide, wider on instances of dense meshes seen
