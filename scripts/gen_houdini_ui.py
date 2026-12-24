@@ -1097,9 +1097,9 @@ Modified:     Wed Dec 23 00:00:00 2026
       <contextOpType>$HDA_TABLE_AND_NAME</contextOpType>
     </toolMenuContext>
     <toolSubmenu>MoonRay</toolSubmenu>
-    <script scriptType="python"><![CDATA[import loptoolutils
+    <script scriptType="python"><![CDATA[import moonray_lops
 
-loptoolutils.genericTool(kwargs, '$HDA_NAME')]]></script>
+moonray_lops.create(kwargs, '$HDA_NAME')]]></script>
   </tool>
 </shelfDocument>
 '''}

@@ -446,7 +446,7 @@ def check_deep():
 
 
 def check_grids():
-    engine('grids')
+    engine('grids', 1200)  # reads 20 million voxels in Python: minutes on a busy machine
 
 
 def check_volumes():

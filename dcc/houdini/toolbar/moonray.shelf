@@ -13,7 +13,7 @@
 import loptoolutils
 import moonray_lops
 
-settings = loptoolutils.genericTool(kwargs, 'moonray::rendersettings::1.0')
+settings = moonray_lops.create(kwargs, 'moonray::rendersettings::1.0')
 kwargs['inputnodename'] = settings.name()
 kwargs['inputs'] = [(settings.name(), 0)]
 kwargs['nodepositionx'] = str(settings.position().x())
