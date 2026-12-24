@@ -348,9 +348,25 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
 - Houdini's Depth AOV is infinite where nothing is.
 - Material AOVs of labelled objects need three dots: `'name'...albedo`.
 - Nodes in scenes from before may keep their old "Moonray" tab until they are made again.
-- Checkpoints are for final renders: turn Write Checkpoints off while you work in Houdini's viewport. No deep image is
-  written with them.
-- Volumes: the fields of a USD volume must be named density, velocity or emission; others are ignored.
+- Checkpoints are for final renders: Houdini's viewport neither writes nor reads them, nor writes deep files. No deep image
+  is written with checkpoints.
+- MoonRay's volume shaders read the fields density and emission. `primvars:moonray:density_grid` and
+  `primvars:moonray:emission_grid` on the volume name others. Without those, a shader that glows takes flame, heat or
+  temperature for its emission, and a volume without density takes another field for it.
+- VdbVolume: a white `incandescence_gain_mult` (1, 1, 1) counts as the default, also when it is authored. It stays dark
+  without an emission field.
+- Fire outside the smoke is missing with MoonRay's own shaders, and with Karma's when temperature and density have
+  different voxel sizes.
+- Karma's volume shaders (`kma_pyroshader`, `kma_pyropreview`, `kma_volume`, `ND_volume`) are evaluated for each voxel
+  (`VolumeNetwork.cc`, `VolumeFile::bake()`), again on every edit of the material. They need more memory: 2.2 GB for a
+  constant grid of 512^3, against 1.1 GB with MoonRay's shaders.
+  - Nodes it doesn't know, such as noise, count as 1, with a warning. Karma's shadow colour is ignored.
+  - Instanced volumes get the average colour if it varies.
+  - Fire is 16 to 25 % brighter than Karma's at normal density, and 39 % darker in very dense smoke.
+- Houdini: objects without a material are about twice as bright as in Karma, whose default material reflects about 0.4 of
+  displayColor. Explicit materials match within 1 %.
+- Houdini's interface may stutter while the viewport renders and the CPU is full: MoonRay uses every logical processor but
+  one.
 - Mesh lights (MeshLightAPI, GeometryLight): a light the camera sees is added to what is behind it, instead of hiding it.
   Instanced meshes give no light, with a warning. One material per lamp: geometry subsets don't tint the light.
 - Lights with different `inputs:diffuse` and `inputs:specular` (Blender: Influence) become two lights in MoonRay. Volumes
@@ -376,7 +392,8 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
   MoonRay's driver, and renders again.
 - Several renderers in one process take turns (`RndrRenderer`, `sDriverMutex`), as MoonRay has one render driver. A viewport
   gives way to final renders and previews, then starts again; a preview waits for a running final render; after a
-  cancelled render the next one can wait 2 s. Tested with nested previews and two Hydra engines, not with real windows.
+  cancelled render the next one can wait 2 s. Tested with nested previews, two Hydra engines, and two viewers in
+  Houdini's window.
 - With Persistent Data: passes that are turned off go on rendering until the engine is
   freed; a moved camera loads geometry and shaders again, so that Normal and Position stay in camera space.
 - Orbiting a viewport doesn't do that: Normal and Position stay in the space of its first camera.

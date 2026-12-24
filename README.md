@@ -63,7 +63,7 @@ Uninstall or update: close Maya and delete `moonray.mod` and `moonray_maya`.
 | Host | State |
 |---|---|
 | Blender | Final, viewport and preview renders, Material Preview shading, Blender and MoonRay shader nodes, physical skies, volumes, light filters, passes, light groups, Cryptomatte, motion blur, denoising, baking, checkpoints. Full list: [dcc/blender/README.md](dcc/blender/README.md) |
-| Houdini | Renders in the Solaris viewport, from the USD Render ROP and in husk: MoonRay shader nodes and a material builder, LOPs for render settings and light filters, light linking, geometry lights, light filters, displacement, curves, volumes (VDB files and Houdini's own, also straight from SOPs), AOVs from render vars, Cryptomatte with names, deep images, camera exposure, motion blur of objects, deforming meshes and instancers. The viewport is tested by a script in Houdini's real window |
+| Houdini | Renders in the Solaris viewport, from the USD Render ROP and in husk: MoonRay shader nodes and a material builder, LOPs for render settings and light filters, light linking, geometry lights, light filters, displacement, curves, volumes (VDB files and Houdini's own, also straight from SOPs, with MoonRay's shaders or Karma's pyro and volume materials), AOVs from render vars, Cryptomatte with names, deep images, camera exposure, motion blur of objects, deforming meshes and instancers. The viewport is tested by a script in Houdini's real window |
 | Maya | Final frames only: Maya and Arnold standard surfaces, textures, displacement, lights, motion blur, AOVs, light groups, Cryptomatte, denoising, particle instancers, sphere particles, smooth NURBS curves. The Render View, Render Sequence and Batch Render are tested in Maya's window, on small scenes, **not on those of a real production**. See [dcc/maya/README.md](dcc/maya/README.md) |
 
 ## Known issues
@@ -78,7 +78,8 @@ The ones most likely to matter. All: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#k
 - **Houdini:** Motion blur in the viewport needs time samples, as with Karma: files with samples blur; for LOP or SOP
   animation add a Motion Blur LOP and set its Camera Prim, or have a Render Settings LOP before it. husk may add a light
   at the camera when it overlooks geometry lights: use `--headlight none`. Ramps use at most 10 points. Spheres look
-  faceted in the viewport. Turn Write Checkpoints off while you work there.
+  faceted in the viewport. The interface may stutter while the viewport renders. Volumes with Karma's materials: noise
+  nodes have no effect, and fire's brightness differs.
 - **Maya:** no IPR or viewport renderer; output is always EXR. A region render is black outside the region. Unsupported
   objects are left out with a warning.
 

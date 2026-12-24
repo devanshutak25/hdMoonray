@@ -36,6 +36,12 @@ Changes since 0.2.1. There is now a zip for each of Blender 5.3, Houdini 22.0 an
 - Scenes with MoonRay shader nodes load without the error "Bad node type found: suboutput".
 - Geometry lights give light, and light filters work.
 - Volumes render straight from SOPs, from `.bgeo` files and from VDB sequences, with emission.
+- Volumes render with Karma's pyro and volume materials, including fire, and so does the Karma Fog Box. Fire edges are
+  smooth.
+- With MoonRay's own volume shaders, `primvars:moonray:density_grid` and `moonray:emission_grid` name fields other than
+  density and emission. VdbVolume no longer glows without an emission field, and negative density no longer crashes.
+- The viewport leaves the checkpoints and deep files of final renders alone. The interface no longer waits for a frame that
+  is stopping.
 - Cryptomatte by object, material or asset, with the names in the file. Deep images.
 - Light links work for single instances. The diffuse and specular multipliers of lights work.
 - Periodic, pinned and Catmull-Rom curves have the right shape. More types of primvars reach the shaders.
@@ -70,7 +76,10 @@ Changes since 0.2.1. There is now a zip for each of Blender 5.3, Houdini 22.0 an
   Spheres look faceted in the viewport.
 - Houdini: motion blur in the viewport needs time samples, as with Karma: files with samples blur; for LOP or SOP
   animation add a Motion Blur LOP and set its Camera Prim, or have a Render Settings LOP before it.
-- Turn Write Checkpoints off while you work in Houdini's viewport.
+- Houdini's volumes: noise nodes in Karma's volume shaders count as 1, with a warning. Fire is brighter than in Karma, or
+  darker in very dense smoke. No motion blur.
+- Houdini: objects without a material are about twice as bright as in Karma.
+- Houdini's interface may stutter while the viewport renders: MoonRay uses every logical processor but one.
 - Blender: rendered viewports take turns, and have no motion blur.
 - Maya: no IPR. A region render is black outside the region.
 - More: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#known-limitations).

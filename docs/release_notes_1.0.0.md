@@ -4,7 +4,7 @@
 
 ### Highlights
 - **Blender:** final, viewport and preview renders with Blender's own shader nodes or 113 of MoonRay's. Baking, passes, light groups, motion blur and checkpoints.
-- **Houdini:** MoonRay's shader nodes with a material builder, and LOPs for render settings and light filters. Volumes straight from SOPs, light linking, deep images.
+- **Houdini:** MoonRay's shader nodes with a material builder, and LOPs for render settings and light filters. Volumes straight from SOPs, also with Karma's pyro and volume materials. Light linking, deep images.
 - **Maya:** final frames with Maya's and Arnold's standard surfaces, textures, lights, AOVs and light groups. New in this release.
 - Cryptomatte and denoising in all three.
 - The CPU does it all, or an NVIDIA RTX GPU traces the rays (XPU mode, in Blender and Houdini).
@@ -31,6 +31,7 @@ You need Windows 11 and a processor with AVX2. Houdini and Maya also need a rece
 ### Good to know
 - Houdini's viewport, and Maya's Render View, Render Sequence and Batch Render, are tested by scripts in the real windows.
 - Houdini: motion blur in the viewport needs time samples, as with Karma: files with samples blur; for LOP or SOP animation add a Motion Blur LOP and set its Camera Prim, or have a Render Settings LOP before it.
+- Houdini: with Karma's volume materials, noise nodes have no effect and fire's brightness differs from Karma's. Objects without a material are about twice as bright as in Karma.
 - Blender: rendered viewports take turns, and have no motion blur.
 - Maya: final frames only, always as EXR. There is no IPR or viewport renderer. A region render is black outside the region.
 - One Cryptomatte type per render.
