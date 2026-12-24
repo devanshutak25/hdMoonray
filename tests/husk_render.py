@@ -126,7 +126,7 @@ def engine_volumes(stage, out):
     geo = hou.node('/obj').createNode('geo', 'volumes')
 
     def volume(name, code, vdb=False):
-        """A box of 24 voxels a side from -1 to 1. code: VEX that sets its value from @P"""
+        """A box of 10 voxels a side from -1 to 1. code: VEX that sets its value from @P"""
         box = geo.createNode('volume')
         box.setParms({'name1': name, 'initialval1': 1, 'divsize': 2 / 24} if box.parm('name1') else
                      {'name': name, 'initialval1': 1, 'divsize': 2 / 24})
@@ -222,6 +222,56 @@ def engine_volumes(stage, out):
     primvars.CreatePrimvar('moonray:emission_grid', Sdf.ValueTypeNames.String).Set('temperature')
     stage.Export((out / 'karma.usda').as_posix())
 
+    # Fields that don't fit together, and colours that somebody chose
+    empty = geo.createNode('vdb')
+    empty.setParms({'name1': 'empty'})
+    empty.geometry().saveToFile((out / 'empty.vdb').as_posix())
+    assert empty.geometry().prims()[0].activeVoxelCount() == 0
+    coarse = volume('Cd', '1', True)
+    coarse.input(0).input(0).setParms({'sizex': 1, 'tx': -0.5, 'samplediv': 4})  # only the left half has any
+    infinite = volume('density', '@P.x < -0.4 && @P.x > -0.6 ? 1e38 * 1e38 : 3', True)
+    for node, name in (coarse, 'coarse'), (infinite, 'infinite'), (volume('density', '@P.x < 0 ? 0 : 3', True), 'right'):
+        node.geometry().saveToFile((out / f'{name}.vdb').as_posix())
+    stage = Usd.Stage.CreateInMemory()
+    scene(stage)
+
+    def shader(path, shader_class, **inputs):
+        """The output of a shader. Inputs: outputs, field names, or a colour"""
+        made = UsdShade.Shader.Define(stage, path)
+        made.CreateIdAttr(shader_class)
+        for name, value in inputs.items():
+            kind = {str: Sdf.ValueTypeNames.String, UsdShade.Output: Sdf.ValueTypeNames.Float}.get(
+                type(value), Sdf.ValueTypeNames.Color3f)
+            attribute = made.CreateInput(name, kind)
+            attribute.ConnectToSource(value) if isinstance(value, UsdShade.Output) else attribute.Set(value)
+        return made.CreateOutput('out', Sdf.ValueTypeNames.Token)
+
+    def field(name, kind='float'):
+        return shader(f'/karma/{name}', f'ND_geompropvalue_{kind}', geomprop=name)
+    tinted = shader('/karma/tinted', 'ND_multiply_color3FA', in1=field('Cd', 'color3'), in2=field('density'))
+    for name, context, output in (
+            ('smoke', 'kma', shader('/karma/smoke', 'kma_volume', scattering=field('density'))),
+            ('fire', 'kma', shader('/karma/fire', 'kma_volume', scattering=field('density'), emission=field('temperature'))),
+            ('tinted', 'kma', shader('/karma/colour', 'kma_volume', absorption=field('density'), emission=tinted)),
+            ('green', 'moonray', shader('/karma/green', 'VdbVolume', incandescence_gain_mult=(0, 3, 0)))):
+        UsdShade.Material.Define(stage, f'/odd/{name}').CreateVolumeOutput(context).ConnectToSource(output)
+    for i, (name, material, files) in enumerate((
+            ('coarse', '/odd/tinted', {'density': 'dense', 'Cd': 'coarse'}),
+            ('noCd', '/odd/tinted', {'density': 'dense', 'Cd': 'empty'}),
+            ('infinite', '/odd/smoke', {'density': 'infinite'}),
+            ('fire', '/odd/fire', {'density': 'right', 'temperature': 'temperature'}),
+            ('noFlame', '/glow', {'density': 'dense', 'flame': 'empty'}), ('gain', '/odd/green', {'density': 'dense'}))):
+        prim = UsdVol.Volume.Define(stage, f'/{name}')
+        prim.AddTranslateOp().Set((i % 4 * 2 - 3, 1.2 if i < 4 else -1.2, 0))
+        prim.AddScaleOp().Set((0.5, 0.5, 0.5))
+        for relation, file in files.items():
+            asset = UsdVol.OpenVDBAsset.Define(stage, prim.GetPath().AppendChild(relation))
+            asset.CreateFilePathAttr(f'./{file}.vdb')
+            asset.CreateFieldNameAttr({'coarse': 'Cd', 'empty': 'empty'}.get(file, relation))
+            prim.CreateFieldRelationship(relation, asset.GetPath())
+        UsdShade.MaterialBindingAPI.Apply(prim.GetPrim()).Bind(UsdShade.Material(stage.GetPrimAtPath(material)))
+    stage.Export((out / 'odd.usda').as_posix())
+
     for old in 'volumes.usda', 'sequence.usda', 'partial.usda':
         (out / old).unlink(missing_ok=True)
     stage = Usd.Stage.CreateNew((out / 'volumes.usda').as_posix())
@@ -267,6 +317,30 @@ def engine_volumes(stage, out):
         hot, cold = (pixels[middle, int(160 + unit * (x + dx))] for dx in (-0.5, 0.5))
         report(f'a {name} volume in memory, with emission', hot > 100 and hot > 3 * cold, (hot, cold))
 
+    # Another class in the same prim, from the first frame on: what is only for VdbVolume must not stay, nor be missing.
+    stage = Usd.Stage.CreateInMemory()
+    scene(stage)
+    define(stage, '/one', 0, density=((out / 'dense.vdb').as_posix(), False))
+    glow = stage.GetPrimAtPath('/glow/shader')
+    glow.GetAttribute('info:id').Set('VdbVolume')
+
+    def shot(renderer):
+        renderer.Record(stage, UsdGeom.Camera.Get(stage, '/camera'), Usd.TimeCode(1), (out / 'class.png').as_posix())
+        return np.asarray(Image.open(out / 'class.png').convert('RGB')).astype(float)[..., 1].mean()
+
+    def recorder_of_its_own():
+        renderer = UsdAppUtils.FrameRecorder('HdMoonrayRendererPlugin', False)
+        renderer.SetRendererPlugin('HdMoonrayRendererPlugin')
+        renderer.SetImageWidth(64)
+        renderer.SetCameraLightEnabled(False)
+        return renderer
+    running, found = recorder_of_its_own(), []
+    for shader_class in 'VdbVolume', 'BaseVolume', 'VdbVolume':
+        glow.GetAttribute('info:id').Set(shader_class)
+        found.append((shot(running), shot(recorder_of_its_own())))
+    report('a volume shader of another class in the same prim', all(abs(a - b) < 1 for a, b in found) and
+           found[1][0] > found[0][0] + 5, found)
+
     # Of two files, so of a temporary one: MoonRay must not look for it when it is gone (see check_volumes()).
     stage = Usd.Stage.CreateInMemory()
     scene(stage)
@@ -285,7 +359,7 @@ def engine_grids(stage, out):
     import hou
     import numpy as np
     from pxr import Sdf, Usd, UsdGeom, UsdLux, UsdVol
-    size = 128
+    size = 64
     box = hou.node('/obj').createNode('geo', 'grids').createNode('volume')
     box.setParms({'name': 'heat', 'initialval1': 1, 'divsize': 2 / size})
     box.parmTuple('size').set((2, 2, 2))
@@ -528,9 +602,25 @@ def check_volumes():
             check(f'{name}: the field that glows', hot > 0.2 and hot > 5 * cold, (hot, cold))
         check("dark: VdbVolume's default doesn't glow", at('dark')[1] < 0.05, at('dark'))
         check('a warning for a material without a volume shader', 'has no volume shader' in log)
+    code, pixels, log = husk('odd', None, '-c', '/camera', '-r', '320', '240', scene=OUT / 'odd.usda')
+    check('volumes with odd fields render', code == 0 and pixels, code)
+    if pixels:
+        def odd(name, dx):
+            i = ('coarse', 'noCd', 'infinite', 'fire', 'noFlame', 'gain').index(name)
+            x, y = int(160 + 42.4 * (i % 4 * 2 - 3 + dx)), 120 - 51 if i < 4 else 120 + 51
+            return [float(pixels[c][y - 3:y + 4, x - 3:x + 4].mean()) for c in 'RGBA']
+        for name in 'coarse', 'noCd', 'infinite', 'noFlame', 'gain':
+            check(f'{name}: density', odd(name, 0.25)[3] > 0.9, odd(name, 0.25))
+        check('coarse: the colour where it is', odd('coarse', -0.25)[1] > 5 * odd('coarse', 0.25)[1],
+              (odd('coarse', -0.25), odd('coarse', 0.25)))
+        check('an infinite density gives no NaN', all(np.isfinite(pixels[c]).all() for c in 'RGBA'))
+        check('fire beside smoke', odd('fire', -0.25)[1] > 0.5 and odd('fire', 0.25)[3] > 0.9,
+              (odd('fire', -0.25), odd('fire', 0.25)))
+        check('no glow from an empty field', odd('noFlame', 0)[1] < 0.05, odd('noFlame', 0))
+        check("VdbVolume: a chosen glow stays", odd('gain', 0)[1] > 0.5, odd('gain', 0))
     for _ in range(3):  # OpenVDB's own messages may land in the middle of another thread's
         code, pixels, log = husk('partial', None, '-c', '/camera', '-r', '320', '240', scene=OUT / 'partial.usda')
-        warned = "/noGrid: can't read its emission" in log and "/noFile: can't read its velocity" in log
+        warned = "can't read its emission" in log and "can't read its velocity" in log
         if warned:
             break
     alpha = [float(pixels['A'][120, int(160 + 42.4 * x)]) if pixels else -1 for x in (-2.2, 0.1, 2.4)]

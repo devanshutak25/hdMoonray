@@ -120,7 +120,7 @@ def combine(*names):
 
 def smoke():
     """A volume with a shader of Karma, which hdMoonray evaluates for each voxel: its colour is that of a field"""
-    global smoke_scale, smoke_at, smoke_glow
+    global smoke_scale, smoke_at, smoke_glow, smoke_vdb
     path = os.path.join(OUT, 'smoke.vdb').replace('\\', '/')
     geo = hou.node('/obj').createNode('geo')
     merged = geo.createNode('merge')
@@ -165,11 +165,14 @@ def smoke():
     material.CreateVolumeOutput('kma').ConnectToSource(node('volume', 'kma_volume', scattering=colour, emission=(0, 0, 0)))
     smoke_scale = stage.GetPrimAtPath('/materials/smoke/scale').GetAttribute('inputs:in2')
     smoke_glow = stage.GetPrimAtPath('/materials/smoke/volume').GetAttribute('inputs:emission')
-    other = UsdShade.Shader.Define(stage, '/materials/smoke_of_moonray/shader')
-    other.CreateIdAttr('BaseVolume')
+    for name, shader_class in ('smoke_of_moonray', 'BaseVolume'), ('smoke_of_vdb', 'VdbVolume'):
+        other = UsdShade.Shader.Define(stage, f'/materials/{name}/shader')
+        other.CreateIdAttr(shader_class)
+        UsdShade.Material.Define(stage, f'/materials/{name}').CreateVolumeOutput('moonray').ConnectToSource(
+            other.CreateOutput('volume', Sdf.ValueTypeNames.Token))
+    smoke_vdb = other.GetPrim()
+    other = UsdShade.Shader.Get(stage, '/materials/smoke_of_moonray/shader')
     other.CreateInput('diffuse_color', Sdf.ValueTypeNames.Color3f).Set((0.1, 0.9, 0.9))
-    UsdShade.Material.Define(stage, '/materials/smoke_of_moonray').CreateVolumeOutput('moonray').ConnectToSource(
-        other.CreateOutput('volume', Sdf.ValueTypeNames.Token))
     smoke_material('/materials/smoke')
 
 
@@ -282,6 +285,14 @@ EDITS = {  # name: (edit, whether the image has to change)
     'glowing smoke': (lambda: smoke_glow.Set((0, 1.5, 0)), True),
     'other field': (lambda: stage.GetPrimAtPath('/world/smoke/Cd_x').GetAttribute('fieldName').Set('Cd.z'), True),
     'smoke of MoonRay': (lambda: smoke_material('/materials/smoke_of_moonray'), True),
+    # The default glow of VdbVolume doesn't count without an emission field, but that is a rule for this class only
+    'smoke of VdbVolume': (lambda: smoke_material('/materials/smoke_of_vdb'), True),
+    'BaseVolume in place': (lambda: (smoke_vdb.GetAttribute('info:id').Set('BaseVolume'), smoke_vdb.CreateAttribute(
+        'inputs:emission_color', Sdf.ValueTypeNames.Color3f).Set((1, 0, 0))), True),
+    'VdbVolume in place': (lambda: smoke_vdb.GetAttribute('info:id').Set('VdbVolume'), True),
+    'VdbVolume with a glow': (lambda: smoke_vdb.CreateAttribute('inputs:incandescence_gain_mult',
+                                                                Sdf.ValueTypeNames.Color3f).Set((0, 2, 0)), True),
+    'VdbVolume without it': (lambda: smoke_vdb.RemoveProperty('inputs:incandescence_gain_mult'), True),
     'smoke of Karma': (lambda: smoke_material('/materials/smoke'), True),
     'smoke without material': (lambda: UsdShade.MaterialBindingAPI(stage.GetPrimAtPath('/world/smoke')).UnbindAllBindings(),
                                True),
