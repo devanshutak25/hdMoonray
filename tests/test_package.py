@@ -96,7 +96,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
 with tempfile.TemporaryDirectory() as tmp:
     ours, share = Path(tmp, 'ours'), Path(tmp, 'vcpkg')
-    package.VCPKG, package.COMPILED_IN = share, ()
+    package.VCPKG, package.COMPILED_IN, package.TOOL_TEXTS = share, (), {}
     (share / 'share/known').mkdir(parents=True)
     (share / 'share/known/copyright').write_text('text')
     package.ROOT = Path(tmp)
@@ -108,4 +108,24 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'known.txt' in package.licenses([ours / 'bin/x.dll', dll('Known.dll')], [ours], owners)
     assert 'stranger.dll' in stops(package.licenses, [dll('stranger.dll')], [ours], owners)
     assert 'bare' in stops(package.licenses, [dll('bare.dll')], [ours], owners)
+
+# libcrypto keeps its length, and finds nothing in the folder it was built for.
+for built in (rb'D:\repo\tools\vcpkg\packages\openssl_x64-windows', rb'D:\repos\tools\vcpkg\packages\openssl_x64-windows'):
+    dll = b'\0"' + built + b'"\0' + built + rb'\lib\engines-3' + b'\0'
+    moved = package.move_openssl(dll)
+    assert len(moved) == len(dll) and b'openssl_x64' not in moved
+    folder = moved.split(b'\0')[2].decode()
+    assert os.path.normpath(folder) == r'C:\Program Files\Common Files\SSL\lib\engines-3', folder
+assert 'No room' in stops(package.move_openssl, rb'D:\openssl_x64-windows')
+
+with tempfile.TemporaryDirectory() as tmp:
+    folder = Path(tmp)
+    (folder / 'a.json').write_text(r'{"path": "C:\\Users\\someone\\x"}')
+    package.check_private(folder, Path('C:/Users/other'))
+    assert 'a.json' in stops(package.check_private, folder, Path('C:/Users/someone'))
+    (folder / f'moonray_maya_{version()}.zip').write_bytes(b'abc')
+    (folder / 'moonray_maya_0.0.1.zip').write_bytes(b'old')
+    package.write_sums(folder)
+    assert (folder / 'SHA256SUMS.txt').read_text() == (
+        f'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  moonray_maya_{version()}.zip\n')
 print('PACKAGE_OK')

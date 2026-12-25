@@ -32,12 +32,12 @@ from moonray_job import Job
 
 BUILD = ROOT / 'build/tests'
 BLENDER, HUSK, MAYAPY = Path(BLENDER), Path(HUSK), Path(MAYAPY)
-HOUDINI = {'houdini_lops', 'houdini_vops', 'husk_checks', 'husk_delegate', 'husk_geometry', 'husk_ramps', 'husk_render',
-           'hydra_edits', 'solaris_render'}
+HOUDINI = {'houdini_lops', 'houdini_viewport_gui', 'houdini_vops', 'husk_checks', 'husk_delegate', 'husk_geometry',
+           'husk_ramps', 'husk_render', 'hydra_edits', 'hydra_motion', 'solaris_render'}
 PACKAGES = {'package_blender', 'package_houdini', 'package_maya'}  # package_check.py with a zip of scripts/package.py
 
 # A new script runs by default; these only when named.
-WINDOW = {'blender_ui', 'blender_viewport_gui'}  # open a Blender window
+WINDOW = {'blender_ui', 'blender_viewport_gui', 'houdini_viewport_gui', 'maya_render_view'}  # open a window of the host
 BY_EYE = {'blender_bump', 'blender_cameras', 'blender_cornell', 'blender_lights', 'blender_material_gallery',
           'blender_materials', 'blender_showcase', 'blender_world'}  # write images for a person to judge
 TIMEOUT = 3600  # seconds for a script: only a hang takes that long
@@ -213,7 +213,7 @@ def command(name, folders, out, threads, record):
                        env={k: env[k] for k in ('PATH', 'RDL2_DSO_PATH', 'MOONRAY_CLASS_PATH')})
     if name in PACKAGES:
         return Command([*python, HERE / 'package_check.py', name.removeprefix('package_'), out])
-    if name.startswith('husk_'):  # get the delegate from their arguments
+    if name.startswith('husk_') or name == 'houdini_viewport_gui':  # get the delegate from their arguments
         return Command([*python, script, folders['core'], install / 'houdini', out],
                        env={'HOUDINI_USER_PREF_DIR': houdini['HOUDINI_USER_PREF_DIR']})
     if name.startswith('maya_'):

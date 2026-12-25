@@ -15,6 +15,8 @@ DELEGATE_ID = 'HdMoonrayRendererPlugin'
 
 
 def _setup_runtime():
+    if not ctypes.windll.kernel32.IsProcessorFeaturePresent(40):  # PF_AVX2_INSTRUCTIONS_AVAILABLE
+        raise RuntimeError("MoonRay needs a processor with AVX2, which this computer doesn't have")
     # paths.json is written by the CMake install (dcc/blender/paths.json.in) with this build's absolute paths.
     # scripts/package.py writes relative paths instead, resolved against this folder.
     here = Path(__file__).parent
@@ -22,7 +24,9 @@ def _setup_runtime():
     absp = lambda p: str((here / p).resolve())
     # USD loads the delegate with LoadLibraryEx(LOAD_WITH_ALTERED_SEARCH_PATH), so its MoonRay/vcpkg dependencies
     # resolve through PATH.
-    os.environ['PATH'] = os.pathsep.join([absp(p) for p in paths['dll_dirs']] + [os.environ.get('PATH', '')])
+    dirs = [absp(p) for p in paths['dll_dirs']]
+    others = [p for p in os.environ.get('PATH', '').split(os.pathsep) if p not in dirs]  # enabled again
+    os.environ['PATH'] = os.pathsep.join(dirs + others)
     os.environ.setdefault('RDL2_DSO_PATH', absp(paths['rdl2_dso_path']))
     os.environ.setdefault('MOONRAY_CLASS_PATH', absp(paths['class_path']))
 
@@ -56,6 +60,7 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
 
     # Material previews render through this engine too (tests/blender_preview.py: about 1 s each, 128 px).
     bl_use_preview = True
+    bl_use_eevee_viewport = True  # Material Preview shading, as with Cycles: MoonRay would show nothing there
     bl_use_gpu_context = False
     # Blender exports node trees as MaterialX (open_pbr_surface plus pattern nodes). hdMoonray maps the surface onto
     # DwaBaseMaterial and runs the pattern nodes with MoonRay's materialx_shaders.
@@ -216,10 +221,11 @@ class MoonRayHydraRenderEngine(bpy.types.HydraRenderEngine):
 # Built-in panels: everything engine-agnostic ('BLENDER_RENDER'), minus what Hydra ignores or our own panels replace,
 # plus EEVEE's node-based material and world panels (Blender exports those node trees to Hydra) and depth of field.
 _EXCLUDE = {'RENDER_PT_stamp', 'DATA_PT_light', 'DATA_PT_spot', 'NODE_DATA_PT_light', 'DATA_PT_falloff_curve',
-            'RENDER_PT_post_processing', 'RENDER_PT_simplify', 'SCENE_PT_audio', 'RENDER_PT_freestyle'}
+            'RENDER_PT_post_processing', 'RENDER_PT_simplify', 'SCENE_PT_audio', 'RENDER_PT_freestyle',
+            'DATA_PT_volume_render'}
 _INCLUDE_EEVEE = {'EEVEE_MATERIAL_PT_context_material', 'EEVEE_MATERIAL_PT_surface', 'EEVEE_MATERIAL_PT_volume',
                   'EEVEE_MATERIAL_PT_displacement', 'MATERIAL_PT_preview', 'EEVEE_WORLD_PT_surface',
-                  'DATA_PT_camera_dof'}
+                  'EEVEE_WORLD_PT_volume', 'DATA_PT_camera_dof'}
 
 
 def _builtin_panels():

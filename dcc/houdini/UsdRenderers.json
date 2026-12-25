@@ -5,7 +5,8 @@
         "needsselection" : true,
         "depthstyle": "linear",
         "defaultpurposes" : [ "render" ],
-        "complexitymultiplier" : 1.173
+        "complexitymultiplier" : 1.173,
+        "husk.fast-exit" : 1
     },
     "HdMoonrayRendererDebugPlugin" : {
         "valid" : true,
@@ -13,6 +14,7 @@
         "needsselection" : true,
         "depthstyle": "linear",
         "defaultpurposes" : [ "render" ],
-        "complexitymultiplier" : 1.173
+        "complexitymultiplier" : 1.173,
+        "husk.fast-exit" : 1
     }
 }

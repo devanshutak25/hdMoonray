@@ -333,6 +333,17 @@ def lightfilter(node):
             UsdLux.LightAPI(stage.GetPrimAtPath(light)).CreateFiltersRel().AddTarget(place)
 
 
+def create(kwargs, node_type):
+    """A new LOP, for a tool. From the viewer's Tab menu Houdini would ask for a place in the scene and move the node there:
+    render settings have none, and light filters start at their light."""
+    import loptoolutils
+    node = loptoolutils.genericTool(kwargs, node_type, clicktoplace=False)
+    for name in ('t', 'r'):
+        if node.parmTuple(name):
+            node.parmTuple(name).revertToDefaults()
+    return node
+
+
 def connect_rop(rop, settings):
     """Makes a USD Render ROP render a MoonRay Render Settings LOP. For the MoonRay (Setup) tool (toolbar/moonray.shelf)."""
     rop.parm('renderer').set('HdMoonrayRendererPlugin')

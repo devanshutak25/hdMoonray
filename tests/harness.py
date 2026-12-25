@@ -43,6 +43,8 @@ def start_in_dir(register=True):
         moonray_hydra.register()
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    # Else a script with a window replaces the quit.blend of the user's last session as it quits.
+    bpy.context.preferences.filepaths.temporary_directory = str(out_dir)
     return out_dir, *extra
 
 

@@ -10,11 +10,12 @@ Run from a shell with the MSVC environment (dumpbin), after scripts\build_releas
 Without --install it takes the development builds in install. Stops if a delegate is older than the newest commit of its
 sources.
 
-Writes moonray_<host>_<version>.zip. Blender: Preferences > Get Extensions > Install from Disk. Houdini and Maya: unzip
+Writes moonray_<host>_<version>.zip and SHA256SUMS.txt. Blender: Preferences > Get Extensions > Install from Disk. Houdini and Maya: unzip
 into the packages or modules folder, see README.txt inside. Test them with tests\package_check.py.
 """
 import argparse
 import functools
+import hashlib
 import json
 import os
 import re
@@ -38,7 +39,28 @@ HOST = {'blender': r'(usd_ms|python313)\.dll', 'houdini': r'(libpxr_\w+|python31
 HOUDINI_FIELDS = r'(lib(ce|geo|gt|gu|ut)|openvdb_sesi)\.dll'
 # vcpkg packages compiled into the DLLs: static libraries and headers whose licences ask for a notice in binaries.
 COMPILED_IN = ('minizip-ng', 'opensubdiv', 'pystring', 'random123', 'robin-map')
+# The same for what isn't from vcpkg: {name in the licenses folder: text file}. cudart_static is in rendering_rt.dll and
+# denoiser.dll, parts of OptiX' headers there and in OptixGPUPrograms.ptx, ISPC's standard library in most DLLs.
+CUDA = Path('C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v12.8')  # as in scripts/CMakeUserPresets.json
+OPTIX = ROOT / 'tools/optix-8.0.0'
+TOOL_TEXTS = {'nvidia-cuda-EULA.txt': CUDA / 'EULA.txt', 'nvidia-optix-LICENSE.txt': OPTIX / 'LICENSE.txt',
+              'nvidia-optix-headers-BSD.txt': OPTIX / 'include/optix_function_table_definition.h',
+              'ispc-LICENSE.txt': ROOT / 'tools/ispc/LICENSE.txt',
+              'ispc-third-party-programs.txt': ROOT / 'tools/ispc/third-party-programs.txt'}
+# libcrypto looks for openssl.cnf and engines in the folder it was built for. Where any user can make that folder, that lets
+# them run code in others' programs. Only administrators can write to this one.
+OPENSSL_BUILT = re.compile(rb'[A-Za-z]:[^\0"]*?openssl_x64-windows')
+OPENSSL_FOLDER = rb'C:\Program Files\Common Files\SSL'
 
+REQUIREMENTS = r"""
+Needs Windows 11, a processor with AVX2 and the Visual C++ runtime: https://aka.ms/vs/17/release/vc_redist.x64.exe
+
+To uninstall, close the program and delete what you unzipped. Manual, known issues, problem reports:
+https://github.com/devanshutak25/hdMoonray
+
+This is an unofficial port of OpenMoonRay, not affiliated with DreamWorks Animation. Licences: LICENSE, NOTICE and the
+folder licenses.
+"""
 README = {
     'houdini': r"""MoonRay {version} for Houdini 22.0 (Windows)
 
@@ -47,7 +69,9 @@ README = {
 2. Start Houdini, go to Solaris, and pick "MoonRay" in the viewport renderer menu or a USD Render ROP.
 
 Any other folder of HOUDINI_PACKAGE_DIR works too. Other Houdini versions ignore the package.
-""",
+
+GPU rendering needs an NVIDIA RTX GPU with driver 570 or newer. Without one, MoonRay renders on the CPU.
+""" + REQUIREMENTS,
     'maya': r"""MoonRay {version} for Maya 2026 (Windows): final frames
 
 1. Unzip into %USERPROFILE%\Documents\maya\2026\modules (create the folder if it doesn't exist), so that moonray.mod and
@@ -56,7 +80,7 @@ Any other folder of HOUDINI_PACKAGE_DIR works too. Other Houdini versions ignore
 3. Pick Render Settings > Render Using > MoonRay.
 
 Needs MayaUSD with USD {usd_version}, such as MayaUSD 0.34.5. Maya itself can run on another of its USD versions.
-"""}
+""" + REQUIREMENTS}
 
 
 def lib_index(dirs):
@@ -104,7 +128,7 @@ def vcpkg_owners():
 def licenses(files, ours, owners):
     """{name in the licenses folder: text file} for the DLLs in files. ours: the folders of MoonRay's own."""
     omr = ROOT / 'src/openmoonray'
-    texts = {'openmoonray.txt': omr / 'LICENSE', 'openmoonray-third-party.md': omr / 'THIRD-PARTY.md'}
+    texts = {'openmoonray.txt': omr / 'LICENSE', 'openmoonray-third-party.md': omr / 'THIRD-PARTY.md', **TOOL_TEXTS}
     packages, unknown = set(COMPILED_IN), []
     for path in map(Path, files):
         if OIDN in path.parents:
@@ -129,6 +153,33 @@ def check_age(dlls, repository):
                          "(scripts/build_release.ps1)")
 
 
+def move_openssl(data):
+    """libcrypto with OPENSSL_FOLDER instead of the folder it was built for, padded to the same length with "\\."."""
+    def padded(match):
+        room = len(match[0]) - len(OPENSSL_FOLDER)
+        if room < 0:
+            raise SystemExit(f'No room for {OPENSSL_FOLDER} in {match[0]}: use a longer path for the checkout')
+        return OPENSSL_FOLDER + b'\\' * (room % 2) + b'\\.' * (room // 2)
+
+    return OPENSSL_BUILT.sub(padded, data)
+
+
+def check_private(folder, home=Path.home()):
+    """Stops if a file holds the path of this user's folder."""
+    path = re.compile(re.escape(home.as_posix()).replace('/', r'[\\/]+').encode(), re.I)
+    if found := [str(p.relative_to(folder)) for p in folder.rglob('*') if p.is_file() and path.search(p.read_bytes())]:
+        raise SystemExit(f"The path of your user folder is in: {', '.join(found)}")
+
+
+def write_sums(folder):
+    """SHA256SUMS.txt for this version's zips in folder, also those of earlier runs."""
+    lines = []
+    for zipped in sorted(folder.glob(f'moonray_*_{version()}.zip')):
+        with open(zipped, 'rb') as f:
+            lines.append(f'{hashlib.file_digest(f, "sha256").hexdigest()}  {zipped.name}\n')
+    (folder / 'SHA256SUMS.txt').write_text(''.join(lines), newline='\n')
+
+
 def stage(dcc, dst, install, core):
     """Copy delegate + core into dst (packaged() in runtime_layout.py), with their licences."""
     src = install / dcc
@@ -139,9 +190,11 @@ def stage(dcc, dst, install, core):
         raise SystemExit(f"{fields} {'is missing' if dcc == 'houdini' else 'is for Houdini only'}")
     if dcc == 'houdini':
         closure([str(fields)], {}, f'{SYSTEM}|{HOUDINI_FIELDS}')
-    shutil.copytree(src / 'plugin', dst / 'plugin')
+    # Every delegate build installs Houdini's panels.
+    shutil.copytree(src / 'plugin', dst / 'plugin', ignore=None if dcc == 'houdini' else shutil.ignore_patterns('houdini'))
     for d in ('rdl2dso', 'coredata', 'shaders'):
-        shutil.copytree(core / d, dst / d)
+        # The .proxy files are for scene_rdl2's command-line tools, which the zips don't have.
+        shutil.copytree(core / d, dst / d, ignore=shutil.ignore_patterns('*.proxy'))
     # Without it MoonRay renders on the CPU: nobody would see an error.
     ptx = dst / 'shaders/OptixGPUPrograms.ptx'
     if not ptx.exists():
@@ -155,6 +208,8 @@ def stage(dcc, dst, install, core):
     (dst / 'bin').mkdir()
     for path in files:
         shutil.copy2(path, dst / 'bin')
+    crypto = dst / 'bin/libcrypto-3-x64.dll'
+    crypto.write_bytes(move_openssl(crypto.read_bytes()))
     for name in ('LICENSE', 'NOTICE'):
         shutil.copy2(ROOT / name, dst)
     (dst / 'licenses').mkdir()
@@ -233,7 +288,9 @@ def main():
         if host != 'blender':
             work.mkdir()
         hosts[host](work, install, core)
+        check_private(work)
         zip_dir(work, args.out / f'moonray_{host}_{version()}.zip')
+    write_sums(args.out)
 
 
 if __name__ == '__main__':

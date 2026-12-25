@@ -17,6 +17,8 @@ import re
 import shutil
 import subprocess
 import tempfile
+import traceback
+import _winapi
 
 import maya.api.OpenMaya as om
 import maya.cmds as cmds
@@ -59,7 +61,8 @@ _job = Job(kill_on_close=True)  # the render processes end with Maya, however it
 
 
 class Cancelled(Exception):
-    pass
+    def __str__(self):
+        return 'MoonRay: render cancelled'
 
 
 # Settings
@@ -108,9 +111,11 @@ def create_tab():
 
 # Processes
 
-def _paths():
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _paths(here=HERE):
     """The runtime paths: absolute from dcc/CMakeLists.txt, relative to this folder from scripts/package.py."""
-    here = os.path.dirname(os.path.abspath(__file__))
     with open(os.path.join(here, 'paths.json')) as f:
         paths = json.load(f)
     for key in ('plugin_dir', 'rdl2_dso_path', 'class_path', 'moonray'):
@@ -236,7 +241,10 @@ def _region(width, height):
         return []
     left, right, bottom, top = (cmds.getAttr(f'{GLOBALS}.{side}') for side in (
         'leftRegion', 'rightRegion', 'bottomRegion', 'topRegion'))
-    return ['-sub_viewport', *map(str, (left, bottom, min(right + 1, width), min(top + 1, height)))]
+    left, bottom, right, top = max(left, 0), max(bottom, 0), min(right + 1, width), min(top + 1, height)
+    if left >= right or bottom >= top:
+        raise RuntimeError(f'MoonRay: the render region is outside the image of {width}x{height}. Draw it again')
+    return ['-sub_viewport', *map(str, (left, bottom, right, top))]
 
 
 def _finish(work, paths, env, aovs, denoise, cancelled):
@@ -306,18 +314,39 @@ def _short(path):
     return path
 
 
+def _temp():
+    """The folder for temporary files: %TEMP%, or one all users have if that has no path in ASCII."""
+    folder = _short(tempfile.gettempdir())
+    return folder if folder.isascii() else os.environ['ProgramData']
+
+
+def _linked(work):
+    """This folder, by a path in ASCII: mayapy and USD can't read others. The link is in the folder work."""
+    if HERE.isascii():
+        return HERE
+    link = os.path.join(work, 'module')
+    try:
+        _winapi.CreateJunction(os.path.dirname(HERE), link)
+    except OSError as e:
+        raise RuntimeError(f"MoonRay can't render from {HERE}: move the module to a folder with only ASCII characters in "
+                           f'its path ({e})')
+    return os.path.join(link, os.path.basename(HERE))
+
+
 def render_frame(camera, width, height, path, cancelled=lambda: False):
     """Render the current frame and render layer from a camera to an EXR file."""
     ensure_settings()
     camera = _transform(camera)
-    paths = _paths()
-    env = _environment(paths)
+    _usd(_paths()['usd_version'])  # loads mayaUsdPlugin
     import moonray_usd  # here, as in _export
     # shortcut: every frame starts new processes and translates the whole scene; keep the translator alive when that
     # time matters.
-    work = _short(tempfile.mkdtemp(prefix='moonray_maya_'))
+    work = tempfile.mkdtemp(prefix='moonray_maya_', dir=_temp())
     partial = path[:-len('.exr')] + '.partial.exr'
     try:
+        here = _linked(work)
+        paths = _paths(here)
+        env = _environment(paths)
         # The processes run in this folder and get names only: MoonRay can't open every path with non-ASCII characters.
         settings = _export(os.path.join(work, 'scene.usdc').replace('\\', '/'), camera, width / height, paths, env)
         settings.update({'moonray:sceneVariable:' + v[0]: _setting(v[0]) for v in VARIABLES})
@@ -339,8 +368,7 @@ def render_frame(camera, width, height, path, cancelled=lambda: False):
                 'settings': settings,
             }, f)
         mayapy = os.path.join(os.environ['MAYA_LOCATION'], 'bin', 'mayapy.exe')
-        translate = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'moonray_translate.py')
-        _run([mayapy, translate, job], env, os.path.join(work, 'translate.log'), cancelled)
+        _run([mayapy, os.path.join(here, 'moonray_translate.py'), job], env, os.path.join(work, 'translate.log'), cancelled)
 
         command = [paths['moonray'], '-in', 'scene.rdla', 'scene.rdlb', 'scene_outputs.rdla', '-out', 'image.exr',
                    '-exec_mode', EXEC_MODES[_setting('exec_mode')], *_region(width, height)]
@@ -371,6 +399,11 @@ def image_path(camera, temporary=False):
     path = cmds.renderSettings(genericFrameImageName=number, camera=camera,
                                layer=cmds.editRenderLayerGlobals(query=True, currentRenderLayer=True),
                                **{'fullPathTemp' if temporary else 'fullPath': True})[0]
+    # Render Sequence's Alternate Output File Location, which it leaves to the renderer.
+    folder = temporary and cmds.optionVar(query='OverrideFileOutputDirectory')
+    if folder:
+        images = cmds.workspace(expandName=cmds.workspace(fileRuleEntry='images')) + '/tmp'
+        path = folder.replace('\\', '/').rstrip('/') + path.removeprefix(images)
     if cmds.getAttr(GLOBALS + '.outFormatControl') == 1:  # no extension
         return path + '.exr'
     # Maya's names can also end in the frame number, its default: name.png.0001 becomes name.0001.exr.
@@ -396,6 +429,10 @@ def batch_render():
     if not cameras:
         raise RuntimeError('MoonRay: no renderable camera')
     size = cmds.getAttr('defaultResolution.width'), cmds.getAttr('defaultResolution.height')
+    if abs(cmds.getAttr('defaultResolution.pixelAspect') - 1) > 1e-3:
+        om.MGlobal.displayWarning('MoonRay: pixels are always square, the pixel aspect ratio is ignored')
+    if cmds.getAttr(GLOBALS + '.modifyExtension'):
+        om.MGlobal.displayWarning("MoonRay: Renumber Frames is not supported, files have the frame's own number")
     for frame in _frames():
         cmds.currentTime(frame)
         paths = [image_path(camera) for camera in cameras]
@@ -406,25 +443,41 @@ def batch_render():
             if cmds.getAttr(GLOBALS + '.skipExistingFrames') and os.path.exists(path):
                 om.MGlobal.displayInfo(f'MoonRay: skipped, exists: {path}')
                 continue
+            mel.eval(cmds.getAttr(GLOBALS + '.preRenderMel') or '')
             render_frame(camera, *size, path)
+            mel.eval(cmds.getAttr(GLOBALS + '.postRenderMel') or '')
             om.MGlobal.displayInfo(f'MoonRay: wrote {path}')
 
 
 # Render View
 
 def render_view(width, height, camera):
-    """Render the current frame into the Render View. Returns the image path, "" if cancelled (Esc)."""
+    """Render the current frame into the Render View. Returns the image path, "" if cancelled (Esc) or failed."""
     bar = None if cmds.about(batch=True) else mel.eval('$tmp = $gMainProgressBar')
-    if bar:
-        cmds.progressBar(bar, edit=True, beginProgress=True, isInterruptable=True, status='MoonRay: rendering')
+    shown = False
+
+    def cancelled():
+        nonlocal shown
+        if bar and not shown:  # not before: mayaUSDExport uses the same bar
+            shown = True
+            cmds.progressBar(bar, edit=True, beginProgress=True, isInterruptable=True, status='MoonRay: rendering')
+        return shown and cmds.progressBar(bar, query=True, isCancelled=True)
+
+    if not cmds.getAttr(GLOBALS + '.renderAll'):
+        om.MGlobal.displayWarning('MoonRay: "Render Selected Objects Only" is not supported, rendering all')
     try:
-        path = render_frame(camera, width, height, image_path(camera, temporary=True),
-                            lambda: bool(bar) and cmds.progressBar(bar, query=True, isCancelled=True))
-    except Cancelled:
-        om.MGlobal.displayWarning('MoonRay: render cancelled')
+        path = render_frame(camera, width, height, image_path(camera, temporary=True), cancelled)
+    except Exception as e:
+        # An error is what stops Maya's Render Sequence. The Render View would leave its region in the render settings.
+        if cmds.optionVar(exists='OverrideFileOutputDirectory'):  # set by Render Sequence while it runs
+            raise
+        if isinstance(e, Cancelled):
+            om.MGlobal.displayWarning(str(e))
+        else:
+            om.MGlobal.displayError(str(e) if isinstance(e, RuntimeError) else traceback.format_exc())
         return ''
     finally:
-        if bar:
+        if shown:
             cmds.progressBar(bar, edit=True, endProgress=True)
     if cmds.renderWindowEditor(RENDER_VIEW, exists=True):
         cmds.renderWindowEditor(RENDER_VIEW, edit=True, loadImage=path)
@@ -454,6 +507,8 @@ global proc moonrayUpdateTab()
 
 
 def register():
+    if not ctypes.windll.kernel32.IsProcessorFeaturePresent(40):  # PF_AVX2_INSTRUCTIONS_AVAILABLE
+        raise RuntimeError('MoonRay needs a processor with AVX2, and this one has none')
     mel.eval(MEL)
     if cmds.renderer(NAME, exists=True):
         cmds.renderer(NAME, unregisterRenderer=True)

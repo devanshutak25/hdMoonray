@@ -2,10 +2,12 @@
 #   python tests/test_maya_processes.py
 import ctypes
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
+import types
 from pathlib import Path
 
 from plain_maya import Scene, stub_maya
@@ -80,4 +82,26 @@ with tempfile.TemporaryDirectory() as tmp:
     folder = moonray_textures.Textures(scene, 'oiiotool', None).folder
     assert os.path.samefile(folder, os.environ['MOONRAY_TX_CACHE'])
     assert folder.isascii() != bool(scene.warnings), (folder, scene.warnings)
+
+# --- the module in a folder that mayapy can't read, by a link that goes with the work folder ---
+with tempfile.TemporaryDirectory() as tmp:
+    module, work = Path(tmp, 'Zo\xeb', 'moonray_maya'), Path(tmp, 'work')
+    (module / 'scripts').mkdir(parents=True)
+    (module / 'scripts/paths.json').write_text('{}')
+    work.mkdir()
+    assert moonray_maya._linked(str(work)) == moonray_maya.HERE
+    moonray_maya.HERE = str(module / 'scripts')
+    linked = moonray_maya._linked(str(work))
+    assert linked.isascii() and Path(linked, 'paths.json').read_text() == '{}', linked
+    shutil.rmtree(work)
+    assert (module / 'scripts/paths.json').is_file(), 'the module went with the link'
+
+# --- a processor without AVX2 ---
+moonray_maya.ctypes = types.SimpleNamespace(windll=types.SimpleNamespace(kernel32=types.SimpleNamespace(
+    IsProcessorFeaturePresent=lambda feature: feature != 40)))
+try:
+    moonray_maya.register()
+    raise AssertionError('registered')
+except RuntimeError as e:
+    assert 'AVX2' in str(e)
 print('MAYA_PROCESSES_OK')

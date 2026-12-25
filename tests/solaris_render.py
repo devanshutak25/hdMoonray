@@ -41,13 +41,9 @@ sun.parm("rx").set(-45)
 sun.parm("xn__inputsintensity_i0a").set(3)
 settings = stage.createNode("rendersettings")
 settings.setInput(0, sun)
-for name, value in (("camera", "/cameras/" + cam.name()), ("resolutionx", 480), ("resolutiony", 360)):
-    p = settings.parm(name)
-    try:
-        p.set(value) if p else None
-    except hou.Error as e:
-        print("skip", name, e)
-print("settings parms:", [p.name() for p in settings.parms() if "res" in p.name() or "camera" in p.name()][:8])
+settings.parm("res_mode").set("manual")
+settings.parm("res_mode").pressButton()  # unlocks the height
+settings.setParms({"camera": "/cameras/" + cam.name(), "resolution1": 480, "resolution2": 360})
 
 out = os.environ["MOONRAY_TEST_OUT"]
 rop = stage.createNode("usdrender_rop")

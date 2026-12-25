@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sun, 6 Jul 2025 11:02:08 -0600
-Subject: [PATCH 01/53] MSVC compile definitions
+Subject: [PATCH 01/56] MSVC compile definitions
 
 (cherry picked from commit 8996b57536084e14caf9bc50f0c4d250386f5078)
 ---
@@ -30,7 +30,7 @@ index 085b22bd030e2f5387c98766675328ede6a1ebd1..7556e5946da6eb7b1e5a7509567acccd
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sun, 6 Jul 2025 11:09:06 -0600
-Subject: [PATCH 02/53] Platform header for windows
+Subject: [PATCH 02/56] Platform header for windows
 
 (cherry picked from commit 2cd048dc210574a638790f5a1220e9613a82e531)
 ---
@@ -209,7 +209,7 @@ index 97c6df143e3ef344a93040efe819bc4831bec7df..e16da69497bee7f7d8b1627309925b84
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Alex Fuller <boberfly@gmail.com>
 Date: Sun, 6 Jul 2025 11:09:54 -0600
-Subject: [PATCH 03/53] Windows-compatible inline
+Subject: [PATCH 03/56] Windows-compatible inline
 
 (cherry picked from commit 993e5fe189fd1204f9a68851014a7b686a17c156)
 ---
@@ -237,7 +237,7 @@ index 6914976a261da2976636deab994d0bb2a2142364..039700988b1e4dffe8db000a58ef6213
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 03:29:08 +0530
-Subject: [PATCH 04/53] Windows: junction include link and absolute ISPC header
+Subject: [PATCH 04/56] Windows: junction include link and absolute ISPC header
  dir
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -262,7 +262,7 @@ index b5cc674d0bfeb64cb1f0ec678afa6a6f0b3f2e9e..c7a299319872e0e5519e2565af54f5d6
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 04:05:16 +0530
-Subject: [PATCH 05/53] Windows/USD 26.05: in-process delegate as the MoonRay
+Subject: [PATCH 05/56] Windows/USD 26.05: in-process delegate as the MoonRay
  renderer
 
 - Options: HDMOONRAY_BUILD_ARRAS_DELEGATE, HDMOONRAY_BUILD_CMD, HDMOONRAY_FIND_VULKAN
@@ -842,7 +842,7 @@ index 35146a231ab56f5380aa6afed9e7a266fb48496a..8d7e14d4c8c1bd18e705afa72a9cab4a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 05:00:29 +0530
-Subject: [PATCH 06/53] Blender 5.2 host support
+Subject: [PATCH 06/56] Blender 5.2 host support
 
 - RenderBuffer::Map() resolves first: Blender reads AOVs with Map() only and
   never calls Resolve(), so it got empty buffers.
@@ -933,7 +933,7 @@ index bb8b7905ff799a2771480ac8cf588cff3688af80..1c5c23c1adabb3fb51e92a77992dfc37
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 05:59:28 +0530
-Subject: [PATCH 07/53] Convert textures to cached .tx automatically
+Subject: [PATCH 07/56] Convert textures to cached .tx automatically
 
 MoonRay's TextureSampler only reads tiled, MIP-mapped images, so ordinary
 PNG/JPG/EXR textures from a DCC failed with 'Unable to read texture file'.
@@ -1042,7 +1042,7 @@ index 1c5c23c1adabb3fb51e92a77992dfc37571303e4..72a65f55e72779eb4a86caaa2fd97443
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 06:05:19 +0530
-Subject: [PATCH 08/53] AOV name aliases and unique output channels
+Subject: [PATCH 08/56] AOV name aliases and unique output channels
 
 - 'moonray:aov:<alias>' render settings map a plain alias to the real AOV
   (lpe:/shader:/primvars:). Blender builds prim paths from AOV names, and
@@ -1119,7 +1119,7 @@ index 568aa68bf12a1dc69fedd5a61cab05243d7ba32c..669c13b4ccf4bfa4328516cbc4cd3808
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 06:08:20 +0530
-Subject: [PATCH 09/53] Spot lights from Blender: read inputs:shaping:* too
+Subject: [PATCH 09/56] Spot lights from Blender: read inputs:shaping:* too
 
 Blender writes the spot cone under the USD attribute names
 (inputs:shaping:cone:angle/softness), not the Hydra parameter names, so its
@@ -1187,7 +1187,7 @@ index eec4c3aba039b35369083d26ddf58bcbf282a6bd..44bd1fbc16595bb3bd2f48dca64bae20
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 06:16:16 +0530
-Subject: [PATCH 10/53] MaterialX surfaces: map onto MoonRay materials
+Subject: [PATCH 10/56] MaterialX surfaces: map onto MoonRay materials
 
 - Report the 'moonray' and 'mtlx' material render contexts, so hosts send
   MaterialX networks (pattern nodes run on MoonRay's materialx_shaders).
@@ -1476,7 +1476,7 @@ index cc3fc84fa4f9e1f99ca3fc37547289dfacc307f3..5e4b0af1f46537e363ffe06091f6b0d3
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Mon, 9 Nov 2026 06:30:00 +0530
-Subject: [PATCH 11/53] MaterialX: BSDF graphs and normal inputs
+Subject: [PATCH 11/56] MaterialX: BSDF graphs and normal inputs
 
 - pbrlib BSDF nodes (diffuse, dielectric, conductor via artistic_ior,
   generalized_schlick, sheen, subsurface, translucent) become
@@ -1766,7 +1766,7 @@ index f5dd40c6aef4d357954ac24650f20aa5f2d081ee..ced82887afaab44602fc6f1b3c680953
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 17:27:31 +0530
-Subject: [PATCH 12/53] Blender 5.3 (USD 26.08), camera and material overrides,
+Subject: [PATCH 12/56] Blender 5.3 (USD 26.08), camera and material overrides,
  opaque background
 
 - USD 26.08: IsSupported takes HdRendererCreateArgsSchema, bool overload removed.
@@ -2109,7 +2109,7 @@ index a89887f8fb5f394a6a5be9366047fcb0a83875b4..a9df165c002e6124c50b63450a77be62
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 18:28:22 +0530
-Subject: [PATCH 13/53] World override (moonray:light:<path>), shared network
+Subject: [PATCH 13/56] World override (moonray:light:<path>), shared network
  builder
 
 - Light: the moonray:light:<dome path> render setting (JSON) overrides the dome's
@@ -2452,7 +2452,7 @@ index 078dc09988c2e36846b22cd7d03e4fd4b723aafe..00b4b256fccd09dc016d16c678c7a0ff
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 19:57:39 +0530
-Subject: [PATCH 14/53] Point lights with zero radius; viewport progress for
+Subject: [PATCH 14/56] Point lights with zero radius; viewport progress for
  Blender
 
 - A zero-radius SphereLight (Blender 5.3's default point light) has a degenerate
@@ -2523,7 +2523,7 @@ index 46a82f74cd3fe72fe0b5a007ec409401fa29dbef..01823e93df5481227bf4ae6b7d2707b4
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 17 Nov 2026 23:16:33 +0530
-Subject: [PATCH 15/53] Material JSON: an empty terminal removes the host's
+Subject: [PATCH 15/56] Material JSON: an empty terminal removes the host's
  network
 
 A volume-only Blender material (Surface unlinked) kept Blender's default
@@ -2567,7 +2567,7 @@ index a768aaae9ee6086afab60ae76a79f7ceeddb96aa..b4fec17ff6ffe6bcb73db4fad00c5719
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 29 Nov 2026 22:20:14 +0530
-Subject: [PATCH 16/53] Cryptomatte, light labels, unlinked lights, lights
+Subject: [PATCH 16/56] Cryptomatte, light labels, unlinked lights, lights
  without geometry
 
 - moonray:cryptomatte:<prim> ids become cryptomatte_id user data; cryptomatte:<n>
@@ -3001,7 +3001,7 @@ index a6bec8fc19940adb25a95942cb9ac7dc0f106fe0..3624f6c9d4a9028a4d1c442ed15a92c0
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Sun, 20 Dec 2026 13:15:19 +0530
-Subject: [PATCH 17/53] Host overrides for objects and lights, motion samples,
+Subject: [PATCH 17/56] Host overrides for objects and lights, motion samples,
  denoising, deep EXR
 
 For hosts whose prims can't carry MoonRay attributes (Blender), as JSON
@@ -4161,7 +4161,7 @@ index 3624f6c9d4a9028a4d1c442ed15a92c097796cf2..c5d313276b5352e7863b9cfb066a529c
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 22 Dec 2026 13:07:39 +0530
-Subject: [PATCH 18/53] Host overrides in one module, stale materials and node
+Subject: [PATCH 18/56] Host overrides in one module, stale materials and node
  class changes
 
 HostOverride reads every "moonray:<kind>:<path>" setting: parsing, errors,
@@ -4907,7 +4907,7 @@ index ea5b12e60c0f3f42dff44b67b72e0b9acf11021a..910174dbc7969a08fa87672375376669
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 22 Dec 2026 14:54:52 +0530
-Subject: [PATCH 19/53] Cryptomatte ids as a host override; outputs added after
+Subject: [PATCH 19/56] Cryptomatte ids as a host override; outputs added after
  the first frame
 
 GeometryMixin reads the "moonray:cryptomatte:" ids with its other
@@ -5281,7 +5281,7 @@ index 37e57672c76bb83c157d3ff324f110625e4307a2..0c4938e657b341d2ba741c354165134b
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Tue, 22 Dec 2026 20:59:16 +0530
-Subject: [PATCH 20/53] Motion samples over the camera shutter; portals, fog,
+Subject: [PATCH 20/56] Motion samples over the camera shutter; portals, fog,
  filters, checkpoints
 
 Scene delegates made of scene indices (husk's) only give motion samples for
@@ -6741,7 +6741,7 @@ index c5d313276b5352e7863b9cfb066a529c72efb5e2..14c31d15de9749114507b18ba0de0003
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 01:16:55 +0530
-Subject: [PATCH 21/53] Houdini: light links, render vars, instancer motion;
+Subject: [PATCH 21/56] Houdini: light links, render vars, instancer motion;
  renderers take turns
 
 - Light and shadow linking from scene indices (LightLinkingSceneIndexPlugin)
@@ -8633,7 +8633,7 @@ index 8d7e14d4c8c1bd18e705afa72a9cab4ac84c1b72..bc90d9537220405526c4351e925b453f
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 02:42:32 +0530
-Subject: [PATCH 22/53] Light links in a module of their own, with sets found
+Subject: [PATCH 22/56] Light links in a module of their own, with sets found
  by their contents
 
 Sets were found by the sum of 22-bit hashes of their names, so different sets could be taken for one another, and the
@@ -9269,7 +9269,7 @@ index 87452f516b58de1c9ac104350ae78c12b7079773..c597f16a2bd43a2e3a3aa551c998e1e3
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 02:42:34 +0530
-Subject: [PATCH 23/53] Geometry follows a material that gets a displacement or
+Subject: [PATCH 23/56] Geometry follows a material that gets a displacement or
  another class of shader
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -9436,7 +9436,7 @@ index c597f16a2bd43a2e3a3aa551c998e1e3561cc278..fb8afbbbb606cc889db1af60bbabe2ce
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 02:42:34 +0530
-Subject: [PATCH 24/53] A surface shader that fails shows the error material,
+Subject: [PATCH 24/56] A surface shader that fails shows the error material,
  also if its textures work
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -9470,7 +9470,7 @@ index db8976df8ed1476a19ff8d69938f0bac9321ded2..4fbf91c83ae447b8dafb35c95bf474c5
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 02:42:35 +0530
-Subject: [PATCH 25/53] Integer array primvars keep their values
+Subject: [PATCH 25/56] Integer array primvars keep their values
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 ---
@@ -9502,7 +9502,7 @@ index 8d746297a778c516440824fe7048b3f35dcd10fa..033349f0a5ab2ef1b7eac4407816c7c9
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 02:42:36 +0530
-Subject: [PATCH 26/53] Creases and corners that are gone leave the mesh
+Subject: [PATCH 26/56] Creases and corners that are gone leave the mesh
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 ---
@@ -9540,7 +9540,7 @@ index d5157f230b58a0b5e2ccbf3f34a989fb08b4af2d..b55c5b999f541e0e4b2871402783810a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 02:42:37 +0530
-Subject: [PATCH 27/53] Render buffers in half and 8-bit formats; shared
+Subject: [PATCH 27/56] Render buffers in half and 8-bit formats; shared
  outputs stay on; instance ids while rendering
 
 The layers of a cryptomatte and render vars with one source share an output, which the first buffer to go turned off.
@@ -9712,7 +9712,7 @@ index beb2eb2fcc6ca6caf909c2230fa056c0657f88a7..5890d97a4946af882c210fefe3f7e828
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 02:42:38 +0530
-Subject: [PATCH 28/53] Renderer: a frame that fails stops husk with an error,
+Subject: [PATCH 28/56] Renderer: a frame that fails stops husk with an error,
  resume without pause, beauty kept from other AOVs
 
 Also nothing static that belongs to one renderer.
@@ -9907,7 +9907,7 @@ index dddbcc7de8e3ee6618a8a443de3c28f3aa68591a..a1a2817df5ad526f85a36e11e0ae1388
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 03:02:52 +0530
-Subject: [PATCH 29/53] Renderer: one phase instead of flags for updating and
+Subject: [PATCH 29/56] Renderer: one phase instead of flags for updating and
  complete
 
 Every restart now drops the last frame's cryptomatte and denoised image. An interrupted render goes on from its
@@ -10188,7 +10188,7 @@ index a1a2817df5ad526f85a36e11e0ae1388031a21eb..9f42b1f784a179dc0ddb531419024212
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 03:38:54 +0530
-Subject: [PATCH 30/53] A setting that changes nothing in the scene no longer
+Subject: [PATCH 30/56] A setting that changes nothing in the scene no longer
  starts the frame again
 
 husk sets "husk:snapshot" before its first partial image, so every render longer than the snapshot interval (300 s from
@@ -10302,7 +10302,7 @@ index 36244f6a7fbf271415778723c58f20131dfcfd2c..04b1167767000630b9fa2b6f0b2b50e6
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 03:51:20 +0530
-Subject: [PATCH 31/53] hdMoonray_lastRenderError() tells a host why a frame
+Subject: [PATCH 31/56] hdMoonray_lastRenderError() tells a host why a frame
  didn't start
 
 For Blender, which ignores the render stats that carry it to husk.
@@ -10375,7 +10375,7 @@ index 04b1167767000630b9fa2b6f0b2b50e6ab2046c4..9781ba5430135d212df9e915a3fe27e7
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 05:17:00 +0530
-Subject: [PATCH 32/53] Light filters keep their class and attributes with
+Subject: [PATCH 32/56] Light filters keep their class and attributes with
  scene indices
 
 UsdImaging's data sources leave out what isn't in a schema: an adapter for every prim adds the attributes and
@@ -10636,7 +10636,7 @@ index b9818f84e81d1b72c53f7aaebf91eb4700d55280..e646b79ce2c235ee584dc2be6843ba2f
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 05:18:00 +0530
-Subject: [PATCH 33/53] Mesh lights: MeshLightAPI, GeometryLight and
+Subject: [PATCH 33/56] Mesh lights: MeshLightAPI, GeometryLight and
  MoonrayMeshLight give light
 
 A scene index takes a mesh that is a light apart, and Light.cc gives MoonRay's MeshLight a copy of the geometry, as it
@@ -11290,7 +11290,7 @@ index bc90d9537220405526c4351e925b453f21529c59..bf1776bc926a54dea1fc2ecd2c7c068f
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 05:18:00 +0530
-Subject: [PATCH 34/53] Lights: diffuse and specular multipliers; a warning for
+Subject: [PATCH 34/56] Lights: diffuse and specular multipliers; a warning for
  focus and IES profiles
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -11448,7 +11448,7 @@ index cacec59147eb4ce0d79226414865b18ec31d1dcc..981bb540c82e24781eccfffb0e056a47
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 05:18:01 +0530
-Subject: [PATCH 35/53] Light links per native instance: a copy of the
+Subject: [PATCH 35/56] Light links per native instance: a copy of the
  prototype for each set of links
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -11745,7 +11745,7 @@ index c086ee34a08b08e5d572d7dd902ee6adbd98a166..8422f07204702a7d7e86a48d1f45f2e4
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 05:18:01 +0530
-Subject: [PATCH 36/53] Curves: Catmull-Rom as the same Bezier curves, periodic
+Subject: [PATCH 36/56] Curves: Catmull-Rom as the same Bezier curves, periodic
  and pinned wrap, vertex indices
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -12097,7 +12097,7 @@ index 033349f0a5ab2ef1b7eac4407816c7c97fb78dc2..afdda1b4bcca9c22c2607b2cfe54356a
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 05:18:01 +0530
-Subject: [PATCH 37/53] Primvars of halves, doubles, vec4 and matrices, and
+Subject: [PATCH 37/56] Primvars of halves, doubles, vec4 and matrices, and
  single values of all of them
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -12291,7 +12291,7 @@ index afdda1b4bcca9c22c2607b2cfe54356add7ca9e0..fb957a83e3b80982d89a3e2dc0fe426b
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 05:45:09 +0530
-Subject: [PATCH 38/53] Animated geometry subsets change with the frame
+Subject: [PATCH 38/56] Animated geometry subsets change with the frame
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 ---
@@ -12414,7 +12414,7 @@ index f5544370cd7f0aa03c84513bf65a3651020857d3..a7baaebb5ecb93e8225e42ce1b99ed10
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 05:45:10 +0530
-Subject: [PATCH 39/53] Changed light links of instances reach their prototypes
+Subject: [PATCH 39/56] Changed light links of instances reach their prototypes
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 ---
@@ -12508,7 +12508,7 @@ index 25ca6adf7014675804d1deb800183460c2df7171..e51ed0f0fd3f3ae86122adc14c5f4250
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 05:45:11 +0530
-Subject: [PATCH 40/53] An invisible instancer hides its instances
+Subject: [PATCH 40/56] An invisible instancer hides its instances
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 ---
@@ -12534,7 +12534,7 @@ index 7afbc87b543f048ea1df882783aeac1ca7fe4e6a..f53dd52d9d2b0d4594577ae5643df4ee
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 05:45:11 +0530
-Subject: [PATCH 41/53] Colour primvars also reach shaders that read vectors,
+Subject: [PATCH 41/56] Colour primvars also reach shaders that read vectors,
  and the other way round
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -12676,7 +12676,7 @@ index fb957a83e3b80982d89a3e2dc0fe426bbc7cc7ef..4b5720777c2d5ec0562ecb4db7d5bd7b
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 05:45:12 +0530
-Subject: [PATCH 42/53] A warning for Loop subdivision
+Subject: [PATCH 42/56] A warning for Loop subdivision
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 ---
@@ -12715,7 +12715,7 @@ index 848348c7513ed5754872ebde4c7791f37e896b65..56d0e8f95de30b99e2366f80b5d734eb
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 05:45:12 +0530
-Subject: [PATCH 43/53] Mesh lights stay where their geometry is
+Subject: [PATCH 43/56] Mesh lights stay where their geometry is
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 ---
@@ -12741,7 +12741,7 @@ index ad3f0fbded8e1193b52cf6e993c6fd3114c7e102..99db6a68cc961951d688de2f15168509
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 05:45:13 +0530
-Subject: [PATCH 44/53] Lights without a label take Karma's light path tag
+Subject: [PATCH 44/56] Lights without a label take Karma's light path tag
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 ---
@@ -12767,7 +12767,7 @@ index 99db6a68cc961951d688de2f15168509fa288210..ca8acd8ed1b28ef78e22df642644bbec
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 05:45:38 +0530
-Subject: [PATCH 45/53] Merge branch 'v1-render': Houdini volumes, Cryptomattes
+Subject: [PATCH 45/56] Merge branch 'v1-render': Houdini volumes, Cryptomattes
  with names, deep products, cameras, AOV names
 
 The copies of geometry for other light links get the Cryptomatte ids too.
@@ -15087,7 +15087,7 @@ index 0000000000000000000000000000000000000000..663398dacd8354f22f837200b82951c8
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 08:02:33 +0530
-Subject: [PATCH 46/53] Curves: prims without any curve are no geometry; empty
+Subject: [PATCH 46/56] Curves: prims without any curve are no geometry; empty
  curves and negative indices read no wrong memory
 
 MoonRay aborts on curve geometry without vertices, as particles have before their birth.
@@ -15200,7 +15200,7 @@ index be5f5e845c87523952dd055b8ffadafbcf62d243..9f6c7187d890d8e7a9a45a534144633b
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 08:02:36 +0530
-Subject: [PATCH 47/53] Volumes: a field that can't be read is left out with a
+Subject: [PATCH 47/56] Volumes: a field that can't be read is left out with a
  warning; a deleted volume isn't loaded again
 
 Only a missing density still takes the whole volume away.
@@ -15368,7 +15368,7 @@ index 7fc9bc3f263c4e4280345a0a01559ebb3613e417..2aca215d1ae86f6478f190ac01445aa1
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 08:02:40 +0530
-Subject: [PATCH 48/53] Light links of instances: copies made after the first
+Subject: [PATCH 48/56] Light links of instances: copies made after the first
  sync get their instances; a warning for many copies
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -15480,7 +15480,7 @@ index 9a7405c595f5dd7fd3a4c4565ee9db257b77ffa5..340ab7364ba00de4fa2a59f303d3946d
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 08:03:24 +0530
-Subject: [PATCH 49/53] Geometry subsets: faces that the mesh doesn't have are
+Subject: [PATCH 49/56] Geometry subsets: faces that the mesh doesn't have are
  left out, with a warning
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -15542,7 +15542,7 @@ index 56d0e8f95de30b99e2366f80b5d734ebb46a0b2d..117246e33e1da6335456fbfad2018ee7
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 08:03:28 +0530
-Subject: [PATCH 50/53] Mesh lights: a glowing lamp lights once after it was
+Subject: [PATCH 50/56] Mesh lights: a glowing lamp lights once after it was
  hidden or its light removed; it keeps its visibility primvars
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
@@ -15599,7 +15599,7 @@ index 157580ee3450701183053ae1353090a6b82cbcfd..f816a52d63e81b19f0dd0c670829585f
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 08:31:19 +0530
-Subject: [PATCH 51/53] Volumes: threads no longer share an OpenVDB accessor
+Subject: [PATCH 51/56] Volumes: threads no longer share an OpenVDB accessor
  when emission becomes a colour
 
 It crashed now and then and mixed up voxels: tools::foreach() shares a functor it gets as a temporary one, whatever
@@ -15656,7 +15656,7 @@ index 25fc5e3a4c98e281d8e60b7b72647a5736cc733b..925b53fc7479af25860516177f95cf60
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 18:31:02 +0530
-Subject: [PATCH 52/53] Ramps: Houdini's interpolation token counts for every
+Subject: [PATCH 52/56] Ramps: Houdini's interpolation token counts for every
  point, whatever their number
 
 Houdini writes one token for a ramp, where MoonRay wants a number for each point. It was refused with an error and the
@@ -15770,7 +15770,7 @@ index 4fbf91c83ae447b8dafb35c95bf474c5bdfdcd6d..89c39780a2982c626215b112bcbc1d05
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Devanshu Tak <devanshutak25@gmail.com>
 Date: Wed, 23 Dec 2026 18:31:02 +0530
-Subject: [PATCH 53/53] Light filters: another class takes effect in a running
+Subject: [PATCH 53/56] Light filters: another class takes effect in a running
  render
 
 The rdl2 object was made once, and rdl2 objects can't change class. A new one now takes its place in the lights and
@@ -15878,3 +15878,1821 @@ index 28c6eeeb00e6af4c516801bc90b2cb8a4b928785..016a1f14819b040e80c0765a05411afb
      std::mutex mCreateMutex;
  
      // the name of a category holding all geometry filtered by this light
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Thu, 24 Dec 2026 22:58:08 +0530
+Subject: [PATCH 54/56] Volumes: Karma's shaders, fields with any name; volumes
+ no longer vanish or glow
+
+A volume with a material of Karma wasn't there: its shaders are in the render context kma, which nobody asked for, and
+MoonRay has none of them. VolumeNetwork evaluates kma_pyroshader, kma_pyropreview, kma_volume and ND_volume with the
+nodes behind them, and VolumeFile::bake() writes density, emission and colour for each voxel. A mesh with one (the fog
+box) gets the same medium everywhere. A volume whose material has no volume shader gets the default one, with a warning.
+
+For MoonRay's own shaders the primvars moonray:density_grid and moonray:emission_grid may name any field, a shader that
+glows takes flame, heat or temperature if there is no emission, and without density another field is the density.
+VdbVolume, whose incandescence is 1 by default, made every volume without an emission field glow white.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ lib/hydramoonray/CMakeLists.txt   |   2 +
+ lib/hydramoonray/GeometryMixin.cc |   2 +
+ lib/hydramoonray/GeometryMixin.h  |   2 +
+ lib/hydramoonray/Material.cc      | 130 +++++++-
+ lib/hydramoonray/Material.h       |  13 +
+ lib/hydramoonray/Volume.cc        | 143 +++++++--
+ lib/hydramoonray/Volume.h         |  20 +-
+ lib/hydramoonray/VolumeFiles.cc   | 224 ++++++++++++++
+ lib/hydramoonray/VolumeFiles.h    |  14 +
+ lib/hydramoonray/VolumeNetwork.cc | 490 ++++++++++++++++++++++++++++++
+ lib/hydramoonray/VolumeNetwork.h  |  52 ++++
+ 11 files changed, 1071 insertions(+), 21 deletions(-)
+ create mode 100644 lib/hydramoonray/VolumeNetwork.cc
+ create mode 100644 lib/hydramoonray/VolumeNetwork.h
+
+diff --git a/lib/hydramoonray/CMakeLists.txt b/lib/hydramoonray/CMakeLists.txt
+index e29f494f8c3a08c64319e151bd6a1c64b9765fd9..8c9018466ccb9c7bb100df666a99cb068ff2ef5a 100644
+--- a/lib/hydramoonray/CMakeLists.txt
++++ b/lib/hydramoonray/CMakeLists.txt
+@@ -37,6 +37,7 @@ target_sources(${component}
+         ValueConverter.cc
+         Volume.cc
+         VolumeFiles.cc
++        VolumeNetwork.cc
+ )
+ 
+ set_property(TARGET ${component}
+@@ -67,6 +68,7 @@ set_property(TARGET ${component}
+         ValueConverter.h
+         Volume.h
+         VolumeFiles.h
++        VolumeNetwork.h
+ )
+ 
+ target_include_directories(${component}
+diff --git a/lib/hydramoonray/GeometryMixin.cc b/lib/hydramoonray/GeometryMixin.cc
+index 70ccebe52e3dea053119d70b9f459d9c83e80694..febd036e464b19670cd69cfda9d852197e19d4cc 100644
+--- a/lib/hydramoonray/GeometryMixin.cc
++++ b/lib/hydramoonray/GeometryMixin.cc
+@@ -284,6 +284,7 @@ GeometryMixin::assign(HdSceneDelegate* sceneDelegate,
+                           sceneDelegate, 
+                           &rprim, 
+                           isVolume());
++            if (VolumeShader* own = ownVolumeShader()) assignment.mVolumeShader = own;
+ 
+             // add the assignment to the Layer table
+             renderDelegate.assign(mGeometry, assignment);
+@@ -558,6 +559,7 @@ GeometryMixin::relink(RenderDelegate& renderDelegate)
+         if (part.empty() || i < partList.size()) {
+             Material::get(assignment, part.empty() ? rprim.GetMaterialId() : partMaterials[i], renderDelegate,
+                           mSceneDelegate, &rprim, isVolume());
++            if (VolumeShader* own = ownVolumeShader()) assignment.mVolumeShader = own;
+         }
+         renderDelegate.updateAssignmentFromCategories(assignment, categories);
+         renderDelegate.assign(mGeometry, part, assignment);
+diff --git a/lib/hydramoonray/GeometryMixin.h b/lib/hydramoonray/GeometryMixin.h
+index 340ab7364ba00de4fa2a59f303d3946de3be52a6..4b0d4b786a169a001a9138062c2ad9785675f2f3 100644
+--- a/lib/hydramoonray/GeometryMixin.h
++++ b/lib/hydramoonray/GeometryMixin.h
+@@ -105,6 +105,8 @@ protected:
+ 
+     // return true if this is a volume (affects default material assignment)
+     virtual bool isVolume() { return false; }
++    // a volume shader for this geometry only, in place of its material's; null if there is none
++    virtual scene_rdl2::rdl2::VolumeShader* ownVolumeShader() const { return nullptr; }
+     // false hides the geometry, with whatever visibility settings it has
+     virtual bool isShown() const { return rprim.IsVisible(); }
+     // return true if this geometry supports UserData
+diff --git a/lib/hydramoonray/Material.cc b/lib/hydramoonray/Material.cc
+index 89c39780a2982c626215b112bcbc1d0534a46a45..feab9d4c4e1a83584262b15650d538fbdc2b73ff 100644
+--- a/lib/hydramoonray/Material.cc
++++ b/lib/hydramoonray/Material.cc
+@@ -4,11 +4,16 @@
+ #include <scene_rdl2/common/platform/Platform.h>
+ 
+ #include "Material.h"
++#include "VolumeNetwork.h"
+ #include "RenderDelegate.h"
+ #include "ValueConverter.h"
+ #include "CoordSys.h"
+ #include "HdmLog.h"
+ 
++#include <pxr/imaging/hd/dataSourceMaterialNetworkInterface.h>
++#include <pxr/imaging/hd/materialSchema.h>
++#include <pxr/imaging/hd/renderIndex.h>
++#include <pxr/imaging/hd/sceneIndex.h>
+ #include <pxr/base/gf/vec2f.h>
+ #include <pxr/base/gf/vec2d.h>
+ #include <pxr/base/gf/vec3f.h>
+@@ -741,7 +746,9 @@ Material::Sync(pxr::HdSceneDelegate *sceneDelegate,
+     
+     if (*dirtyBits & AllDirty) {
+         mSceneDelegate = sceneDelegate;
+-        const auto before = std::make_tuple(isEnabled(), mMaterial, mDisplacement, mVolumeShader);
++        const auto state = [this] {
++            return std::make_tuple(isEnabled(), mMaterial, mDisplacement, mVolumeShader, bool(mVolumeNetwork)); };
++        const auto before = state();
+         mResource = sceneDelegate->GetMaterialResource(id);
+         mHostOverride.read(renderDelegate, "material", id);
+         if (!mHostOverride.object().empty()) {
+@@ -749,13 +756,14 @@ Material::Sync(pxr::HdSceneDelegate *sceneDelegate,
+             if (mResource.IsHolding<pxr::HdMaterialNetworkMap>()) networks = mResource.UncheckedGet<pxr::HdMaterialNetworkMap>();
+             if (hdMoonray::networkFromJson(mHostOverride.object(), id, networks)) mResource = pxr::VtValue(networks);
+         }
++        findVolumeNetwork();
+         mMaterialDirty = mDisplacementDirty = mVolumeShaderDirty = true;
+         if (mInUse) {
+             getMaterial(renderDelegate, sceneDelegate, nullptr);
+             getDisplacement(renderDelegate, sceneDelegate, nullptr);
+             getVolumeShader(renderDelegate, sceneDelegate, nullptr);
+             // Hydra doesn't sync the geometry again when a terminal comes, goes or becomes another object.
+-            if (before != std::make_tuple(isEnabled(), mMaterial, mDisplacement, mVolumeShader)) {
++            if (before != state()) {
+                 renderDelegate.setMaterialsChanged();
+             }
+         }
+@@ -764,6 +772,66 @@ Material::Sync(pxr::HdSceneDelegate *sceneDelegate,
+     hdmLogSyncEnd(id);
+ }
+ 
++// Karma's own outputs of a material (render context "kma"), which GetMaterialRenderContexts() doesn't ask for: MoonRay
++// can't render all surface shaders in them. Its material nodes for volumes have no other. Empty if there are none.
++static pxr::HdMaterialNetwork
++karmaVolumeNetwork(const pxr::HdRenderIndex& index, const pxr::SdfPath& id)
++{
++    pxr::HdMaterialNetwork network;
++    if (!index.GetTerminalSceneIndex()) return network;
++    const pxr::HdContainerDataSourceHandle prim = index.GetTerminalSceneIndex()->GetPrim(id).dataSource;
++    const pxr::HdMaterialSchema material = pxr::HdMaterialSchema::GetFromParent(prim);
++    static const pxr::TfToken context("kma");
++    if (!material || !pxr::HdContainerDataSource::Cast(material.GetContainer()->Get(context))) return network;
++    const pxr::HdDataSourceMaterialNetworkInterface nodes(
++        id, pxr::HdContainerDataSource::Cast(material.GetContainer()->Get(context)), prim);
++
++    auto terminal = nodes.GetTerminalConnection(pxr::HdMaterialTerminalTokens->volume);
++    if (!terminal.first) {
++        terminal = nodes.GetTerminalConnection(pxr::HdMaterialTerminalTokens->surface);
++        if (!terminal.first || nodes.GetNodeType(terminal.second.upstreamNodeName) != "kma_pyropreview") return network;
++    }
++    pxr::HdMaterialNode root;
++    for (const pxr::TfToken& name : nodes.GetNodeNames()) {
++        pxr::HdMaterialNode node;
++        node.path = pxr::SdfPath(name);
++        node.identifier = nodes.GetNodeType(name);
++        for (const pxr::TfToken& p : nodes.GetAuthoredNodeParameterNames(name)) {
++            node.parameters[p] = nodes.GetNodeParameterValue(name, p);
++        }
++        for (const pxr::TfToken& input : nodes.GetNodeInputConnectionNames(name)) {
++            for (const auto& from : nodes.GetNodeInputConnection(name, input)) {
++                network.relationships.push_back(
++                    {pxr::SdfPath(from.upstreamNodeName), from.upstreamOutputName, node.path, input});
++            }
++        }
++        if (name == terminal.second.upstreamNodeName) root = node;
++        else network.nodes.push_back(node);
++    }
++    network.nodes.push_back(root); // the terminal is last
++    return network;
++}
++
++void
++Material::findVolumeNetwork()
++{
++    mVolumeNetwork = nullptr;
++    if (!mHostOverride.object().empty()) return; // Blender's extension translates them itself
++    static const pxr::TfToken volume = pxr::HdMaterialTerminalTokens->volume;
++    pxr::HdMaterialNetworkMap networks;
++    if (mResource.IsHolding<pxr::HdMaterialNetworkMap>()) networks = mResource.UncheckedGet<pxr::HdMaterialNetworkMap>();
++    const auto it = networks.map.find(volume);
++    if (it != networks.map.end() && !it->second.nodes.empty()) {
++        mVolumeNetwork = VolumeNetwork::create(it->second, GetId());
++        if (!mVolumeNetwork) return; // MoonRay's
++        networks.map.erase(it); // MoonRay has no such class
++        mResource = pxr::VtValue(networks);
++    } else {
++        mVolumeNetwork = VolumeNetwork::create(karmaVolumeNetwork(mSceneDelegate->GetRenderIndex(), GetId()), GetId());
++        if (mVolumeNetwork) mResource = pxr::VtValue(networks); // enabled, also if Karma's outputs are the only ones
++    }
++}
++
+ void
+ Material::syncHostOverride(RenderDelegate& renderDelegate)
+ {
+@@ -1092,6 +1160,24 @@ Material::getDisplacement(
+ }
+ 
+ 
++// A shader of Karma as the inside of a mesh (its fog box), which has no fields: the same everywhere.
++static scene_rdl2::rdl2::SceneObject*
++meshVolumeShader(const VolumeNetwork& network, const pxr::SdfPath& id, RenderDelegate& renderDelegate)
++{
++    SceneObject* shader = renderDelegate.createSceneObject("BaseVolume", id.GetString() + "/karmaVolume");
++    if (!shader) return nullptr;
++    std::vector<pxr::GfVec3f> registers = network.registers();
++    const VolumeNetwork::Coefficients c = network.evaluate(registers);
++    const pxr::GfVec3f attenuation = c.absorption + c.scattering;
++    const auto ratio = [&](int i) { return attenuation[i] > 0 ? c.scattering[i] / attenuation[i] : 0.0f; };
++    UpdateGuard guard(renderDelegate, shader);
++    shader->set("attenuation_color", Rgb(attenuation[0], attenuation[1], attenuation[2]));
++    shader->set("diffuse_color", Rgb(ratio(0), ratio(1), ratio(2)));
++    shader->set("emission_color", Rgb(c.emission[0], c.emission[1], c.emission[2]));
++    shader->set("anisotropy", network.anisotropy());
++    return shader;
++}
++
+ scene_rdl2::rdl2::VolumeShader*
+ Material::getVolumeShader(
+     RenderDelegate& renderDelegate,
+@@ -1103,13 +1189,41 @@ Material::getVolumeShader(
+         if (mVolumeShaderDirty) {
+             scene_rdl2::rdl2::SceneObject* s = updateTerminal(
+                 pxr::HdMaterialTerminalTokens->volume, renderDelegate, sceneDelegate, geom);
++            if (mVolumeNetwork) s = meshVolumeShader(*mVolumeNetwork, GetId(), renderDelegate);
+             mVolumeShader = s ? s->asA<scene_rdl2::rdl2::VolumeShader>() : nullptr;
++            mDarkVolumeShader = nullptr;
++            if (mVolumeShader && mVolumeShader->getSceneClass().getName() == "VdbVolume") {
++                SceneObject* dark = renderDelegate.createSceneObject("VdbVolume", mVolumeShader->getName() + "/dark");
++                UpdateGuard guard(dark);
++                dark->copyAll(*mVolumeShader);
++                dark->setBinding("incandescence_gain_mult", nullptr);
++                dark->set("incandescence_gain_mult", Rgb(0, 0, 0));
++                mDarkVolumeShader = dark->asA<scene_rdl2::rdl2::VolumeShader>();
++            }
+             mVolumeShaderDirty = false;
+         }
+     }
+     return mVolumeShader;
+ }
+ 
++bool
++Material::volumeEmits(RenderDelegate& renderDelegate, pxr::HdSceneDelegate* sceneDelegate,
++                      const pxr::HdRprim* geom)
++{
++    const SceneObject* shader = getVolumeShader(renderDelegate, sceneDelegate, geom);
++    if (!shader || shader->getSceneClass().getName() != "BaseVolume") return false;
++    return shader->getBinding(*shader->getSceneClass().getAttribute("emission_color")) ||
++           shader->get<Rgb>("emission_color") != Rgb(0, 0, 0);
++}
++
++scene_rdl2::rdl2::VolumeShader*
++Material::darkVolumeShader(RenderDelegate& renderDelegate, pxr::HdSceneDelegate* sceneDelegate,
++                           const pxr::HdRprim* geom)
++{
++    getVolumeShader(renderDelegate, sceneDelegate, geom);
++    return mDarkVolumeShader;
++}
++
+ void
+ Material::get(
+     scene_rdl2::rdl2::LayerAssignment& layerAssignment,
+@@ -1134,6 +1248,18 @@ Material::get(
+             layerAssignment.mMaterial = mtlPrim->getMaterial(renderDelegate, sceneDelegate, geom);
+             layerAssignment.mDisplacement = mtlPrim->getDisplacement(renderDelegate, sceneDelegate, geom);
+             layerAssignment.mVolumeShader = mtlPrim->getVolumeShader(renderDelegate, sceneDelegate, geom);
++            if (volume && !mtlPrim->hasHostOverride()) {
++                // Only the volume shader counts. Without one there would be nothing, and an error for each frame.
++                layerAssignment.mMaterial = nullptr;
++                layerAssignment.mDisplacement = nullptr;
++                if (!layerAssignment.mVolumeShader) {
++                    if (!mtlPrim->mVolumeNetwork) {
++                        Logger::warn(geom->GetId(), ": the material ", materialId,
++                                     " has no volume shader that MoonRay knows; it gets the default one");
++                    }
++                    layerAssignment.mVolumeShader = renderDelegate.defaultVolumeShader();
++                }
++            }
+             return;
+         }
+     }
+diff --git a/lib/hydramoonray/Material.h b/lib/hydramoonray/Material.h
+index 325599400ed3fe8513b665a21937a97ec79561af..c6f9ff7b2c010915e7e5ec8fdd0ee504a03d543b 100644
+--- a/lib/hydramoonray/Material.h
++++ b/lib/hydramoonray/Material.h
+@@ -19,6 +19,7 @@ struct LayerAssignment;
+ namespace hdMoonray {
+ 
+ class RenderDelegate;
++class VolumeNetwork;
+ 
+ /// JSON value -> a VtValue type ValueConverter::setAttribute accepts (see Material.cc).
+ pxr::VtValue valueFromJson(const pxr::JsValue& j);
+@@ -57,6 +58,15 @@ public:
+     scene_rdl2::rdl2::Displacement* getDisplacement(RenderDelegate&, pxr::HdSceneDelegate*, const pxr::HdRprim*);
+     // Returns the "volume" terminal
+     scene_rdl2::rdl2::VolumeShader* getVolumeShader(RenderDelegate&, pxr::HdSceneDelegate*, const pxr::HdRprim*);
++    /// The "volume" terminal if it is a shader of Karma or MaterialX, which volumes evaluate themselves; null for one of
++    /// MoonRay. Another object after each change.
++    std::shared_ptr<const VolumeNetwork> volumeNetwork() const { return mVolumeNetwork; }
++    /// True if the volume terminal is a BaseVolume that glows
++    bool volumeEmits(RenderDelegate&, pxr::HdSceneDelegate*, const pxr::HdRprim*);
++    /// For volumes without an emission field, whose VdbVolume would glow by default: a copy that doesn't. Null for other
++    /// shaders.
++    scene_rdl2::rdl2::VolumeShader* darkVolumeShader(RenderDelegate&, pxr::HdSceneDelegate*, const pxr::HdRprim*);
++    bool hasHostOverride() const { return !mHostOverride.object().empty(); }
+     // Get all of them into a LayerAssignment
+     static void get(scene_rdl2::rdl2::LayerAssignment&, const pxr::SdfPath&, RenderDelegate&, pxr::HdSceneDelegate*,
+                     const pxr::HdRprim*, bool volume = false);
+@@ -67,6 +77,7 @@ public:
+                                                        bool surface);
+ 
+ private:
++    void findVolumeNetwork();
+     scene_rdl2::rdl2::SceneObject* updateTerminal(pxr::TfToken terminal, RenderDelegate&, pxr::HdSceneDelegate*, const pxr::HdRprim*);
+     pxr::VtValue mResource;
+     HostOverride mHostOverride;
+@@ -77,6 +88,8 @@ private:
+     scene_rdl2::rdl2::Material* mMaterial = nullptr;
+     scene_rdl2::rdl2::Displacement* mDisplacement = nullptr;
+     scene_rdl2::rdl2::VolumeShader* mVolumeShader = nullptr;
++    std::shared_ptr<const VolumeNetwork> mVolumeNetwork;
++    scene_rdl2::rdl2::VolumeShader* mDarkVolumeShader = nullptr;
+     std::atomic<bool> mInUse{false}; // geometry got its shaders
+     std::mutex mCreateMutex;
+ };
+diff --git a/lib/hydramoonray/Volume.cc b/lib/hydramoonray/Volume.cc
+index 7ded90eec7eed8b3b9a3362aca41cc3418bee573..4432b7928b671971c7a7e60953ff3285938f1116 100644
+--- a/lib/hydramoonray/Volume.cc
++++ b/lib/hydramoonray/Volume.cc
+@@ -4,11 +4,14 @@
+ #include <scene_rdl2/common/platform/Platform.h>
+ 
+ #include "Volume.h"
++#include "Material.h"
++#include "VolumeNetwork.h"
+ #include "RenderDelegate.h"
+ #include "HdmLog.h"
+ #include "pxr/base/tf/stringUtils.h"
+ #include "pxr/usd/sdf/types.h" // for SdfAssetPath
+ #include <scene_rdl2/scene/rdl2/Geometry.h>
++#include <scene_rdl2/scene/rdl2/VolumeShader.h>
+ #include <iostream>
+ 
+ using namespace pxr;
+@@ -18,11 +21,22 @@ namespace {
+ const std::string rdlClassVdb("VdbGeometry");
+ const std::string rdlAttrModel("model");
+ 
++// The primvar moonray:<attribute>, "" if there is none
++std::string
++askedGrid(HdSceneDelegate* sceneDelegate, const SdfPath& id, const std::string& attribute)
++{
++    const VtValue v = sceneDelegate->Get(id, TfToken("moonray:" + attribute));
++    if (v.IsHolding<TfToken>()) return v.UncheckedGet<TfToken>().GetString();
++    if (v.IsHolding<VtStringArray>() && v.GetArraySize() == 1) return v.UncheckedGet<VtStringArray>()[0];
++    return v.GetWithDefault<std::string>();
++}
++
+ }
+ 
+ namespace hdMoonray {
+ 
+ using scene_rdl2::logging::Logger;
++using namespace scene_rdl2::rdl2;
+ 
+ Volume::Volume(SdfPath const& id) :
+     HdVolume(id), 
+@@ -41,6 +55,7 @@ Volume::Finalize(HdRenderParam* renderParam)
+     resetGeometryObject(renderDelegate);
+     mFieldDelegate = nullptr;
+     mFields.clear();
++    mShader = nullptr;
+     mFile.clear();
+ }
+ 
+@@ -50,58 +65,148 @@ Volume::GetInitialDirtyBitsMask() const
+     return HdChangeTracker::AllDirty;
+ }
+ 
+-std::map<std::string, const FieldAsset*>
+-Volume::findFields(HdSceneDelegate* sceneDelegate) const
++Material*
++Volume::findMaterial(HdSceneDelegate* sceneDelegate, const SdfPath& material) const
++{
++    return static_cast<Material*>(sceneDelegate->GetRenderIndex().GetSprim(HdPrimTypeTokens->material, material));
++}
++
++// The fields that MoonRay's shaders use: density, velocity and emission, or those that the primvars moonray:density_grid
++// and so on name.
++Volume::Fields
++Volume::findGrids(HdSceneDelegate* sceneDelegate, const Fields& fields, Material* material,
++                  RenderDelegate& renderDelegate) const
+ {
+-    std::map<std::string, const FieldAsset*> fields;
++    Fields grids;
++    const auto add = [&](const std::string& attribute, const std::string& name) {
++        const auto it = fields.find(name);
++        if (it != fields.end()) grids.insert({attribute, it->second});
++    };
++    for (const std::string name : {"density", "velocity", "emission"}) {
++        add(name + "_grid", askedGrid(sceneDelegate, GetId(), name + "_grid"));
++        add(name + "_grid", name);
++    }
++    if (material && material->hasHostOverride()) return grids; // Blender's extension chooses
++    // Houdini's names, for a shader that glows: then what burns does, instead of everything.
++    if (material && material->volumeEmits(renderDelegate, sceneDelegate, this)) {
++        for (const char* name : {"flame", "heat", "temperature"}) add("emission_grid", name);
++    }
++    if (!grids.count("density_grid")) { // any name will do
++        for (const auto& [name, field] : fields) {
++            if (name == "velocity" || name == "emission" || TfStringStartsWith(name, "vel") ||
++                TfStringStartsWith(name, "Cd")) continue;
++            grids["density_grid"] = field;
++            break;
++        }
++    }
++    return grids;
++}
++
++Volume::Fields
++Volume::findFields(HdSceneDelegate* sceneDelegate, const SdfPath& materialId, RenderDelegate& renderDelegate) const
++{
++    Fields fields;
+     for (const auto& desc : sceneDelegate->GetVolumeFieldDescriptors(GetId())) {
+-        const std::string& name = desc.fieldName.GetString();
+-        if (name != "density" && name != "velocity" && name != "emission") continue;
+         const auto* field = dynamic_cast<const FieldAsset*>(
+             sceneDelegate->GetRenderIndex().GetBprim(desc.fieldPrimType, desc.fieldId));
+-        if (field && !field->field().file.empty()) fields[name + "_grid"] = field;
++        if (field && !field->field().file.empty()) fields[desc.fieldName.GetString()] = field;
+     }
+-    return fields;
++    Material* material = findMaterial(sceneDelegate, materialId);
++    return material && material->volumeNetwork() ? fields :
++                                                   findGrids(sceneDelegate, fields, material, renderDelegate);
+ }
+ 
+ void
+ Volume::resyncFields(RenderDelegate& renderDelegate)
+ {
+     if (!mFieldDelegate) return;
+-    const auto fields = findFields(mFieldDelegate);
+-    const bool same = std::equal(fields.begin(), fields.end(), mFields.begin(), mFields.end(),
++    const auto fields = findFields(mFieldDelegate, GetMaterialId(), renderDelegate);
++    Material* material = findMaterial(mFieldDelegate, GetMaterialId());
++    const bool same = (material ? material->volumeNetwork() : nullptr) == mShader &&
++        std::equal(fields.begin(), fields.end(), mFields.begin(), mFields.end(),
+         [](const auto& a, const auto& b) { return a.first == b.first && a.second->version() == b.second.second; });
+     if (same) return;
+     HdDirtyBits bits = HdChangeTracker::DirtyVolumeField;
+     Sync(mFieldDelegate, renderDelegate.GetRenderParam(), &bits, mFieldRepr);
+ }
+ 
++void
++Volume::setOwnShader(RenderDelegate& renderDelegate, const VolumeLook& look)
++{
++    if (!mOwnShader) {
++        SceneObject* object = renderDelegate.createSceneObject("BaseVolume", GetId().GetString() + "/karmaVolume");
++        if (!object) return;
++        mOwnShader = object->asA<VolumeShader>();
++    }
++    const auto rgb = [](const GfVec3f& c) { return Rgb(c[0], c[1], c[2]); };
++    SceneObject* map = nullptr;
++    // A map reads the volume where its prim is, not where instances are: those get the average colour.
++    if (mFile.grids().count("albedo_grid") && GetInstancerId().IsEmpty()) {
++        map = renderDelegate.createSceneObject("OpenVdbMap_v2", GetId().GetString() + "/karmaVolumeColor");
++    }
++    if (map) {
++        UpdateGuard guard(renderDelegate, map);
++        map->set("vdb_source", 1); // geometry
++        map->set("grid_name", std::string("albedo_grid"));
++        map->set("interpolation", 1);
++        map->set("default_value", rgb(look.albedo));
++        // Taken away first: the map loads another file, or moves, only if this changes.
++        map->set("openvdb_geometry", SceneObjectVector());
++        map->set("openvdb_geometry", SceneObjectVector{geometry()});
++    }
++    UpdateGuard guard(renderDelegate, mOwnShader);
++    mOwnShader->set("attenuation_color", rgb(look.attenuation));
++    mOwnShader->set("diffuse_color", map ? Rgb(1, 1, 1) : rgb(look.albedo));
++    mOwnShader->setBinding("diffuse_color", map);
++    mOwnShader->set("anisotropy", mShader->anisotropy());
++    const float glow = mFile.grids().count("emission_grid") ? 1.0f : 0.0f;
++    mOwnShader->set("emission_color", Rgb(glow, glow, glow));
++}
++
+ void 
+ Volume::syncAttributes(HdSceneDelegate* sceneDelegate, 
+                             RenderDelegate& renderDelegate,
+                             HdDirtyBits* dirtyBits,
+                             const TfToken& reprToken)
+ {
++    const VolumeShader* const before = ownVolumeShader();
+     std::map<std::string, std::pair<VolumeField, unsigned>> fields;
+     std::map<std::string, VolumeField> sources;
+-    for (const auto& [attribute, field] : findFields(sceneDelegate)) {
+-        fields[attribute] = {field->field(), field->version()};
+-        sources[attribute] = field->field();
++    const SdfPath materialId = sceneDelegate->GetMaterialId(GetId());
++    for (const auto& [name, field] : findFields(sceneDelegate, materialId, renderDelegate)) {
++        fields[name] = {field->field(), field->version()};
++        sources[name] = field->field();
+     }
+-    if (fields != mFields) {
++    Material* material = findMaterial(sceneDelegate, materialId);
++    const std::shared_ptr<const VolumeNetwork> shader = material ? material->volumeNetwork() : nullptr;
++    if (fields != mFields || shader != mShader) {
+         mFields = std::move(fields);
++        mShader = shader;
+         try {
+-            for (const auto& [attribute, error] : mFile.read(sources)) {
+-                Logger::warn(GetId(), ": can't read its ", attribute, ", which is left out: ", error);
++            if (mShader) {
++                mLook = mFile.bake(*mShader, sources);
++            } else {
++                for (const auto& [attribute, error] : mFile.read(sources)) {
++                    Logger::warn(GetId(), ": can't read its ", attribute, ", which is left out: ", error);
++                }
+             }
+         } catch (const std::exception& e) {
+             mFile.clear();
+             Logger::error(GetId(), ": can't read its fields: ", e.what());
+         }
++        if (mShader) setOwnShader(renderDelegate, mLook);
++    } else if (mShader && HdChangeTracker::IsTransformDirty(*dirtyBits, GetId())) {
++        setOwnShader(renderDelegate, mLook); // its map has the transform
+     }
+-    // Every time, as the geometry may be a new one. moonray:* primvars were set before, and win.
++    // Every time, as the geometry may be a new one. moonray:* primvars were set before, and win, except for the names of
++    // fields: the grids in the file may have others.
++    const HdVolumeFieldDescriptorVector descriptors = sceneDelegate->GetVolumeFieldDescriptors(GetId());
+     const auto set = [&](const std::string& attribute, const std::string& value) {
+-        if (!isPrimvarUsed(TfToken("moonray:" + attribute))) geometry()->set(attribute, value);
++        const std::string asked = askedGrid(sceneDelegate, GetId(), attribute);
++        if (!isPrimvarUsed(TfToken("moonray:" + attribute)) ||
++            std::any_of(descriptors.begin(), descriptors.end(), [&](const auto& d) { return d.fieldName == asked; })) {
++            geometry()->set(attribute, value);
++        }
+     };
+     set(rdlAttrModel, mFile.path());
+     for (const char* attribute : {"density_grid", "velocity_grid", "emission_grid"}) {
+@@ -110,6 +215,10 @@ Volume::syncAttributes(HdSceneDelegate* sceneDelegate,
+                        attribute == std::string("density_grid") ? "density" : "");
+     }
+ 
++    mDarkShader = material && !mShader && geometry()->get<std::string>("emission_grid").empty() ?
++        material->darkVolumeShader(renderDelegate, sceneDelegate, this) : nullptr;
++    if (ownVolumeShader() != before) *dirtyBits |= HdChangeTracker::DirtyMaterialId; // assign() is next
++
+     // base class handles transform and double-sided
+     GeometryMixin::syncAttributes(sceneDelegate, renderDelegate, dirtyBits, reprToken);
+    
+diff --git a/lib/hydramoonray/Volume.h b/lib/hydramoonray/Volume.h
+index dfbaf3977f75857e07b5a05d2e62b6d04e6d42c3..c6bac9132515e1c4447e340977db0b12de3605c9 100644
+--- a/lib/hydramoonray/Volume.h
++++ b/lib/hydramoonray/Volume.h
+@@ -8,9 +8,13 @@
+ #include <pxr/imaging/hd/volume.h>
+ #include <pxr/imaging/hd/field.h>
+ 
++#include <memory>
++
+ namespace hdMoonray {
+ 
+ class FieldAsset;
++class Material;
++class VolumeNetwork;
+ 
+ /// USD-style volume prim
+ class Volume final : public pxr::HdVolume, public GeometryMixin
+@@ -27,7 +31,7 @@ public:
+ 
+     void Finalize(pxr::HdRenderParam* renderParam) override;
+ 
+-    /// Hydra syncs a changed field, but not its volume (a VDB sequence).
++    /// Hydra syncs a changed field (a VDB sequence) or material, but not its volume.
+     void resyncFields(RenderDelegate&);
+ 
+ protected:
+@@ -42,6 +46,7 @@ protected:
+     
+     bool isVolume() override { return true; }
+     bool supportsUserData() override { return false; }
++    scene_rdl2::rdl2::VolumeShader* ownVolumeShader() const override { return mShader ? mOwnShader : mDarkShader; }
+ 
+ private:
+     Volume(const Volume&)             = delete;
+@@ -49,9 +54,20 @@ private:
+ 
+     pxr::HdSceneDelegate* mFieldDelegate = nullptr; // of the last sync, null if there was none
+     pxr::TfToken mFieldRepr;
+-    std::map<std::string, const FieldAsset*> findFields(pxr::HdSceneDelegate*) const; // by VdbGeometry's attribute
++    using Fields = std::map<std::string, const FieldAsset*>;
++    /// All of them by name if the material's shader is Karma's, else findGrids()
++    Fields findFields(pxr::HdSceneDelegate*, const pxr::SdfPath& material, RenderDelegate&) const;
++    /// Some of them, by VdbGeometry's attribute
++    Fields findGrids(pxr::HdSceneDelegate*, const Fields&, Material*, RenderDelegate&) const;
++    Material* findMaterial(pxr::HdSceneDelegate*, const pxr::SdfPath&) const;
++    void setOwnShader(RenderDelegate&, const VolumeLook&);
++
+     std::map<std::string, std::pair<VolumeField, unsigned>> mFields; // as last read, with their versions
+     VolumeFile mFile;
++    std::shared_ptr<const VolumeNetwork> mShader; // of Karma, baked into mFile; null if MoonRay has the shader
++    VolumeLook mLook;
++    scene_rdl2::rdl2::VolumeShader* mOwnShader = nullptr; // for what mFile got from mShader
++    scene_rdl2::rdl2::VolumeShader* mDarkShader = nullptr; // Material::darkVolumeShader(), if there is no emission grid
+ };
+ 
+ /// USD field prim, these belong to the volumes
+diff --git a/lib/hydramoonray/VolumeFiles.cc b/lib/hydramoonray/VolumeFiles.cc
+index 925b53fc7479af25860516177f95cf60e63e67bf..f599a86779003ebf4ea5ea75f2ebd2feef1fb424 100644
+--- a/lib/hydramoonray/VolumeFiles.cc
++++ b/lib/hydramoonray/VolumeFiles.cc
+@@ -4,12 +4,19 @@
+ #include <scene_rdl2/common/platform/Platform.h>
+ 
+ #include "VolumeFiles.h"
++#include "VolumeNetwork.h"
+ 
+ #include <openvdb/openvdb.h>
++#include <openvdb/tools/Activate.h>
++#include <openvdb/tools/ChangeBackground.h>
++#include <openvdb/tools/Interpolation.h>
++#include <openvdb/tools/Prune.h>
+ #include <openvdb/tools/ValueTransformer.h>
++#include <openvdb/tree/LeafManager.h>
+ #include <tbb/task_arena.h>
+ 
+ #include <atomic>
++#include <cmath>
+ #include <filesystem>
+ #include <mutex>
+ #include <set>
+@@ -149,6 +156,56 @@ gridName(const hdMoonray::VolumeField& field)
+     return field.index > 0 ? field.name + "[" + std::to_string(field.index) + "]" : field.name;
+ }
+ 
++// All voxels of a field
++openvdb::GridBase::Ptr
++readField(const hdMoonray::VolumeField& field)
++{
++    Scratch scratch;
++    std::string file = field.file, name = gridName(field);
++    if (field.inHoudini) {
++        file = scratch.file = temporaryFiles().create();
++        name = "field";
++        writeHoudiniField(field, file);
++    }
++    openvdb::io::File in(file);
++    in.open(/* delayLoad */ false);
++    return in.readGrid(openvdb::io::GridDescriptor::stringAsUniqueName(name));
++}
++
++// One of a volume's fields as a volume shader reads it
++struct FieldReader
++{
++    size_t index; // of the shader's field
++    int component; // that it gives, -1 for all three
++    openvdb::FloatGrid::Ptr scalar;
++    openvdb::Vec3SGrid::Ptr vector;
++
++    const openvdb::GridBase& grid() const
++    { return scalar ? static_cast<const openvdb::GridBase&>(*scalar) : *vector; }
++
++    void addTopology(openvdb::MaskTree& tree) const
++    { if (scalar) tree.topologyUnion(scalar->tree()); else tree.topologyUnion(vector->tree()); }
++};
++
++FieldReader
++fieldReader(size_t index, int component, const std::string& name, const hdMoonray::VolumeField& field)
++{
++    const openvdb::GridBase::Ptr grid = readField(field);
++    FieldReader reader{index, component, nullptr, nullptr};
++    if (grid->isType<openvdb::FloatGrid>()) {
++        reader.scalar = openvdb::gridPtrCast<openvdb::FloatGrid>(grid);
++    } else if (grid->isType<openvdb::Vec3SGrid>() && component < 0) {
++        reader.vector = openvdb::gridPtrCast<openvdb::Vec3SGrid>(grid);
++    } else if (grid->isType<openvdb::DoubleGrid>()) {
++        reader.scalar.reset(new openvdb::FloatGrid(*openvdb::gridPtrCast<openvdb::DoubleGrid>(grid)));
++    } else if (grid->isType<openvdb::Int32Grid>()) {
++        reader.scalar.reset(new openvdb::FloatGrid(*openvdb::gridPtrCast<openvdb::Int32Grid>(grid)));
++    } else {
++        throw std::runtime_error("its field '" + name + "' is of the type " + grid->type());
++    }
++    return reader;
++}
++
+ // MoonRay's emission is a colour. The voxels become grey ones of the same value.
+ openvdb::GridBase::Ptr
+ toColor(const openvdb::FloatGrid& grid)
+@@ -250,4 +307,171 @@ VolumeFile::read(const std::map<std::string, VolumeField>& fields)
+     return unread;
+ }
+ 
++VolumeLook
++VolumeFile::bake(const VolumeNetwork& shader, const std::map<std::string, VolumeField>& fields)
++{
++    using openvdb::Vec3f;
++    using pxr::GfVec3f;
++    clear();
++    openvdb::initialize();
++
++    // A colour may be one field, or three: "Cd_x" is what Solaris calls the "Cd.x" of a SOP.
++    std::vector<FieldReader> readers;
++    for (size_t i = 0; i < shader.fields().size(); ++i) {
++        const std::string& name = shader.fields()[i];
++        if (name.empty()) continue;
++        if (const auto field = fields.find(name); field != fields.end()) {
++            readers.push_back(fieldReader(i, -1, name, field->second));
++            continue;
++        }
++        for (int c = 0; c < 3; ++c) {
++            for (const char separator : {'_', '.'}) {
++                const std::string part = name + separator + "xyz"[c];
++                const auto field = fields.find(part);
++                if (field == fields.end()) continue;
++                readers.push_back(fieldReader(i, c, part, field->second));
++                break;
++            }
++        }
++    }
++    // Without any field the shader is the same everywhere, where the volume is.
++    const size_t used = readers.size();
++    if (!used) {
++        if (fields.empty()) throw std::runtime_error("it has none");
++        const auto density = fields.find("density");
++        const auto& [name, field] = density == fields.end() ? *fields.begin() : *density;
++        readers.push_back(fieldReader(0, -1, name, field));
++    }
++
++    const openvdb::math::Transform::Ptr transform = readers[0].grid().transform().copy();
++    openvdb::MaskTree mask;
++    std::vector<bool> aligned; // a grid with the voxels of the first one is read without interpolation
++    for (const FieldReader& r : readers) {
++        aligned.push_back(r.grid().transform() == *transform);
++        if (aligned.back()) r.addTopology(mask); // shortcut: a field reaches as far as those with the first one's voxels
++    }
++    mask.voxelizeActiveTiles();
++
++    const openvdb::FloatTree::Ptr density(new openvdb::FloatTree(mask, 0.0f, openvdb::TopologyCopy()));
++    const openvdb::Vec3STree::Ptr emission(new openvdb::Vec3STree(mask, Vec3f(0), openvdb::TopologyCopy()));
++    const openvdb::Vec3STree::Ptr albedo(new openvdb::Vec3STree(mask, Vec3f(0), openvdb::TopologyCopy()));
++
++    std::mutex mutex;
++    openvdb::Vec3d attenuated(0), scattered(0);
++    double total = 0;
++    GfVec3f low(2), high(-1);
++    bool emits = false;
++    openvdb::tree::LeafManager<openvdb::FloatTree>(*density).foreach([&](openvdb::FloatTree::LeafNodeType& leaf, size_t) {
++        struct Accessors { openvdb::FloatGrid::ConstAccessor scalar; openvdb::Vec3SGrid::ConstAccessor vector; };
++        static const openvdb::FloatGrid::ConstPtr noScalar = openvdb::FloatGrid::create();
++        static const openvdb::Vec3SGrid::ConstPtr noVector = openvdb::Vec3SGrid::create();
++        std::vector<Accessors> accessors;
++        for (const FieldReader& r : readers) {
++            accessors.push_back({r.scalar ? r.scalar->getConstAccessor() : noScalar->getConstAccessor(),
++                                 r.vector ? r.vector->getConstAccessor() : noVector->getConstAccessor()});
++        }
++        openvdb::Vec3STree::LeafNodeType* emissionLeaf = emission->probeLeaf(leaf.origin());
++        openvdb::Vec3STree::LeafNodeType* albedoLeaf = albedo->probeLeaf(leaf.origin());
++        std::vector<GfVec3f> registers = shader.registers();
++        openvdb::Vec3d leafAttenuated(0), leafScattered(0);
++        double leafTotal = 0;
++        GfVec3f leafLow(2), leafHigh(-1);
++        bool leafEmits = false;
++        for (auto it = leaf.beginValueOn(); it; ++it) {
++            const openvdb::Coord ijk = it.getCoord();
++            for (size_t i = 0; i < used; ++i) {
++                const FieldReader& r = readers[i];
++                GfVec3f& out = registers[r.index];
++                const openvdb::Vec3d at = aligned[i] ? openvdb::Vec3d(0) :
++                                          r.grid().transform().worldToIndex(transform->indexToWorld(ijk));
++                if (r.scalar) {
++                    const float v = aligned[i] ? accessors[i].scalar.getValue(ijk) :
++                                                 openvdb::tools::BoxSampler::sample(accessors[i].scalar, at);
++                    if (r.component < 0) out = GfVec3f(v);
++                    else out[r.component] = v;
++                } else {
++                    const Vec3f v = aligned[i] ? accessors[i].vector.getValue(ijk) :
++                                                 openvdb::tools::BoxSampler::sample(accessors[i].vector, at);
++                    out = GfVec3f(v[0], v[1], v[2]);
++                }
++            }
++            const VolumeNetwork::Coefficients c = shader.evaluate(registers);
++            const GfVec3f attenuation = c.absorption + c.scattering;
++            const float d = std::max({attenuation[0], attenuation[1], attenuation[2]});
++            it.setValue(d);
++            if (c.emission != GfVec3f(0)) {
++                leafEmits = true;
++                emissionLeaf->setValueOnly(it.pos(), Vec3f(c.emission[0], c.emission[1], c.emission[2]));
++            }
++            Vec3f ratio(-1); // where there is nothing: see below
++            if (d > 0) {
++                for (int i = 0; i < 3; ++i) {
++                    ratio[i] = attenuation[i] > 0 ? c.scattering[i] / attenuation[i] : 0;
++                    leafLow[i] = std::min(leafLow[i], ratio[i]);
++                    leafHigh[i] = std::max(leafHigh[i], ratio[i]);
++                    leafAttenuated[i] += attenuation[i];
++                    leafScattered[i] += c.scattering[i];
++                }
++                leafTotal += d;
++            }
++            albedoLeaf->setValueOnly(it.pos(), ratio);
++        }
++        std::lock_guard<std::mutex> lock(mutex);
++        attenuated += leafAttenuated;
++        scattered += leafScattered;
++        total += leafTotal;
++        for (int i = 0; i < 3; ++i) {
++            low[i] = std::min(low[i], leafLow[i]);
++            high[i] = std::max(high[i], leafHigh[i]);
++        }
++        emits |= leafEmits;
++    });
++
++    VolumeLook look;
++    if (total > 0) {
++        for (int i = 0; i < 3; ++i) {
++            // shortcut: the tint of the attenuation is the same in the whole volume, MoonRay reads one number per voxel
++            look.attenuation[i] = float(attenuated[i] / total);
++            look.albedo[i] = attenuated[i] > 0 ? float(scattered[i] / attenuated[i]) : 0;
++        }
++    }
++
++    std::vector<openvdb::GridBase::Ptr> grids;
++    const auto add = [&](const char* attribute, auto tree) {
++        const auto grid = openvdb::createGrid<openvdb::Grid<typename decltype(tree)::element_type>>();
++        grid->setTree(tree);
++        grid->setTransform(transform);
++        grid->setName(attribute);
++        grid->setGridClass(openvdb::GRID_FOG_VOLUME);
++        mGrids[attribute] = attribute;
++        grids.push_back(grid);
++    };
++    if (total > 0) { // MoonRay goes through active voxels; one that is empty takes as long as another
++        openvdb::tools::deactivate(*density, 0.0f);
++        openvdb::tools::pruneInactive(*density);
++    }
++    add("density_grid", density);
++    if (emits) {
++        openvdb::tools::deactivate(*emission, Vec3f(0));
++        openvdb::tools::pruneInactive(*emission);
++        add("emission_grid", emission);
++    }
++    const GfVec3f spread = high - low;
++    if (total > 0 && std::max({spread[0], spread[1], spread[2]}) > 0.01f) {
++        // Empty voxels take the average: what is read between them and others would be too dark.
++        const Vec3f average(look.albedo[0], look.albedo[1], look.albedo[2]);
++        openvdb::tools::foreach(albedo->beginValueOn(), [&](const openvdb::Vec3STree::ValueOnIter& it) {
++            if (it.getValue()[0] < 0) it.setValue(average);
++        });
++        openvdb::tools::changeBackground(*albedo, average);
++        add("albedo_grid", albedo);
++    }
++    mPath = temporaryFiles().create();
++    mTemporary = true;
++    openvdb::io::File out(mPath);
++    out.setCompression(openvdb::io::COMPRESS_ACTIVE_MASK); // it is read once
++    out.write(grids);
++    return look;
++}
++
+ }
+diff --git a/lib/hydramoonray/VolumeFiles.h b/lib/hydramoonray/VolumeFiles.h
+index 2aca215d1ae86f6478f190ac01445aa1b878b42b..dc686b38a869bfdc2f6c09a76387aff3973689be 100644
+--- a/lib/hydramoonray/VolumeFiles.h
++++ b/lib/hydramoonray/VolumeFiles.h
+@@ -3,11 +3,15 @@
+ 
+ #pragma once
+ 
++#include <pxr/base/gf/vec3f.h>
++
+ #include <map>
+ #include <string>
+ 
+ namespace hdMoonray {
+ 
++class VolumeNetwork;
++
+ /// A grid of a volume, where Hydra says it is.
+ struct VolumeField {
+     std::string file;
+@@ -18,6 +22,13 @@ struct VolumeField {
+     { return file == o.file && name == o.name && index == o.index && inHoudini == o.inHoudini; }
+ };
+ 
++/// What VolumeFile::bake() found. The grids of the file hold the rest: density_grid the attenuation, emission_grid the
++/// emission.
++struct VolumeLook {
++    pxr::GfVec3f attenuation{1}; // factor of density
++    pxr::GfVec3f albedo{1}; // the average, if grids() has an "albedo_grid"
++};
++
+ /// The one OpenVDB file that MoonRay reads all grids of a volume from. Where the fields aren't in one, or their type isn't
+ /// MoonRay's, it is a temporary file, deleted with this object.
+ class VolumeFile
+@@ -28,6 +39,9 @@ public:
+     /// Finds the grids of fields, by the attribute of VdbGeometry ("density_grid", ...). Leaves out those it can't read
+     /// and returns why, by attribute. Throws std::exception if density is one.
+     std::map<std::string, std::string> read(const std::map<std::string, VolumeField>& fields);
++    /// Makes the grids that a volume shader of Karma gives with these fields, by name. Throws std::exception if there is no
++    /// field to read, or one can't be read.
++    VolumeLook bake(const VolumeNetwork& shader, const std::map<std::string, VolumeField>& fields);
+     void clear();
+ 
+     const std::string& path() const { return mPath; }
+diff --git a/lib/hydramoonray/VolumeNetwork.cc b/lib/hydramoonray/VolumeNetwork.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..ff9152e82493303199878ddf3ca045d8a1106fb6
+--- /dev/null
++++ b/lib/hydramoonray/VolumeNetwork.cc
+@@ -0,0 +1,490 @@
++// Copyright 2023-2024 DreamWorks Animation LLC
++// SPDX-License-Identifier: Apache-2.0
++
++#include <scene_rdl2/common/platform/Platform.h>
++
++#include "VolumeNetwork.h"
++
++#include <pxr/base/gf/vec2f.h>
++#include <pxr/base/gf/vec4f.h>
++#include <pxr/base/tf/stringUtils.h>
++#include <pxr/base/vt/array.h>
++#include <scene_rdl2/render/logging/logging.h>
++
++#include <algorithm>
++#include <cmath>
++#include <optional>
++#include <set>
++
++using namespace pxr;
++using scene_rdl2::logging::Logger;
++
++namespace {
++
++using Vec = GfVec3f;
++
++constexpr size_t maxArgs = 16;
++
++template <typename F>
++Vec
++each(F f)
++{
++    return Vec(f(0), f(1), f(2));
++}
++
++std::optional<Vec>
++toVec(const VtValue& v)
++{
++    if (v.IsHolding<Vec>()) return v.UncheckedGet<Vec>();
++    if (v.IsHolding<GfVec2f>()) { const GfVec2f a = v.UncheckedGet<GfVec2f>(); return Vec(a[0], a[1], 0); }
++    if (v.IsHolding<GfVec4f>()) { const GfVec4f a = v.UncheckedGet<GfVec4f>(); return Vec(a[0], a[1], a[2]); }
++    if (v.IsHolding<bool>()) return Vec(v.UncheckedGet<bool>() ? 1.0f : 0.0f);
++    if (v.CanCast<float>()) return Vec(VtValue::Cast<float>(v).UncheckedGet<float>());
++    return std::nullopt;
++}
++
++float
++divide(float a, float b)
++{
++    return b == 0 ? 0 : a / b;
++}
++
++float
++luminance(const Vec& c)
++{
++    return GfDot(c, Vec(0.2126f, 0.7152f, 0.0722f));
++}
++
++Vec
++rgbToHsv(const Vec& c)
++{
++    const float high = std::max({c[0], c[1], c[2]}), range = high - std::min({c[0], c[1], c[2]});
++    if (range <= 0 || high <= 0) return Vec(0, 0, high);
++    const float hue = c[0] == high ? (c[1] - c[2]) / range :
++                      c[1] == high ? 2 + (c[2] - c[0]) / range : 4 + (c[0] - c[1]) / range;
++    return Vec(hue / 6 - std::floor(hue / 6), range / high, high);
++}
++
++Vec
++hsvToRgb(const Vec& c)
++{
++    return each([&](int i) {
++        static const float offsets[] = {5, 3, 1};
++        const float k = std::fmod(offsets[i] + (c[0] - std::floor(c[0])) * 6, 6.0f);
++        return c[2] - c[2] * c[1] * std::clamp(std::min(k, 4 - k), 0.0f, 1.0f);
++    });
++}
++
++// mx_blackbody() of MaterialX, a colour of luminance 1, times what a black body emits, sigma T^4 / pi in MW: Karma's
++// ND_blackbody has the same colours, but this brightness (measured from 1200 to 7000 K).
++Vec
++blackbody(float kelvin)
++{
++    const float brightness = 5.670374e-8f / 3.14159265f * 1e-6f * std::pow(std::max(kelvin, 0.0f), 4.0f);
++    kelvin = std::clamp(kelvin, 800.0f, 25000.0f);
++    const float t = 1000 / kelvin, t2 = t * t, t3 = t2 * t;
++    const float x = kelvin < 4000 ? -0.2661239f * t3 - 0.2343580f * t2 + 0.8776956f * t + 0.179910f :
++                                    -3.0258469f * t3 + 2.1070379f * t2 + 0.2226347f * t + 0.240390f;
++    const float x2 = x * x, x3 = x2 * x;
++    const float y = kelvin < 2222 ? -1.1063814f * x3 - 1.34811020f * x2 + 2.18555832f * x - 0.20219683f :
++                    kelvin < 4000 ? -0.9549476f * x3 - 1.37418593f * x2 + 2.09137015f * x - 0.16748867f :
++                                    3.0817580f * x3 - 5.87338670f * x2 + 3.75112997f * x - 0.37001483f;
++    const Vec xyz(x / y, 1, (1 - x - y) / y); // y is above 0.25 in this range
++    return brightness * Vec(std::max(0.0f, GfDot(xyz, Vec(3.2406f, -1.5372f, -0.4986f))),
++                            std::max(0.0f, GfDot(xyz, Vec(-0.9689f, 1.8758f, 0.0415f))),
++                            std::max(0.0f, GfDot(xyz, Vec(0.0557f, -0.2040f, 1.0570f))));
++}
++
++// ND_hmtlxcomplementcolor_vector3 of Houdini: the chromaticity mirrored at the white point, with the same luminance
++Vec
++complement(const Vec& c)
++{
++    const Vec xyz(GfDot(c, Vec(0.412391f, 0.357584f, 0.180481f)), GfDot(c, Vec(0.212639f, 0.715169f, 0.0721923f)),
++                  GfDot(c, Vec(0.0193308f, 0.119195f, 0.950532f)));
++    const float sum = xyz[0] + xyz[1] + xyz[2];
++    if (sum == 0) return Vec(0);
++    const float x = 2 * 0.3127f - xyz[0] / sum, y = 2 * 0.329f - xyz[1] / sum, scale = divide(xyz[1], y);
++    const Vec out(x * scale, xyz[1], (1 - x - y) * scale);
++    return Vec(GfDot(out, Vec(3.24097f, -1.53738f, -0.498611f)), GfDot(out, Vec(-0.969244f, 1.87597f, 0.0415551f)),
++               GfDot(out, Vec(0.0556301f, -0.203977f, 1.05697f)));
++}
++
++// ND_range_float: a whole interval that is empty gives its low end
++float
++range(float in, float inLow, float inHigh, float gamma, float outLow, float outHigh, bool clamp)
++{
++    float t = divide(in - inLow, inHigh - inLow);
++    if (gamma != 1) t = std::copysign(std::pow(std::abs(t), divide(1, gamma)), t);
++    const float out = outLow + t * (outHigh - outLow);
++    return clamp ? std::clamp(out, std::min(outLow, outHigh), std::max(outLow, outHigh)) : out;
++}
++
++struct Ramp
++{
++    std::vector<float> keys;
++    std::vector<Vec> values;
++    std::vector<TfToken> basis; // one per key, or one for all
++
++    explicit Ramp(const HdMaterialNode& node)
++    {
++        for (const auto& [name, value] : node.parameters) {
++            if (name == "keys" && value.IsHolding<VtFloatArray>()) {
++                for (float k : value.UncheckedGet<VtFloatArray>()) keys.push_back(k);
++            } else if (name == "values" && value.IsHolding<VtFloatArray>()) {
++                for (float v : value.UncheckedGet<VtFloatArray>()) values.push_back(Vec(v));
++            } else if (name == "values" && value.IsHolding<VtVec3fArray>()) {
++                for (const Vec& v : value.UncheckedGet<VtVec3fArray>()) values.push_back(v);
++            } else if (name == "basis" && value.IsHolding<VtTokenArray>()) {
++                for (const TfToken& b : value.UncheckedGet<VtTokenArray>()) basis.push_back(b);
++            } else if (name == "basis" && value.IsHolding<VtStringArray>()) {
++                for (const std::string& b : value.UncheckedGet<VtStringArray>()) basis.push_back(TfToken(b));
++            } else if (name == "basis" && value.IsHolding<TfToken>()) {
++                basis.push_back(value.UncheckedGet<TfToken>());
++            }
++        }
++        const size_t count = std::min(keys.size(), values.size());
++        keys.resize(count);
++        values.resize(count);
++    }
++
++    Vec operator()(float t) const
++    {
++        if (keys.empty()) return Vec(t);
++        const size_t next = std::upper_bound(keys.begin(), keys.end(), t) - keys.begin();
++        if (next == 0) return values.front();
++        if (next == keys.size()) return values.back();
++        float f = divide(t - keys[next - 1], keys[next] - keys[next - 1]);
++        const TfToken& kind = basis.empty() ? TfToken() : basis[std::min(next - 1, basis.size() - 1)];
++        if (kind == "constant") f = 0;
++        else if (kind != "linear") f = f * f * (3 - 2 * f); // shortcut: splines are smooth steps, as in Material.cc
++        return values[next - 1] + f * (values[next] - values[next - 1]);
++    }
++};
++
++}
++
++namespace hdMoonray {
++
++// Each node becomes an operation, once per output that is read. What doesn't depend on fields is computed at once, and
++// only the chosen input of a switch is looked at: Karma's pyro shader is some 150 nodes, of which few remain.
++struct VolumeNetwork::Compiler
++{
++    const HdMaterialNetwork& network;
++    const SdfPath& material;
++    VolumeNetwork& out;
++    std::map<std::string, int> fields;
++    std::map<std::pair<SdfPath, TfToken>, int> done;
++    std::set<std::string> unknown;
++    std::vector<bool> constant;
++
++    int add(const Vec& value, bool isConstant)
++    {
++        out.mRegisters.push_back(value);
++        constant.push_back(isConstant);
++        return int(out.mRegisters.size()) - 1;
++    }
++
++    int value(const Vec& v) { return add(v, true); }
++
++    int operation(std::vector<int> args, Function function)
++    {
++        const bool isConstant = std::all_of(args.begin(), args.end(), [&](int a) { return constant[a]; });
++        Operation op{std::move(function), std::move(args), 0};
++        op.result = add(isConstant ? run(op, out.mRegisters) : Vec(0), isConstant);
++        if (!isConstant) out.mOperations.push_back(op);
++        return op.result;
++    }
++
++    static Vec run(const Operation& op, const std::vector<Vec>& registers)
++    {
++        Vec args[maxArgs];
++        for (size_t i = 0; i < op.args.size(); ++i) args[i] = registers[op.args[i]];
++        return op.function(args);
++    }
++
++    // Fields come first, before anything else: see collectFields()
++    int field(const std::string& name, const Vec& fallback)
++    {
++        const auto it = fields.find(name);
++        return it == fields.end() ? value(fallback) : it->second;
++    }
++
++    const HdMaterialNode* node(const SdfPath& path) const
++    {
++        for (const HdMaterialNode& n : network.nodes) if (n.path == path) return &n;
++        return nullptr;
++    }
++
++    static std::string text(const HdMaterialNode& n, const char* name, const char* fallback = "")
++    {
++        const auto it = n.parameters.find(TfToken(name));
++        if (it == n.parameters.end()) return fallback;
++        if (it->second.IsHolding<TfToken>()) return it->second.UncheckedGet<TfToken>().GetString();
++        return it->second.GetWithDefault<std::string>(fallback);
++    }
++
++    int input(const HdMaterialNode& n, const std::string& name, const Vec& fallback)
++    {
++        for (const HdMaterialRelationship& r : network.relationships) {
++            if (r.outputId != n.path || r.outputName != name) continue;
++            const HdMaterialNode* from = node(r.inputId);
++            return from ? compile(*from, r.inputName) : value(fallback);
++        }
++        const auto it = n.parameters.find(TfToken(name));
++        return value(it == n.parameters.end() ? fallback : toVec(it->second).value_or(fallback));
++    }
++
++    int compile(const HdMaterialNode& n, const TfToken& output)
++    {
++        const auto key = std::make_pair(n.path, output);
++        const auto it = done.find(key);
++        if (it != done.end()) return it->second;
++        done[key] = value(Vec(0)); // a loop ends here
++        return done[key] = compileNode(n, output);
++    }
++
++    int compileNode(const HdMaterialNode& n, const TfToken& output)
++    {
++        const std::string& id = n.identifier.GetString();
++        const auto in = [&](const char* name, float fallback = 0) { return input(n, name, Vec(fallback)); };
++        const auto both = [&](float fallback2, float (*f)(float, float)) {
++            return operation({in("in1"), in("in2", fallback2)},
++                             [f](const Vec* a) { return each([&](int i) { return f(a[0][i], a[1][i]); }); });
++        };
++        const auto one = [&](float (*f)(float)) {
++            return operation({in("in")}, [f](const Vec* a) { return each([&](int i) { return f(a[0][i]); }); });
++        };
++        if (id == "kma_ramp_float" || id == "kma_ramp_color") {
++            return operation({in("t")}, [ramp = Ramp(n)](const Vec* a) { return ramp(a[0][0]); });
++        }
++        if (!TfStringStartsWith(id, "ND_")) return unsupported(n);
++        const std::string op = id.substr(3, id.find('_', 3) - 3);
++
++        if (op == "geompropvalue") {
++            const auto it = n.parameters.find(TfToken("default"));
++            return field(text(n, "geomprop"), it == n.parameters.end() ? Vec(0) : toVec(it->second).value_or(Vec(0)));
++        }
++        if (op == "constant") return in("value");
++        if (op == "dot" || op == "convert") return in("in"); // MaterialX's dot does nothing
++        if (op == "add") return both(0, [](float a, float b) { return a + b; });
++        if (op == "subtract") return both(0, [](float a, float b) { return a - b; });
++        if (op == "multiply") return both(1, [](float a, float b) { return a * b; });
++        if (op == "divide") return both(1, divide);
++        if (op == "modulo") return both(1, [](float a, float b) { return b == 0 ? 0 : a - b * std::floor(a / b); });
++        if (op == "min") return both(0, [](float a, float b) { return std::min(a, b); });
++        if (op == "max") return both(0, [](float a, float b) { return std::max(a, b); });
++        if (op == "power") return both(1, [](float a, float b) { return std::pow(std::max(a, 0.0f), b); });
++        if (op == "absval") return one(std::abs);
++        if (op == "sqrt") return one([](float a) { return std::sqrt(std::max(a, 0.0f)); });
++        if (op == "exp") return one(std::exp);
++        if (op == "ln") return one([](float a) { return a > 0 ? std::log(a) : 0.0f; });
++        if (op == "floor") return one(std::floor);
++        if (op == "ceil") return one(std::ceil);
++        if (op == "invert") {
++            return operation({in("in"), in("amount", 1)}, [](const Vec* a) { return a[1] - a[0]; });
++        }
++        if (op == "clamp") {
++            return operation({in("in"), in("low"), in("high", 1)}, [](const Vec* a) {
++                return each([&](int i) { return std::min(std::max(a[0][i], a[1][i]), a[2][i]); }); });
++        }
++        if (op == "smoothstep") {
++            return operation({in("in"), in("low"), in("high", 1)}, [](const Vec* a) {
++                return each([&](int i) {
++                    const float t = std::clamp(divide(a[0][i] - a[1][i], a[2][i] - a[1][i]), 0.0f, 1.0f);
++                    return t * t * (3 - 2 * t); }); });
++        }
++        if (op == "mix") {
++            return operation({in("bg"), in("fg"), in("mix")}, [](const Vec* a) {
++                return a[0] + GfCompMult(a[2], a[1] - a[0]); });
++        }
++        if (op == "range" || op == "remap") {
++            return operation({in("in"), in("inlow"), in("inhigh", 1), in("gamma", 1), in("outlow"), in("outhigh", 1),
++                              in("doclamp")}, [](const Vec* a) {
++                return each([&](int i) {
++                    return range(a[0][i], a[1][i], a[2][i], a[3][i], a[4][i], a[5][i], a[6][0] != 0); }); });
++        }
++        if (op == "switch") {
++            const int which = in("which");
++            const auto at = [](const Vec& v) { return std::clamp(int(v[0]), 0, 9); };
++            if (constant[which]) return in(("in" + std::to_string(at(out.mRegisters[which]) + 1)).c_str());
++            std::vector<int> args{which};
++            for (int i = 1; i <= 10; ++i) args.push_back(in(("in" + std::to_string(i)).c_str()));
++            return operation(args, [at](const Vec* a) { return a[1 + at(a[0])]; });
++        }
++        if (op == "ifequal" || op == "ifgreater" || op == "ifgreatereq") {
++            const std::vector<int> args{in("value1", op == "ifequal" ? 0 : 1), in("value2"), in("in1"), in("in2")};
++            if (op == "ifequal") return operation(args, [](const Vec* a) { return a[0][0] == a[1][0] ? a[2] : a[3]; });
++            if (op == "ifgreater") return operation(args, [](const Vec* a) { return a[0][0] > a[1][0] ? a[2] : a[3]; });
++            return operation(args, [](const Vec* a) { return a[0][0] >= a[1][0] ? a[2] : a[3]; });
++        }
++        if (TfStringStartsWith(op, "separate")) {
++            const char last = output.IsEmpty() ? 'x' : output.GetString().back(); // outx, outg...
++            const int i = last == 'y' || last == 'g' ? 1 : last == 'z' || last == 'b' ? 2 : 0;
++            return operation({in("in")}, [i](const Vec* a) { return Vec(a[0][i]); });
++        }
++        if (op == "combine2" || op == "combine3") {
++            return operation({in("in1"), in("in2"), in("in3")}, [](const Vec* a) {
++                return Vec(a[0][0], a[1][0], a[2][0]); });
++        }
++        if (op == "luminance") return operation({in("in")}, [](const Vec* a) { return Vec(luminance(a[0])); });
++        if (op == "saturate") {
++            return operation({in("in"), in("amount", 1)}, [](const Vec* a) {
++                return Vec(luminance(a[0])) * (1 - a[1][0]) + a[0] * a[1][0]; });
++        }
++        if (op == "colorcorrect") {
++            return operation({in("in", 1), in("hue"), in("saturation", 1), in("gamma", 1), in("lift"), in("gain", 1),
++                              in("contrast", 1), in("contrastpivot", 0.5f), in("exposure")}, [](const Vec* a) {
++                Vec c = a[0];
++                if (a[1][0] != 0) c = hsvToRgb(rgbToHsv(c) + Vec(a[1][0], 0, 0));
++                c = Vec(luminance(c)) * (1 - a[2][0]) + c * a[2][0];
++                return each([&](int i) {
++                    const float v = range(c[i], 0, 1, a[3][0], 0, 1, false) * (1 - a[4][0]) + a[4][0];
++                    return ((v * a[5][0] - a[7][0]) * a[6][0] + a[7][0]) * std::exp2(a[8][0]); }); });
++        }
++        if (op == "blackbody") {
++            return operation({in("temperature", 5000)}, [](const Vec* a) { return blackbody(a[0][0]); });
++        }
++        if (op == "hmtlxcomplementcolor") {
++            return operation({in("in")}, [](const Vec* a) { return complement(a[0]); });
++        }
++        return unsupported(n);
++    }
++
++    int unsupported(const HdMaterialNode& n)
++    {
++        if (unknown.insert(n.identifier.GetString()).second) {
++            Logger::warn(material, ": ", n.identifier, " isn't supported in volumes, 1 takes its place");
++        }
++        return value(Vec(1));
++    }
++
++    // Karma's pyro shader for XPU, one node. A mask fades from its first colour to its second around a density.
++    void preview(const HdMaterialNode& n)
++    {
++        const auto in = [&](const char* name, float fallback = 0) { return input(n, name, Vec(fallback)); };
++        const auto multiply = [&](int a, int b) {
++            return operation({a, b}, [](const Vec* v) { return GfCompMult(v[0], v[1]); }); };
++        const int density = field(text(n, "smoke_volumename", "density"), Vec(0));
++        const auto emission = [&](int color, const char* enable, const std::string& mask) {
++            const int on = in(enable);
++            if (constant[on] && out.mRegisters[on][0] == 0) return color;
++            return operation({color, density, in((mask + "_center").c_str(), 0.2f), in((mask + "_width").c_str(), 0.1f),
++                              in((mask + "colormin").c_str(), 1), in((mask + "colormax").c_str())}, [](const Vec* a) {
++                const float low = std::max(0.0f, a[2][0] - a[3][0] / 2), high = a[2][0] + a[3][0] / 2;
++                const float t = range(a[1][0], low, high, 1, 0, 1, true);
++                return GfCompMult(a[0], a[4] + t * (a[5] - a[4])); });
++        };
++        const int extinction = multiply(multiply(density, in("densityscale", 1)),
++            operation({in("absorpcolor", 1)}, [](const Vec* a) { return complement(a[0]); }));
++        out.mScattering = multiply(extinction, in("smokecolor", 1));
++        out.mAbsorption = operation({extinction, out.mScattering}, [](const Vec* a) { return a[0] - a[1]; });
++        const Vec orange(1, 0.325f, 0.1f);
++        const int fire = multiply(multiply(field(text(n, "fire_volumename", "temperature"), Vec(0)), in("kfire")),
++                                  input(n, "firecolor", orange));
++        const int second = multiply(multiply(field(text(n, "secfire_volumename", "trail_temperature"), Vec(0)),
++                                             in("ksecfire")), input(n, "secfirecolor", orange));
++        const int scatter = multiply(field(text(n, "emission_volumename", "scatter"), Vec(0)), in("emissionscale"));
++        // Smoke that isn't there doesn't glow: as measured in Karma, which has no source for this shader
++        out.mEmission = operation({emission(fire, "enablefiremask", "firemask"), second,
++                                   emission(scatter, "enableemissionmask", "emissionmask"), density},
++                                  [](const Vec* a) { return GfCompMult(a[0] + a[1] + a[2], a[3]); });
++        average(in("phase"));
++    }
++
++    // MoonRay's phase function can't change inside a volume
++    void average(int anisotropy)
++    {
++        if (constant[anisotropy]) out.mAnisotropy = std::clamp(out.mRegisters[anisotropy][0], -1.0f, 1.0f);
++        else Logger::warn(material, ": the anisotropy of a volume can't follow a field, it is 0");
++    }
++
++    void collectFields()
++    {
++        std::map<std::string, Vec> found;
++        for (const HdMaterialNode& n : network.nodes) {
++            const std::string& id = n.identifier.GetString();
++            if (TfStringStartsWith(id, "ND_geompropvalue_")) {
++                const auto it = n.parameters.find(TfToken("default"));
++                found[text(n, "geomprop")] = it == n.parameters.end() ? Vec(0) : toVec(it->second).value_or(Vec(0));
++            } else if (id == "kma_pyropreview") {
++                for (const auto& [name, fallback] : {std::make_pair("smoke_volumename", "density"),
++                                                     {"fire_volumename", "temperature"},
++                                                     {"secfire_volumename", "trail_temperature"},
++                                                     {"emission_volumename", "scatter"}}) {
++                    found[text(n, name, fallback)] = Vec(0);
++                }
++            }
++        }
++        for (const auto& [name, fallback] : found) {
++            fields[name] = add(fallback, false);
++            out.mFields.push_back(name);
++        }
++    }
++
++    // Leaves out the fields that nothing reads: they needn't be loaded.
++    void dropFields()
++    {
++        std::vector<bool> used(out.mFields.size(), false);
++        const auto use = [&](int r) { if (r < int(used.size())) used[r] = true; };
++        for (int r : {out.mAbsorption, out.mScattering, out.mEmission}) use(r);
++        for (const Operation& op : out.mOperations) for (int r : op.args) use(r);
++        for (size_t i = 0; i < used.size(); ++i) if (!used[i]) out.mFields[i].clear();
++    }
++};
++
++std::shared_ptr<const VolumeNetwork>
++VolumeNetwork::create(const HdMaterialNetwork& network, const SdfPath& material)
++{
++    if (network.nodes.empty()) return nullptr;
++    const HdMaterialNode& root = network.nodes.back();
++    const std::string& id = root.identifier.GetString();
++    if (id != "kma_volume" && id != "ND_volume" && id != "kma_pyropreview") return nullptr;
++
++    auto out = std::make_shared<VolumeNetwork>();
++    Compiler c{network, material, *out};
++    c.collectFields();
++    if (id == "kma_pyropreview") {
++        c.preview(root);
++    } else {
++        const HdMaterialNode* vdf = &root;
++        const HdMaterialNode* edf = &root;
++        if (id == "ND_volume") {
++            vdf = edf = nullptr;
++            for (const HdMaterialRelationship& r : network.relationships) {
++                if (r.outputId != root.path) continue;
++                if (r.outputName == "vdf") vdf = c.node(r.inputId);
++                if (r.outputName == "edf") edf = c.node(r.inputId);
++            }
++            for (const HdMaterialNode** n : {&vdf, &edf}) {
++                if (!*n) continue;
++                const TfToken& kind = (*n)->identifier;
++                if (kind == "ND_anisotropic_vdf" || kind == "ND_absorption_vdf" || kind == "ND_uniform_edf") continue;
++                c.unsupported(**n);
++                *n = nullptr;
++            }
++        }
++        const auto in = [&](const HdMaterialNode* n, const char* name, float fallback = 0) {
++            return n ? c.input(*n, name, Vec(fallback)) : c.value(Vec(0));
++        };
++        out->mAbsorption = in(vdf, "absorption");
++        out->mScattering = in(vdf, "scattering");
++        out->mEmission = in(edf, id == "ND_volume" ? "color" : "emission", id == "ND_volume" ? 1.0f : 0.0f);
++        // Karma mixes two phase functions, MoonRay has one.
++        c.average(c.operation({in(vdf, "anisotropy"), in(vdf, "secondaryanisotropy"), in(vdf, "secondarymix")},
++                              [](const Vec* a) { return a[0] + GfCompMult(a[2], a[1] - a[0]); }));
++    }
++    c.dropFields();
++    return out;
++}
++
++VolumeNetwork::Coefficients
++VolumeNetwork::evaluate(std::vector<Vec>& registers) const
++{
++    for (const Operation& op : mOperations) registers[op.result] = Compiler::run(op, registers);
++    const auto get = [&](int r) { // never negative, nor NaN
++        return each([&](int i) { return registers[r][i] > 0 ? registers[r][i] : 0.0f; });
++    };
++    return {get(mAbsorption), get(mScattering), get(mEmission)};
++}
++
++}
+diff --git a/lib/hydramoonray/VolumeNetwork.h b/lib/hydramoonray/VolumeNetwork.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..cb5faf7c93bc9483b608b8e8b09d8c01d0408061
+--- /dev/null
++++ b/lib/hydramoonray/VolumeNetwork.h
+@@ -0,0 +1,52 @@
++// Copyright 2023-2024 DreamWorks Animation LLC
++// SPDX-License-Identifier: Apache-2.0
++
++#pragma once
++
++#include <pxr/base/gf/vec3f.h>
++#include <pxr/imaging/hd/material.h>
++
++#include <functional>
++#include <map>
++#include <memory>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace hdMoonray {
++
++/// A volume shader of Karma or MaterialX, which MoonRay doesn't have: its pyro shaders, and kma_volume or ND_volume behind
++/// MaterialX nodes that do arithmetic with the fields of the volume. Evaluated here for each voxel (VolumeFile::bake()).
++class VolumeNetwork
++{
++public:
++    /// Null if the root of the network, its last node, is another shader.
++    static std::shared_ptr<const VolumeNetwork> create(const pxr::HdMaterialNetwork&, const pxr::SdfPath& material);
++
++    /// Names of the fields that it reads. Their values go to the first registers, floats to all three components.
++    const std::vector<std::string>& fields() const { return mFields; }
++
++    /// Per unit of length
++    struct Coefficients { pxr::GfVec3f absorption, scattering, emission; };
++
++    /// Memory for evaluate(), one per thread: the fields' defaults at first
++    std::vector<pxr::GfVec3f> registers() const { return mRegisters; }
++    Coefficients evaluate(std::vector<pxr::GfVec3f>& registers) const;
++
++    float anisotropy() const { return mAnisotropy; }
++
++private:
++    using Vec = pxr::GfVec3f;
++    using Function = std::function<Vec(const Vec* args)>;
++    struct Operation { Function function; std::vector<int> args; int result; };
++
++    struct Compiler;
++
++    std::vector<std::string> mFields;
++    std::vector<Vec> mRegisters; // fields, then constants and results
++    std::vector<Operation> mOperations; // in order
++    int mAbsorption = 0, mScattering = 0, mEmission = 0;
++    float mAnisotropy = 0;
++};
++
++}
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Thu, 24 Dec 2026 23:56:21 +0530
+Subject: [PATCH 55/56] Volumes: fire beside smoke, fields that don't fit
+ together, infinite voxels, a chosen glow of VdbVolume
+
+Baked volumes take their voxels from the density, or the finest field that isn't empty, not from the first by name: a
+coarse Cd cut the smoke off, an empty one hid it. Density is active where there is only fire, and coefficients are
+finite. An empty emission field means no glow, instead of no volume. Only the default glow of VdbVolume goes without an
+emission field, and a shader that changes class in the same prim is noticed. The emission and colour grids are made only
+if they are needed: 2.2 instead of 4.9 GB for a constant grid of 512 voxels a side.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ lib/hydramoonray/Material.cc      |  7 +++-
+ lib/hydramoonray/Material.h       |  2 +-
+ lib/hydramoonray/Volume.cc        | 12 +++++-
+ lib/hydramoonray/Volume.h         |  4 +-
+ lib/hydramoonray/VolumeFiles.cc   | 69 ++++++++++++++++++++++---------
+ lib/hydramoonray/VolumeNetwork.cc |  4 +-
+ 6 files changed, 71 insertions(+), 27 deletions(-)
+
+diff --git a/lib/hydramoonray/Material.cc b/lib/hydramoonray/Material.cc
+index feab9d4c4e1a83584262b15650d538fbdc2b73ff..6424b51ffd0efbc421aa77905b1fe8fae2a7829c 100644
+--- a/lib/hydramoonray/Material.cc
++++ b/lib/hydramoonray/Material.cc
+@@ -1192,11 +1192,14 @@ Material::getVolumeShader(
+             if (mVolumeNetwork) s = meshVolumeShader(*mVolumeNetwork, GetId(), renderDelegate);
+             mVolumeShader = s ? s->asA<scene_rdl2::rdl2::VolumeShader>() : nullptr;
+             mDarkVolumeShader = nullptr;
+-            if (mVolumeShader && mVolumeShader->getSceneClass().getName() == "VdbVolume") {
++            const SceneObject* gain = mVolumeShader && mVolumeShader->getSceneClass().getName() == "VdbVolume" ?
++                                      mVolumeShader : nullptr;
++            // Only the default: a colour that somebody chose glows, also without an emission field.
++            if (gain && gain->get<Rgb>("incandescence_gain_mult") == Rgb(1, 1, 1) &&
++                !gain->getBinding(*gain->getSceneClass().getAttribute("incandescence_gain_mult"))) {
+                 SceneObject* dark = renderDelegate.createSceneObject("VdbVolume", mVolumeShader->getName() + "/dark");
+                 UpdateGuard guard(dark);
+                 dark->copyAll(*mVolumeShader);
+-                dark->setBinding("incandescence_gain_mult", nullptr);
+                 dark->set("incandescence_gain_mult", Rgb(0, 0, 0));
+                 mDarkVolumeShader = dark->asA<scene_rdl2::rdl2::VolumeShader>();
+             }
+diff --git a/lib/hydramoonray/Material.h b/lib/hydramoonray/Material.h
+index c6f9ff7b2c010915e7e5ec8fdd0ee504a03d543b..d03679c6fa4cefda2329e2f679b3d2e711e52c39 100644
+--- a/lib/hydramoonray/Material.h
++++ b/lib/hydramoonray/Material.h
+@@ -64,7 +64,7 @@ public:
+     /// True if the volume terminal is a BaseVolume that glows
+     bool volumeEmits(RenderDelegate&, pxr::HdSceneDelegate*, const pxr::HdRprim*);
+     /// For volumes without an emission field, whose VdbVolume would glow by default: a copy that doesn't. Null for other
+-    /// shaders.
++    /// shaders, and if its glow isn't the default.
+     scene_rdl2::rdl2::VolumeShader* darkVolumeShader(RenderDelegate&, pxr::HdSceneDelegate*, const pxr::HdRprim*);
+     bool hasHostOverride() const { return !mHostOverride.object().empty(); }
+     // Get all of them into a LayerAssignment
+diff --git a/lib/hydramoonray/Volume.cc b/lib/hydramoonray/Volume.cc
+index 4432b7928b671971c7a7e60953ff3285938f1116..e385a68b0e4bef5c93f24048173263d1e2144fe7 100644
+--- a/lib/hydramoonray/Volume.cc
++++ b/lib/hydramoonray/Volume.cc
+@@ -123,6 +123,7 @@ Volume::resyncFields(RenderDelegate& renderDelegate)
+     const auto fields = findFields(mFieldDelegate, GetMaterialId(), renderDelegate);
+     Material* material = findMaterial(mFieldDelegate, GetMaterialId());
+     const bool same = (material ? material->volumeNetwork() : nullptr) == mShader &&
++        findDarkShader(mFieldDelegate, material, renderDelegate) == mDarkShader && // the shader may be of another class
+         std::equal(fields.begin(), fields.end(), mFields.begin(), mFields.end(),
+         [](const auto& a, const auto& b) { return a.first == b.first && a.second->version() == b.second.second; });
+     if (same) return;
+@@ -130,6 +131,14 @@ Volume::resyncFields(RenderDelegate& renderDelegate)
+     Sync(mFieldDelegate, renderDelegate.GetRenderParam(), &bits, mFieldRepr);
+ }
+ 
++VolumeShader*
++Volume::findDarkShader(HdSceneDelegate* sceneDelegate, Material* material, RenderDelegate& renderDelegate)
++{
++    if (!material || material->volumeNetwork() || !geometry() ||
++        !geometry()->get<std::string>("emission_grid").empty()) return nullptr;
++    return material->darkVolumeShader(renderDelegate, sceneDelegate, this);
++}
++
+ void
+ Volume::setOwnShader(RenderDelegate& renderDelegate, const VolumeLook& look)
+ {
+@@ -215,8 +224,7 @@ Volume::syncAttributes(HdSceneDelegate* sceneDelegate,
+                        attribute == std::string("density_grid") ? "density" : "");
+     }
+ 
+-    mDarkShader = material && !mShader && geometry()->get<std::string>("emission_grid").empty() ?
+-        material->darkVolumeShader(renderDelegate, sceneDelegate, this) : nullptr;
++    mDarkShader = findDarkShader(sceneDelegate, material, renderDelegate);
+     if (ownVolumeShader() != before) *dirtyBits |= HdChangeTracker::DirtyMaterialId; // assign() is next
+ 
+     // base class handles transform and double-sided
+diff --git a/lib/hydramoonray/Volume.h b/lib/hydramoonray/Volume.h
+index c6bac9132515e1c4447e340977db0b12de3605c9..0d41728b08ce321de99cab9596975112965e3c1e 100644
+--- a/lib/hydramoonray/Volume.h
++++ b/lib/hydramoonray/Volume.h
+@@ -60,6 +60,8 @@ private:
+     /// Some of them, by VdbGeometry's attribute
+     Fields findGrids(pxr::HdSceneDelegate*, const Fields&, Material*, RenderDelegate&) const;
+     Material* findMaterial(pxr::HdSceneDelegate*, const pxr::SdfPath&) const;
++    /// Material::darkVolumeShader() if this volume needs it, else null
++    scene_rdl2::rdl2::VolumeShader* findDarkShader(pxr::HdSceneDelegate*, Material*, RenderDelegate&);
+     void setOwnShader(RenderDelegate&, const VolumeLook&);
+ 
+     std::map<std::string, std::pair<VolumeField, unsigned>> mFields; // as last read, with their versions
+@@ -67,7 +69,7 @@ private:
+     std::shared_ptr<const VolumeNetwork> mShader; // of Karma, baked into mFile; null if MoonRay has the shader
+     VolumeLook mLook;
+     scene_rdl2::rdl2::VolumeShader* mOwnShader = nullptr; // for what mFile got from mShader
+-    scene_rdl2::rdl2::VolumeShader* mDarkShader = nullptr; // Material::darkVolumeShader(), if there is no emission grid
++    scene_rdl2::rdl2::VolumeShader* mDarkShader = nullptr; // findDarkShader() of the last sync
+ };
+ 
+ /// USD field prim, these belong to the volumes
+diff --git a/lib/hydramoonray/VolumeFiles.cc b/lib/hydramoonray/VolumeFiles.cc
+index f599a86779003ebf4ea5ea75f2ebd2feef1fb424..5c83d44a62e7ea4468dcaffc793710732a415eab 100644
+--- a/lib/hydramoonray/VolumeFiles.cc
++++ b/lib/hydramoonray/VolumeFiles.cc
+@@ -20,6 +20,7 @@
+ #include <filesystem>
+ #include <mutex>
+ #include <set>
++#include <tuple>
+ #include <stdexcept>
+ #include <vector>
+ 
+@@ -183,6 +184,8 @@ struct FieldReader
+     const openvdb::GridBase& grid() const
+     { return scalar ? static_cast<const openvdb::GridBase&>(*scalar) : *vector; }
+ 
++    bool empty() const { return scalar ? scalar->tree().empty() : vector->tree().empty(); }
++
+     void addTopology(openvdb::MaskTree& tree) const
+     { if (scalar) tree.topologyUnion(scalar->tree()); else tree.topologyUnion(vector->tree()); }
+ };
+@@ -277,9 +280,13 @@ VolumeFile::read(const std::map<std::string, VolumeField>& fields)
+     for (const auto& [attribute, path] : file) files.insert(path);
+     if (files.empty()) return unread;
+ 
+-    // MoonRay ignores scalar emission.
+-    const bool grey = file.count("emission_grid") && load("emission_grid", false)->isType<openvdb::FloatGrid>();
+-    if (files.size() == 1 && !grey) {
++    // MoonRay ignores scalar emission. It gives up the whole volume if the grid is empty, as before a fire starts.
++    openvdb::GridBase::Ptr emission;
++    if (file.count("emission_grid")) emission = load("emission_grid", false);
++    const auto voxels = emission ? emission->getMetadata<openvdb::Int64Metadata>("file_voxel_count") : nullptr;
++    const bool noGlow = emission && (voxels ? voxels->value() == 0 : load("emission_grid", true)->activeVoxelCount() == 0);
++    const bool grey = emission && emission->isType<openvdb::FloatGrid>();
++    if (files.size() == 1 && !grey && !noGlow) {
+         mPath = *files.begin();
+         for (const auto& scratch : written) {
+             if (scratch->file != mPath) continue;
+@@ -292,8 +299,18 @@ VolumeFile::read(const std::map<std::string, VolumeField>& fields)
+     for (const auto& [attribute, field] : fields) {
+         if (!file.count(attribute)) continue;
+         try {
+-            openvdb::GridBase::Ptr grid = load(attribute, true);
+-            if (grey && attribute == "emission_grid") grid = toColor(*openvdb::gridPtrCast<openvdb::FloatGrid>(grid));
++            openvdb::GridBase::Ptr grid;
++            if (noGlow && attribute == "emission_grid") { // black, or a shader with a glow would glow everywhere
++                const openvdb::Vec3SGrid::Ptr black = openvdb::Vec3SGrid::create();
++                black->tree().setValueOn(openvdb::Coord(0));
++                black->setTransform(emission->transform().copy());
++                grid = black;
++            } else {
++                grid = load(attribute, true);
++                if (grey && attribute == "emission_grid") {
++                    grid = toColor(*openvdb::gridPtrCast<openvdb::FloatGrid>(grid));
++                }
++            }
+             mGrids[attribute] = attribute;
+             grid->setName(attribute);
+             grids.push_back(grid);
+@@ -343,25 +360,32 @@ VolumeFile::bake(const VolumeNetwork& shader, const std::map<std::string, Volume
+         readers.push_back(fieldReader(0, -1, name, field));
+     }
+ 
+-    const openvdb::math::Transform::Ptr transform = readers[0].grid().transform().copy();
++    // The voxels are those of the density, else of the finest field. An empty grid may have any transform.
++    const auto rank = [&](const FieldReader& r) {
++        const bool isDensity = !used || shader.fields()[r.index] == "density";
++        return std::make_tuple(r.empty(), !isDensity, r.grid().voxelSize().x());
++    };
++    const FieldReader& layout = *std::min_element(readers.begin(), readers.end(),
++        [&](const FieldReader& a, const FieldReader& b) { return rank(a) < rank(b); });
++    const openvdb::math::Transform::Ptr transform = layout.grid().transform().copy();
+     openvdb::MaskTree mask;
+-    std::vector<bool> aligned; // a grid with the voxels of the first one is read without interpolation
++    std::vector<bool> aligned; // a grid with these voxels is read without interpolation
+     for (const FieldReader& r : readers) {
+         aligned.push_back(r.grid().transform() == *transform);
+-        if (aligned.back()) r.addTopology(mask); // shortcut: a field reaches as far as those with the first one's voxels
++        if (aligned.back()) r.addTopology(mask); // shortcut: a field reaches as far as those with these voxels
+     }
+     mask.voxelizeActiveTiles();
+ 
+     const openvdb::FloatTree::Ptr density(new openvdb::FloatTree(mask, 0.0f, openvdb::TopologyCopy()));
+-    const openvdb::Vec3STree::Ptr emission(new openvdb::Vec3STree(mask, Vec3f(0), openvdb::TopologyCopy()));
+-    const openvdb::Vec3STree::Ptr albedo(new openvdb::Vec3STree(mask, Vec3f(0), openvdb::TopologyCopy()));
++    openvdb::Vec3STree::Ptr emission, albedo; // only if they are needed, which the first pass tells: they are large
+ 
+     std::mutex mutex;
+     openvdb::Vec3d attenuated(0), scattered(0);
+     double total = 0;
+     GfVec3f low(2), high(-1);
+     bool emits = false;
+-    openvdb::tree::LeafManager<openvdb::FloatTree>(*density).foreach([&](openvdb::FloatTree::LeafNodeType& leaf, size_t) {
++    openvdb::tree::LeafManager<openvdb::FloatTree> leaves(*density);
++    const auto evaluate = [&](openvdb::FloatTree::LeafNodeType& leaf, size_t) {
+         struct Accessors { openvdb::FloatGrid::ConstAccessor scalar; openvdb::Vec3SGrid::ConstAccessor vector; };
+         static const openvdb::FloatGrid::ConstPtr noScalar = openvdb::FloatGrid::create();
+         static const openvdb::Vec3SGrid::ConstPtr noVector = openvdb::Vec3SGrid::create();
+@@ -370,8 +394,8 @@ VolumeFile::bake(const VolumeNetwork& shader, const std::map<std::string, Volume
+             accessors.push_back({r.scalar ? r.scalar->getConstAccessor() : noScalar->getConstAccessor(),
+                                  r.vector ? r.vector->getConstAccessor() : noVector->getConstAccessor()});
+         }
+-        openvdb::Vec3STree::LeafNodeType* emissionLeaf = emission->probeLeaf(leaf.origin());
+-        openvdb::Vec3STree::LeafNodeType* albedoLeaf = albedo->probeLeaf(leaf.origin());
++        openvdb::Vec3STree::LeafNodeType* emissionLeaf = emission ? emission->probeLeaf(leaf.origin()) : nullptr;
++        openvdb::Vec3STree::LeafNodeType* albedoLeaf = albedo ? albedo->probeLeaf(leaf.origin()) : nullptr;
+         std::vector<GfVec3f> registers = shader.registers();
+         openvdb::Vec3d leafAttenuated(0), leafScattered(0);
+         double leafTotal = 0;
+@@ -401,7 +425,7 @@ VolumeFile::bake(const VolumeNetwork& shader, const std::map<std::string, Volume
+             it.setValue(d);
+             if (c.emission != GfVec3f(0)) {
+                 leafEmits = true;
+-                emissionLeaf->setValueOnly(it.pos(), Vec3f(c.emission[0], c.emission[1], c.emission[2]));
++                if (emissionLeaf) emissionLeaf->setValueOnly(it.pos(), Vec3f(c.emission[0], c.emission[1], c.emission[2]));
+             }
+             Vec3f ratio(-1); // where there is nothing: see below
+             if (d > 0) {
+@@ -414,7 +438,7 @@ VolumeFile::bake(const VolumeNetwork& shader, const std::map<std::string, Volume
+                 }
+                 leafTotal += d;
+             }
+-            albedoLeaf->setValueOnly(it.pos(), ratio);
++            if (albedoLeaf) albedoLeaf->setValueOnly(it.pos(), ratio);
+         }
+         std::lock_guard<std::mutex> lock(mutex);
+         attenuated += leafAttenuated;
+@@ -425,7 +449,8 @@ VolumeFile::bake(const VolumeNetwork& shader, const std::map<std::string, Volume
+             high[i] = std::max(high[i], leafHigh[i]);
+         }
+         emits |= leafEmits;
+-    });
++    };
++    leaves.foreach(evaluate);
+ 
+     VolumeLook look;
+     if (total > 0) {
+@@ -436,6 +461,12 @@ VolumeFile::bake(const VolumeNetwork& shader, const std::map<std::string, Volume
+         }
+     }
+ 
++    const GfVec3f spread = high - low;
++    const bool colors = total > 0 && std::max({spread[0], spread[1], spread[2]}) > 0.01f;
++    if (emits) emission.reset(new openvdb::Vec3STree(mask, Vec3f(0), openvdb::TopologyCopy()));
++    if (colors) albedo.reset(new openvdb::Vec3STree(mask, Vec3f(0), openvdb::TopologyCopy()));
++    if (emits || colors) leaves.foreach(evaluate);
++
+     std::vector<openvdb::GridBase::Ptr> grids;
+     const auto add = [&](const char* attribute, auto tree) {
+         const auto grid = openvdb::createGrid<openvdb::Grid<typename decltype(tree)::element_type>>();
+@@ -450,14 +481,14 @@ VolumeFile::bake(const VolumeNetwork& shader, const std::map<std::string, Volume
+         openvdb::tools::deactivate(*density, 0.0f);
+         openvdb::tools::pruneInactive(*density);
+     }
+-    add("density_grid", density);
+     if (emits) {
+         openvdb::tools::deactivate(*emission, Vec3f(0));
+         openvdb::tools::pruneInactive(*emission);
++        density->topologyUnion(*emission); // MoonRay only looks where density is active: fire without smoke has to be
+         add("emission_grid", emission);
+     }
+-    const GfVec3f spread = high - low;
+-    if (total > 0 && std::max({spread[0], spread[1], spread[2]}) > 0.01f) {
++    add("density_grid", density);
++    if (colors) {
+         // Empty voxels take the average: what is read between them and others would be too dark.
+         const Vec3f average(look.albedo[0], look.albedo[1], look.albedo[2]);
+         openvdb::tools::foreach(albedo->beginValueOn(), [&](const openvdb::Vec3STree::ValueOnIter& it) {
+diff --git a/lib/hydramoonray/VolumeNetwork.cc b/lib/hydramoonray/VolumeNetwork.cc
+index ff9152e82493303199878ddf3ca045d8a1106fb6..c8a9614dedadcc244051787df16383dfd59f079d 100644
+--- a/lib/hydramoonray/VolumeNetwork.cc
++++ b/lib/hydramoonray/VolumeNetwork.cc
+@@ -481,8 +481,8 @@ VolumeNetwork::Coefficients
+ VolumeNetwork::evaluate(std::vector<Vec>& registers) const
+ {
+     for (const Operation& op : mOperations) registers[op.result] = Compiler::run(op, registers);
+-    const auto get = [&](int r) { // never negative, nor NaN
+-        return each([&](int i) { return registers[r][i] > 0 ? registers[r][i] : 0.0f; });
++    const auto get = [&](int r) { // never negative, NaN or infinite, nor sums of them in MoonRay
++        return each([&](int i) { return registers[r][i] > 0 ? std::min(registers[r][i], 1e10f) : 0.0f; });
+     };
+     return {get(mAbsorption), get(mScattering), get(mEmission)};
+ }
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Devanshu Tak <devanshutak25@gmail.com>
+Date: Fri, 25 Dec 2026 01:00:21 +0530
+Subject: [PATCH 56/56] Merge viewport fixes: checkpoints, waits of the
+ interface
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ plugin/hd_moonray_debug/RndrRenderer.cc | 14 +++++++++++---
+ 1 file changed, 11 insertions(+), 3 deletions(-)
+
+diff --git a/plugin/hd_moonray_debug/RndrRenderer.cc b/plugin/hd_moonray_debug/RndrRenderer.cc
+index 9034803d9c56dd41c0bffc8661de12071eb20ba7..42fb7a81ea199381de9dd15d6ada3611e385457f 100644
+--- a/plugin/hd_moonray_debug/RndrRenderer.cc
++++ b/plugin/hd_moonray_debug/RndrRenderer.cc
+@@ -245,7 +245,11 @@ RndrRenderer::resolve(scene_rdl2::rdl2::RenderOutput* ro, PixelData& pd)
+ 
+     poll();
+     if (sDriverOwner != this) return false; // the film holds another renderer's frame. Don't wait for its render prep
+-    std::lock_guard<std::recursive_mutex> driver(sDriverMutex);
++    // Hosts ask from the thread of their interface, while another of theirs may wait in pause() or beginUpdate() for the
++    // frame to stop: keep the old image then. A finished frame may be asked for only once.
++    std::unique_lock<std::recursive_mutex> driver(sDriverMutex, std::defer_lock);
++    if (mPhase == COMPLETE) driver.lock();
++    else if (!driver.try_lock()) return false;
+     if (sDriverOwner != this) return false;
+     const bool complete = mPhase == COMPLETE;
+     if (complete) {
+@@ -715,8 +719,11 @@ RndrRenderer::applySettings(const RenderSettings& settings)
+     setDenoise(text("moonray:denoise"), progressive.IsHolding<bool>() && progressive.UncheckedGet<bool>());
+     const std::string deep = text("moonray:deepOutput");
+     setDeepOutput(deep.empty() ? deepProduct(settings.getHostSetting("delegateRenderProducts")) : deep);
++    // Houdini's viewport takes the settings of the final render, whose file it would replace. husk doesn't send this one.
++    const bool viewport = !settings.getHostSetting("houdini:interactive").IsEmpty();
+     const pxr::VtValue resume = settings.getHostSetting("moonray:resumeRender");
+-    setCheckpoint(text("moonray:checkpointFile"), resume.IsHolding<bool>() && resume.UncheckedGet<bool>());
++    setCheckpoint(viewport ? std::string() : text("moonray:checkpointFile"),
++                  !viewport && resume.IsHolding<bool>() && resume.UncheckedGet<bool>());
+     const pxr::VtValue reloads = settings.getHostSetting("moonray:reloadTextures");
+     const int64_t n = reloads.CanCast<int64_t>() ? pxr::VtValue::Cast<int64_t>(reloads).Get<int64_t>() : 0;
+     if (n != mTextureReloads) {
+@@ -932,7 +939,8 @@ RndrRenderer::isFrameComplete() const
+     mSetPrevBuffer = false; // HDM-183: detect Houdini is not "stuck"
+     poll();
+     if (mPhase == FRAME && sDriverOwner == this) {
+-        std::lock_guard<std::recursive_mutex> driver(sDriverMutex);
++        std::unique_lock<std::recursive_mutex> driver(sDriverMutex, std::try_to_lock);
++        if (!driver) return false; // the frame is starting or stopping, see resolve(). Hosts ask again
+         std::lock_guard<std::mutex> guard(mMutex);
+         if (mPhase == FRAME && sDriverOwner == this && (mFailure || mRenderContext->isFrameComplete())) {
+             mCompleted = std::chrono::steady_clock::now();

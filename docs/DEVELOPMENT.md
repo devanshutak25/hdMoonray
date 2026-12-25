@@ -16,7 +16,7 @@ hdMoonray (Hydra delegate)  <- built once per DCC, against that DCC's USD
         |
   Houdini 22 (USD 26.05)  Solaris render delegate + upstream's VOPs, rebuilt + our LOPs and tabs (dcc/houdini)
   Blender 5.3 (usd_ms)    Python add-on subclassing bpy.types.HydraRenderEngine
-  Maya 2026 (USD 25.05)   MayaUSD export -> hdMoonray render; IPR later via maya-hydra
+  Maya 2026 (USD 0.25.5)  MayaUSD export -> hdMoonray render; IPR later via maya-hydra
 ```
 
 Upstream MoonRay supports Linux/macOS only. The Windows port started from the community Moonraker port
@@ -43,14 +43,16 @@ Upstream MoonRay supports Linux/macOS only. The Windows port started from the co
 ```powershell
 pwsh -File scripts\build_release.ps1 -Jobs 8    # core, houdini, blender, maya and Houdini's node files into build\v1_final
 . scripts\env.ps1
-python scripts\package.py --install build\v1_final                      # three zips into build\dist
+python scripts\package.py --install build\v1_final                      # three zips and SHA256SUMS.txt into build\dist
 python tests\run.py --install build\v1_final --core build\v1_final\core
 ```
 
 `build_release.ps1` builds everything from `src\openmoonray` in folders of its own (`build\rel`), so
 `build\core` and `install` stay as they are. A second run builds only what changed; delete
 `build\rel` after changes in shared `.ispc` files. `package.py` stops if a delegate DLL is older than the newest
-commit of hdMoonray: commit first, then build.
+commit of hdMoonray: commit first, then build. It also stops if a DLL has no licence text or a file holds the path of your
+user folder. DLLs still name their build folder (`D:\hdMoonray`) in assertions and debug entries; only libcrypto would look
+for files there, so `package.py` points it to `C:\Program Files\Common Files\SSL`.
 
 ## Test commands
 
@@ -93,6 +95,8 @@ it checks. Only when named:
   `blender_lights`, `blender_material_gallery`, `blender_materials`, `blender_showcase`, `blender_world`;
 - opening a Blender window: `blender_ui` (screenshots of the Properties tabs and some nodes, to review the layout) and
   `blender_viewport_gui` (checks the viewport by screenshot);
+- opening Houdini or Maya: `houdini_viewport_gui` and `maya_render_view`. Don't run other Houdini tests beside the first:
+  hython and husk waited until Houdini closed;
 - needing the zips of `scripts\package.py` in `build\dist`: `package_blender`, `package_houdini`, `package_maya`. Each
   installs one in a new folder, renders with it and checks where the DLLs came from.
 
@@ -328,13 +332,15 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
   render vars of a second type are black. `RndrRenderer.cc` declares three `pbr::CryptomatteBuffer` methods itself
   (`Cryptomatte.h` isn't installed; `shortcut:` comment).
 - Emissive light group labels follow the material: it gets none if its objects are in different groups.
-- No motion blur for volumes or the viewport; no shadow catcher or holdout (MoonRay has
-  neither); see `dcc/blender/README.md`.
+- No motion blur for volumes; no shadow catcher or holdout (MoonRay has neither); see `dcc/blender/README.md`.
+- No motion blur in Blender's viewport: Blender sends one time sample and lets engines change the frame only in final
+  renders. Cycles' viewport has none either.
+- Houdini: motion blur in the viewport needs time samples, as with Karma: files with samples blur; for LOP or SOP
+  animation add a Motion Blur LOP and set its Camera Prim, or have a Render Settings LOP before it.
+- Houdini: spheres (UsdGeomSphere) look faceted in the viewport: refine level 1, where Karma draws a smooth one.
 - Arras distributed rendering and the Qt apps are not ported. Unit tests are off.
-- Houdini: the dome light is not visible to the camera.
-- Houdini's ramps: the delegate can't read the interpolation Houdini writes and keeps the default list, so MoonRay refuses
-  a ramp with another number of points than the default. Materials with ramps log an error even when they are fine, like
-  Base Material's `iridescence_interpolations: cannot convert TfToken to IntVector`.
+- Houdini: dome lights show as background with Visible in Camera (light) or Lights Visible in Camera (render settings).
+- Houdini's ramps use at most 10 points (`RAMP_MAX_POINTS`), with one interpolation for all of them.
 - Display filter VOPs have no effect in Houdini: the delegate reads display filters from AOVs only. They are not in the
   Tab menu.
 - VOP parameters that name another object are hidden, as the delegate takes no node path: `projector`, `sss_trace_set`,
@@ -342,9 +348,25 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
 - Houdini's Depth AOV is infinite where nothing is.
 - Material AOVs of labelled objects need three dots: `'name'...albedo`.
 - Nodes in scenes from before may keep their old "Moonray" tab until they are made again.
-- Checkpoints are for final renders: turn Write Checkpoints off while you work in Houdini's viewport. No deep image is
-  written with them.
-- Volumes: the fields of a USD volume must be named density, velocity or emission; others are ignored.
+- Checkpoints are for final renders: Houdini's viewport neither writes nor reads them, nor writes deep files. No deep image
+  is written with checkpoints.
+- MoonRay's volume shaders read the fields density and emission. `primvars:moonray:density_grid` and
+  `primvars:moonray:emission_grid` on the volume name others. Without those, a shader that glows takes flame, heat or
+  temperature for its emission, and a volume without density takes another field for it.
+- VdbVolume: a white `incandescence_gain_mult` (1, 1, 1) counts as the default, also when it is authored. It stays dark
+  without an emission field.
+- Fire outside the smoke is missing with MoonRay's own shaders, and with Karma's when temperature and density have
+  different voxel sizes.
+- Karma's volume shaders (`kma_pyroshader`, `kma_pyropreview`, `kma_volume`, `ND_volume`) are evaluated for each voxel
+  (`VolumeNetwork.cc`, `VolumeFile::bake()`), again on every edit of the material. They need more memory: 2.2 GB for a
+  constant grid of 512^3, against 1.1 GB with MoonRay's shaders.
+  - Nodes it doesn't know, such as noise, count as 1, with a warning. Karma's shadow colour is ignored.
+  - Instanced volumes get the average colour if it varies.
+  - Fire is 16 to 25 % brighter than Karma's at normal density, and 39 % darker in very dense smoke.
+- Houdini: objects without a material are about twice as bright as in Karma, whose default material reflects about 0.4 of
+  displayColor. Explicit materials match within 1 %.
+- Houdini's interface may stutter while the viewport renders and the CPU is full: MoonRay uses every logical processor but
+  one.
 - Mesh lights (MeshLightAPI, GeometryLight): a light the camera sees is added to what is behind it, instead of hiding it.
   Instanced meshes give no light, with a warning. One material per lamp: geometry subsets don't tint the light.
 - Lights with different `inputs:diffuse` and `inputs:specular` (Blender: Influence) become two lights in MoonRay. Volumes
@@ -358,8 +380,9 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
 - Linear curves are shaded as flat ribbons and come out brighter than in Karma.
 - husk lights a scene without lights by itself, from the camera. It can miss geometry lights and add that light to them:
   `--headlight none` turns it off.
-- husk sometimes aborts when it ends, with exit code 0xC0000409, after its image is written: USD frees its cached stages
-  through TBB, too late. Older builds do it too. Run it again if a farm goes by the exit code.
+- husk sometimes aborted when it ended, with exit code 0xC0000409, after its image was written: USD frees its cached
+  stages through TBB, too late. It now exits fast, as with Karma (`husk.fast-exit` in `UsdRenderers.json`), which skips
+  that. This is by design, not measured: the abort didn't come back in 20 renders without it either.
 - Displacement on a polygon mesh without normals is stepped, as it goes along the faces' normals; Karma smooths them.
   Give the mesh normals or subdivide it.
 - Creased edges of subdivision surfaces have a thin dark line (a pixel wide, wider on instances of dense meshes seen
@@ -369,7 +392,8 @@ Compared on 2026-12-22 with `origin/main` (moonray is 33 commits behind, hdMoonr
   MoonRay's driver, and renders again.
 - Several renderers in one process take turns (`RndrRenderer`, `sDriverMutex`), as MoonRay has one render driver. A viewport
   gives way to final renders and previews, then starts again; a preview waits for a running final render; after a
-  cancelled render the next one can wait 2 s. Tested with nested previews and two Hydra engines, not with real windows.
+  cancelled render the next one can wait 2 s. Tested with nested previews, two Hydra engines, and two viewers in
+  Houdini's window.
 - With Persistent Data: passes that are turned off go on rendering until the engine is
   freed; a moved camera loads geometry and shaders again, so that Normal and Position stay in camera space.
 - Orbiting a viewport doesn't do that: Normal and Position stay in the space of its first camera.

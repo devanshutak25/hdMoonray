@@ -132,7 +132,12 @@ def test_tools():
     compile(tools['lop_moonray_setup'].script(), 'lop_moonray_setup', 'exec')
     for name in ('rendersettings', 'lightfilter'):
         kind = hou.lopNodeTypeCategory().nodeTypes()[f'moonray::{name}::1.0']
-        check(f'{kind.description()} has a tool', 'genericTool' in kind.definition().sections()['Tools.shelf'].contents())
+        check(f'{kind.description()} has a tool', 'moonray_lops.create' in kind.definition().sections()['Tools.shelf'].contents())
+
+
+def test_renderer():
+    renderer = json.loads(Path(hou.findFile('UsdRenderers.json')).read_text())['HdMoonrayRendererPlugin']
+    check('husk skips its own cleanup, which can abort after the image is written', renderer.get('husk.fast-exit') == 1)
 
 
 def test_tabs():
@@ -528,8 +533,8 @@ def test_render():
     check('the blocker moves with the light', len(place) == 16 and np.allclose(place[12:15], (0.25, 4, 0), atol=1e-4), place)
 
 
-for test in (test_staged, test_tools, test_tabs, test_standard_lops, test_render_settings_parameters, test_render_settings_chained,
-             test_light_filter_parameters, test_render):
+for test in (test_staged, test_tools, test_renderer, test_tabs, test_standard_lops, test_render_settings_parameters,
+             test_render_settings_chained, test_light_filter_parameters, test_render):
     test()
     print('done', test.__name__)
 print(hou.applicationVersionString(), f'{len(failed)} failed' if failed else 'MOONRAY_TEST_OK')

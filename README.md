@@ -1,21 +1,93 @@
 # MoonRay for Blender, Houdini and Maya on Windows
 
-DreamWorks' [OpenMoonRay](https://github.com/OpenMoonRay/openmoonray) path tracer running natively on Windows, as a
-render engine in Blender 5.3, a Hydra render delegate in Houdini 22 (Solaris and husk) and a final-frame renderer in
-Maya 2026. Blender and Houdini render on the CPU or on NVIDIA GPUs.
+DreamWorks' [OpenMoonRay](https://github.com/OpenMoonRay/openmoonray) path tracer running natively on Windows: a render
+engine in Blender 5.3, a Hydra render delegate in Houdini 22 (Solaris and husk) and a final-frame renderer in Maya 2026.
+Free, Apache License 2.0. This is an unofficial port, not affiliated with DreamWorks Animation.
 
 ![MoonRay's materials rendered in Blender](docs/material_gallery.jpg)
 
-> **Status: 1.0.0** ([changes](CHANGELOG.md)). This is an unofficial port, not affiliated with DreamWorks Animation.
+**[Download version 1.0.0](https://github.com/devanshutak25/hdMoonray/releases/tag/v1.0.0)**, or [build it](#build).
+Read the [known issues](#known-issues) first. What changed: [CHANGELOG.md](CHANGELOG.md).
 
-| Piece | State |
+**Will it work for you?**
+
+| | |
 |---|---|
-| MoonRay core with MSVC 2022 | Builds, renders upstream's `testdata` scenes |
-| XPU mode (CUDA / OptiX) | Works, falls back to the CPU without a GPU |
-| Blender 5.3 | Final, viewport and preview renders, Blender and MoonRay shader nodes, physical skies, volumes, light filters, passes, light groups, Cryptomatte, motion blur, denoising, baking, checkpoints. Full list: [dcc/blender/README.md](dcc/blender/README.md) |
-| Houdini 22.0.429, 22.0.508 | Renders from the USD Render ROP and husk: MoonRay shader nodes and a material builder, LOPs for render settings and light filters, light linking, geometry lights, light filters, displacement, curves, volumes (VDB files and Houdini's own, also straight from SOPs), AOVs from render vars, Cryptomatte with names, deep images, camera exposure, motion blur of objects, deforming meshes and instancers. Interactive edits pass scripted tests, but **the viewport has not been tried by hand** |
-| Maya 2026 | Final frames only: Maya and Arnold standard surfaces, textures, displacement, lights, motion blur, AOVs, light groups, Cryptomatte, denoising. Tested on small scenes in batch, **not in the Render View or on production scenes**. See [dcc/maya/README.md](dcc/maya/README.md) |
-| Nuke | Not started |
+| System | Windows 11 (64-bit). Not tested on Windows 10. No Linux or macOS builds here |
+| Processor | Any with AVX2: Intel from 2013 (Haswell), AMD from 2015 (Excavator) and all Ryzen. AVX-512 isn't needed |
+| GPU | Optional. XPU mode traces rays on an NVIDIA RTX GPU and shades on the CPU. Use driver 570 or newer; tested only on an RTX 4090. Without a usable GPU, MoonRay renders on the CPU and says so in its log |
+| Blender | 5.3 only, not 5.4 |
+| Houdini | 22.0, tested in 22.0.429 and 22.0.508. Not 21 or 22.5 |
+| Maya | 2026, with MayaUSD that has USD 0.25.5, such as 0.34.5 |
+| Runtime | [Visual C++ Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe), a recent version, for Houdini and Maya. Blender brings its own |
+
+## Install
+
+Each zip holds everything it needs, about 280 MB, 530 MB unpacked. `SHA256SUMS.txt` in the release has their checksums:
+compare with `Get-FileHash <zip>` in PowerShell.
+
+### Blender
+
+1. Don't unzip `moonray_blender_1.0.0.zip`. In Blender, open Edit > Preferences > Get Extensions, then **Install from Disk**
+   in the menu at the top right, and pick the zip.
+2. If it isn't on yet, turn on **MoonRay** under Preferences > Add-ons.
+3. **First render:** in Render Properties, set Render Engine to **MoonRay** and press F12. For the GPU, set
+   Device to **GPU + CPU (XPU)**.
+
+Update: install the new zip over the old one, then restart Blender. Uninstall: Preferences > Add-ons > MoonRay > Uninstall.
+It works while MoonRay is loaded; Blender deletes the remaining files at the next start.
+
+### Houdini
+
+1. Close Houdini. Unzip `moonray_houdini_1.0.0.zip` into `Documents\houdini22.0\packages` (create the folder if it doesn't
+   exist), so that `moonray.json` and the folder `moonray_houdini` are next to each other there.
+2. **First render:** start Houdini, go to Solaris, and pick **MoonRay** as the renderer of the viewport or of a USD
+   Render ROP. With husk: `husk -R HdMoonrayRendererPlugin -c /cameras/camera1 -o out.exr scene.usd`.
+3. In the Tab menu, **MoonRay (Setup)** adds render settings and a USD Render ROP; inside a Material Library, start with
+   **MoonRay Material Builder**.
+
+Uninstall or update: close Houdini and delete `moonray.json` and `moonray_houdini`.
+
+### Maya
+
+1. Close Maya. Unzip `moonray_maya_1.0.0.zip` into `Documents\maya\2026\modules` (create the folder if it doesn't exist), so
+   that `moonray.mod` and the folder `moonray_maya` are next to each other there.
+2. Start Maya. In Windows > Settings/Preferences > Plug-in Manager, load `moonrayForMaya` and tick "Auto load".
+3. **First render:** pick **MoonRay** in Render Settings > Render Using, add a light, and render a frame. The images are EXR
+   files.
+
+Uninstall or update: close Maya and delete `moonray.mod` and `moonray_maya`.
+
+## What works
+
+| Host | State |
+|---|---|
+| Blender | Final, viewport and preview renders, Material Preview shading, Blender and MoonRay shader nodes, physical skies, volumes, light filters, passes, light groups, Cryptomatte, motion blur, denoising, baking, checkpoints. Full list: [dcc/blender/README.md](dcc/blender/README.md) |
+| Houdini | Renders in the Solaris viewport, from the USD Render ROP and in husk: MoonRay shader nodes and a material builder, LOPs for render settings and light filters, light linking, geometry lights, light filters, displacement, curves, volumes (VDB files and Houdini's own, also straight from SOPs, with MoonRay's shaders or Karma's pyro and volume materials), AOVs from render vars, Cryptomatte with names, deep images, camera exposure, motion blur of objects, deforming meshes and instancers. The viewport is tested by a script in Houdini's real window |
+| Maya | Final frames only: Maya and Arnold standard surfaces, textures, displacement, lights, motion blur, AOVs, light groups, Cryptomatte, denoising, particle instancers, sphere particles, smooth NURBS curves. The Render View, Render Sequence and Batch Render are tested in Maya's window, on small scenes, **not on those of a real production**. See [dcc/maya/README.md](dcc/maya/README.md) |
+
+## Known issues
+
+The ones most likely to matter. All: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#known-limitations) and
+[Maya's limits](dcc/maya/README.md#limits).
+
+- **Processor without AVX2:** Blender and Maya say that MoonRay can't load. Houdini itself needs AVX2.
+- **Cryptomatte:** one type (object, material or asset) per render.
+- **Blender:** no shadow catcher or holdout; some shader nodes are approximated, with a message on the console. No
+  motion blur in the viewport. Rendered viewports take turns.
+- **Houdini:** Motion blur in the viewport needs time samples, as with Karma: files with samples blur; for LOP or SOP
+  animation add a Motion Blur LOP and set its Camera Prim, or have a Render Settings LOP before it. husk may add a light
+  at the camera when it overlooks geometry lights: use `--headlight none`. Ramps use at most 10 points. Spheres look
+  faceted in the viewport. The interface may stutter while the viewport renders. Volumes with Karma's materials: noise
+  nodes have no effect, and fire's brightness differs.
+- **Maya:** no IPR or viewport renderer; output is always EXR. A region render is black outside the region. Unsupported
+  objects are left out with a warning.
+
+## Report a problem
+
+Open an [issue](https://github.com/devanshutak25/hdMoonray/issues) with the host and its version, your GPU and driver, what
+you did, and the message from the console (Blender: Window > Toggle System Console), husk's output or Maya's Script Editor.
+A small scene helps most. Please don't report problems of this port to OpenMoonRay.
 
 ## How it fits together
 
@@ -30,8 +102,8 @@ You need:
 - Windows 11, PowerShell 7 (`pwsh`), Git, Python 3.11 or newer
 - Visual Studio 2022 or its Build Tools, with the C++ workload (v143 toolset)
 - [CUDA Toolkit 12.8](https://developer.nvidia.com/cuda-toolkit-archive) in its default folder
-- [OptiX SDK 8.0](https://developer.nvidia.com/designworks/optix/download): copy its `include` folder to
-  `tools\optix-8.0.0\include`
+- The headers and licence of OptiX SDK 8.0, by NVIDIA's terms:
+  `git clone --depth 1 --branch v8.0.0 https://github.com/NVIDIA/optix-dev tools\optix-8.0.0`
 - Any of Blender 5.3, Houdini 22.0.429 (its build also runs in 22.0.508), and Maya 2026 with MayaUSD 0.34.5
 
 Use a short path without spaces for the checkout. Run everything from the repository root:
@@ -98,7 +170,7 @@ Manager with "Auto load" on, then pick **MoonRay** in Render Settings > Render U
 ### Zips for other machines
 
 `pwsh -File scripts\build_release.ps1` builds the core and all three plugins into `build\v1_final`. Then
-`python scripts\package.py --install build\v1_final`, from an `env.ps1` shell, writes self-contained zips to
+`python scripts\package.py --install build\v1_final`, from an `env.ps1` shell, writes self-contained zips and `SHA256SUMS.txt` to
 `build\dist`. Name `blender`, `houdini` or `maya` for only some. `python tests\run.py package_blender`
 (`package_houdini`, `package_maya`) installs a zip in a new folder and renders with it.
 
@@ -112,4 +184,7 @@ Manager with "Auto load" on, then pick **MoonRay** in Render Settings > Render U
 - [OpenMoonRay](https://github.com/OpenMoonRay/openmoonray) by DreamWorks Animation.
 - The Windows port builds on the [Moonraker](https://github.com/mnraker) port by Alex Fuller and Alex Santo.
 
-[Apache License 2.0](LICENSE), like OpenMoonRay. The vcpkg ports in `ports/` are MIT. See [NOTICE](NOTICE).
+[Apache License 2.0](LICENSE), like OpenMoonRay. The vcpkg ports in `ports/` are MIT. See [NOTICE](NOTICE). The zips also
+contain third-party libraries and NVIDIA code under their own terms, in the folder `licenses` of each zip.
+
+Not affiliated with or endorsed by DreamWorks Animation, the Blender Foundation, SideFX, Autodesk or NVIDIA.

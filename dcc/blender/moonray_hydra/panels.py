@@ -52,16 +52,16 @@ class MOONRAY_OT_reload_textures(bpy.types.Operator):
 
 class MoonRayAOV(bpy.types.PropertyGroup):
     name: StringProperty(name="Name", default="AOV", description="Render pass name")
-    kind: EnumProperty(name="Type", default='lpe', items=[
+    kind: EnumProperty(name="Type", default='lpe', description="Where the pass gets its values", items=[
         ('lpe', "Light Path", "Light path expression (OSL syntax), e.g. C<RD>L or CG[<L.>O]"),
         ('shader', "Material", "Material AOV, e.g. albedo, D.color, R.albedo, emission"),
         ('primvars', "Primvar", "Primitive attribute (geometry primvar) by name, as color"),
         ('state', "State Variable", "Shading state: position, normals, UVs, derivatives, depth, motion"),
         ('visibility', "Light Visibility", "How much of the light reaches the surface, 0 (in shadow) to 1, "
                                            "for the light paths of an expression, e.g. C<R[DG]>[LO]")])
-    expression: StringProperty(name="Expression")
-    state_variable: EnumProperty(name="Variable", items=[(k, k, f"{v} channel(s)")
-                                                         for k, v in passes.STATE_VARIABLES.items()])
+    expression: StringProperty(name="Expression", description="The light path expression, material AOV or primvar name")
+    state_variable: EnumProperty(name="Variable", description="The shading state to write", items=[
+        (k, k, f"{v} channel(s)") for k, v in passes.STATE_VARIABLES.items()])
 
 
 class MOONRAY_RENDER_PT_passes(Panel):
@@ -116,6 +116,7 @@ class MOONRAY_UL_aovs(bpy.types.UIList):
 class MOONRAY_OT_aov_add(bpy.types.Operator):
     bl_idname = 'moonray.aov_add'
     bl_label = "Add AOV"
+    bl_description = "Add a render pass with an expression, material AOV, primvar or state variable of MoonRay"
     bl_options = {'UNDO'}
 
     def execute(self, context):
@@ -128,6 +129,7 @@ class MOONRAY_OT_aov_add(bpy.types.Operator):
 class MOONRAY_OT_aov_remove(bpy.types.Operator):
     bl_idname = 'moonray.aov_remove'
     bl_label = "Remove AOV"
+    bl_description = "Remove the selected render pass"
     bl_options = {'UNDO'}
 
     def execute(self, context):
@@ -185,7 +187,8 @@ def _filter_prop(a):
 # One group with every class's attributes: a filter keeps them when its type changes.
 MoonRayDisplayFilter = type('MoonRayDisplayFilter', (bpy.types.PropertyGroup,), {'__annotations__': {
     'name': StringProperty(name="Name", description="Render pass name"),
-    'type': EnumProperty(name="Type", items=[(cls, label, "") for cls, label in display_filters.LABELS.items()]),
+    'type': EnumProperty(name="Type", description="What the filter does to the image",
+                         items=[(cls, label, "") for cls, label in display_filters.LABELS.items()]),
     **{display_filters.prop(cls, n): _filter_prop(a)
        for cls, attrs in display_filters.FILTERS.items() for n, a in attrs.items()}}})
 
@@ -200,6 +203,7 @@ class MOONRAY_UL_display_filters(bpy.types.UIList):
 class MOONRAY_OT_display_filter_add(bpy.types.Operator):
     bl_idname = 'moonray.display_filter_add'
     bl_label = "Add Display Filter"
+    bl_description = "Add a filter of the finished image, rendered into a pass of its own"
     bl_options = {'UNDO'}
     type: EnumProperty(name="Type", items=[(cls, label, "") for cls, label in display_filters.LABELS.items()])
 
@@ -219,6 +223,7 @@ class MOONRAY_OT_display_filter_add(bpy.types.Operator):
 class MOONRAY_OT_display_filter_remove(bpy.types.Operator):
     bl_idname = 'moonray.display_filter_remove'
     bl_label = "Remove Display Filter"
+    bl_description = "Remove the selected display filter"
     bl_options = {'UNDO'}
 
     @classmethod
@@ -308,6 +313,7 @@ AOV_PRESETS = {
 class MOONRAY_OT_aov_preset(bpy.types.Operator):
     bl_idname = 'moonray.aov_preset'
     bl_label = "Add AOV Preset"
+    bl_description = "Add a ready-made render pass"
     bl_options = {'UNDO'}
     preset: EnumProperty(name="Preset", items=[(k, v[0], v[2]) for k, v in AOV_PRESETS.items()])
 
@@ -445,6 +451,7 @@ class MOONRAY_UL_light_filters(bpy.types.UIList):
 class MOONRAY_OT_light_filter_add(bpy.types.Operator):
     bl_idname = 'moonray.light_filter_add'
     bl_label = "Add Light Filter"
+    bl_description = "Add a filter that shapes, dims or tints this light"
     bl_options = {'UNDO'}
     type: EnumProperty(name="Type", items=objects.FILTER_TYPES)
 
@@ -464,6 +471,7 @@ class MOONRAY_OT_light_filter_add(bpy.types.Operator):
 class MOONRAY_OT_light_filter_remove(bpy.types.Operator):
     bl_idname = 'moonray.light_filter_remove'
     bl_label = "Remove Light Filter"
+    bl_description = "Remove the selected light filter"
     bl_options = {'UNDO'}
 
     @classmethod

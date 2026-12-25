@@ -78,6 +78,9 @@ class Network:
             texture = self.texture(*source)
             if texture is not None:
                 return texture
+            if self.scene.kind(source[0]) == 'particleSamplerInfo':  # on a new nParticle's shader; black without them
+                self.scene.warn(f'{node}.{attribute}: attributes of particles are not supported, using one value')
+                return (1.0,) * 3 if source[1] == 'outColor' else (0.0,) * 3
             if self.scene.kind(source[0]) not in FILES:
                 self.scene.warn(f"{node}.{attribute}: {source[0]} can't be baked to an image, using one value")
         return self.scene.get(node, attribute, default)

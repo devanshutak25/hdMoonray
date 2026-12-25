@@ -632,13 +632,14 @@ class MoonRayObjectSettings(bpy.types.PropertyGroup):
     shadow_ray_epsilon: P.FloatProperty(
         name="Shadow Offset", default=0.0, min=0.0, precision=5,
         description="Same for shadow rays: raise it against self-shadowing artifacts of coarse meshes")
-    curve_shape: P.EnumProperty(name="Curve Shape", default='0', items=[
+    curve_shape: P.EnumProperty(name="Curve Shape", default='0', description="How hair curves are rendered", items=[
         ('0', "Rounded Ribbons", "Flat curves facing the ray, for fine hair"),
         ('1', "3D Curves", "Round tubes, for curves seen close up")])
     curve_tessellation: P.IntProperty(name="Curve Subdivisions", default=4, min=1, soft_max=16,
                                       description="Segments per curve span")
     motion_blur: P.BoolProperty(name="Motion Blur", default=True, description="Blur this object's motion")
-    motion_path: P.EnumProperty(name="Path", default='LINEAR', items=[
+    motion_path: P.EnumProperty(
+        name="Path", default='LINEAR', description="How the object moves while the shutter is open", items=[
         ('LINEAR', "Straight", "Straight lines from the shutter's opening to its closing"),
         ('ROTATION', "Rotation", "The object turns about its origin, by less than half a turn. Adaptive subdivision is "
                                  "off for it"),
@@ -703,20 +704,23 @@ def _filter_type_changed(self, context):
 @tagged
 class MoonRayLightFilter(bpy.types.PropertyGroup):
     name: P.StringProperty(name="Name", default="Filter")
-    enabled: P.BoolProperty(name="Enabled", default=True)
-    type: P.EnumProperty(name="Type", default='GOBO', items=FILTER_TYPES, update=_filter_type_changed)
+    enabled: P.BoolProperty(name="Enabled", default=True, description="Use this filter")
+    type: P.EnumProperty(name="Type", default='GOBO', items=FILTER_TYPES, update=_filter_type_changed,
+                         description="What the filter does to the light")
     target: P.PointerProperty(type=bpy.types.Object, name="Object",
                               description="Object that places the filter; without one the light does. If it moves, "
                                           "leave it enabled in renders (or turn Persistent Data off)")
-    image: P.PointerProperty(type=bpy.types.Image, name="Image")
+    image: P.PointerProperty(type=bpy.types.Image, name="Image", description="Image that the light projects")
     angle: P.FloatProperty(name="Angle", default=math.radians(45), min=0.02, max=3.1, subtype='ANGLE',
                            description="Field of view of the projection (spot lights use their cone)")
-    blur: P.FloatProperty(name="Blur", default=0.0, min=0.0, max=0.1)
+    blur: P.FloatProperty(name="Blur", default=0.0, min=0.0, max=0.1, description="Blurs the projected image")
     density: P.FloatProperty(name="Density", default=1.0, min=0.0, max=1.0, subtype='FACTOR',
                              description="Strength of the filter")
-    invert: P.BoolProperty(name="Invert")
-    color: P.FloatVectorProperty(name="Color", subtype='COLOR', default=(1, 1, 1), min=0, soft_max=1)
-    color_far: P.FloatVectorProperty(name="Far Color", subtype='COLOR', default=(1, 1, 1), min=0, soft_max=1)
+    invert: P.BoolProperty(name="Invert", description="Swap where the filter acts and where it doesn't")
+    color: P.FloatVectorProperty(name="Color", subtype='COLOR', default=(1, 1, 1), min=0, soft_max=1,
+                                   description="Color that the filter gives the light")
+    color_far: P.FloatVectorProperty(name="Far Color", subtype='COLOR', default=(1, 1, 1), min=0, soft_max=1,
+                                       description="Color of the light from Far End on")
     vdb_file: P.StringProperty(name="OpenVDB File", subtype='FILE_PATH',
                                description="Used unless the object is a volume, which gives its own file. Placed by the "
                                            "object, or by the light if there is none")
@@ -727,21 +731,29 @@ class MoonRayLightFilter(bpy.types.PropertyGroup):
                                  description="Grid values from this one on count as fully dense")
     volume_blur: P.FloatProperty(name="Blur Radius", default=0.0, min=0.0,
                                  description="Radius of the blur, in the object's local space")
-    width: P.FloatProperty(name="Width", default=1.0, min=0.0)
-    height: P.FloatProperty(name="Height", default=1.0, min=0.0)
-    depth: P.FloatProperty(name="Depth", default=1.0, min=0.0, subtype='DISTANCE')
-    radius: P.FloatProperty(name="Corner Radius", default=0.0, min=0.0)
-    edge: P.FloatProperty(name="Soft Edge", default=0.0, min=0.0)
-    rotation: P.FloatProperty(name="Rotation", default=0.0, subtype='ANGLE')
-    use_near: P.BoolProperty(name="Fade In")
-    near_start: P.FloatProperty(name="Near Start", default=0.0, min=0.0, subtype='DISTANCE')
-    near_end: P.FloatProperty(name="Near End", default=1.0, min=0.0, subtype='DISTANCE')
-    use_far: P.BoolProperty(name="Fade Out", default=True)
-    far_start: P.FloatProperty(name="Far Start", default=5.0, min=0.0, subtype='DISTANCE')
-    far_end: P.FloatProperty(name="Far End", default=10.0, min=0.0, subtype='DISTANCE')
-    intensity: P.FloatProperty(name="Intensity", default=1.0, min=0.0)
-    exposure: P.FloatProperty(name="Exposure", default=0.0)
-    light_paths: P.EnumProperty(name="Affects", default='0', items=[
+    width: P.FloatProperty(name="Width", default=1.0, min=0.0, description="Width of the opening or box")
+    height: P.FloatProperty(name="Height", default=1.0, min=0.0, description="Height of the opening or box")
+    depth: P.FloatProperty(name="Depth", default=1.0, min=0.0, subtype='DISTANCE', description="Depth of the box")
+    radius: P.FloatProperty(name="Corner Radius", default=0.0, min=0.0,
+                            description="How far the corners are rounded")
+    edge: P.FloatProperty(name="Soft Edge", default=0.0, min=0.0,
+                          description="Width of the transition at the edges")
+    rotation: P.FloatProperty(name="Rotation", default=0.0, subtype='ANGLE',
+                              description="Turns the opening about the light's axis")
+    use_near: P.BoolProperty(name="Fade In", description="Fade the light in between Near Start and Near End")
+    near_start: P.FloatProperty(name="Near Start", default=0.0, min=0.0, subtype='DISTANCE',
+                                description="Distance from the light at which the change begins")
+    near_end: P.FloatProperty(name="Near End", default=1.0, min=0.0, subtype='DISTANCE',
+                              description="Distance from the light at which it has its full strength")
+    use_far: P.BoolProperty(name="Fade Out", default=True,
+                            description="Fade the light out between Far Start and Far End")
+    far_start: P.FloatProperty(name="Far Start", default=5.0, min=0.0, subtype='DISTANCE',
+                               description="Distance from the light at which it starts to fade out")
+    far_end: P.FloatProperty(name="Far End", default=10.0, min=0.0, subtype='DISTANCE',
+                             description="Distance from the light at which the change ends")
+    intensity: P.FloatProperty(name="Intensity", default=1.0, min=0.0, description="Multiplies the light")
+    exposure: P.FloatProperty(name="Exposure", default=0.0, description="Multiplies the light by 2 to this power")
+    light_paths: P.EnumProperty(name="Affects", default='0', description="Which light the filter changes", items=[
         ('0', "All Light", ""), ('1', "All Indirect", ""), ('2', "First Indirect Bounce", ""),
         ('3', "Indirect Diffuse", ""), ('5', "Indirect Specular", "")])
 
@@ -762,7 +774,8 @@ class MoonRayLightSettings(bpy.types.PropertyGroup):
         name="Clear Falloff", default=0.0, min=0.0, subtype='DISTANCE',
         description="Shadows fade in with the surface's distance from the light, over this distance from the Clear "
                     "Radius on. Transparent surfaces then cast solid shadows from this light")
-    clear_radius_interpolation: P.EnumProperty(name="Falloff Shape", default='linear', items=[
+    clear_radius_interpolation: P.EnumProperty(
+        name="Falloff Shape", default='linear', description="How the shadows fade in over the Clear Falloff", items=[
         ('linear', "Linear", ""), ('exponential_up', "Slow Start", "Quadratic, steepest at the end"),
         ('exponential_down', "Fast Start", "Quadratic, steepest at the start"),
         ('smoothstep', "Smooth", "")])
